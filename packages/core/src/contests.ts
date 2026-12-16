@@ -137,10 +137,10 @@ export function eloUpdate(ratingA: number, ratingB: number, outcome: DuelOutcome
 export type DuelTier = "Bronze" | "Silver" | "Gold" | "Platinum" | "Diamond";
 
 export function tierForRating(rating: number): DuelTier {
-  if (rating < 1100) return "Bronze";
-  if (rating < 1200) return "Silver";
-  if (rating < 1300) return "Gold";
-  if (rating < 1450) return "Platinum";
+  if (rating < 1150) return "Bronze";
+  if (rating < 1250) return "Silver";
+  if (rating < 1350) return "Gold";
+  if (rating < 1500) return "Platinum";
   return "Diamond";
 }
 

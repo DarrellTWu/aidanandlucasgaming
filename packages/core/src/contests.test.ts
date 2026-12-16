@@ -93,7 +93,7 @@ describe("duel outcome and Elo", () => {
     expect(up.a + up.b).toBe(2400);
   });
   it("tiers", () => {
-    expect([1099, 1100, 1199, 1200, 1299, 1300, 1449, 1450].map(tierForRating)).toEqual([
+    expect([1149, 1150, 1249, 1250, 1349, 1350, 1499, 1500].map(tierForRating)).toEqual([
       "Bronze", "Silver", "Silver", "Gold", "Gold", "Platinum", "Platinum", "Diamond",
     ]);
   });
