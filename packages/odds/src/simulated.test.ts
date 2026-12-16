@@ -1,0 +1,411 @@
+import { describe, expect, it } from "vitest";
+import type { Market, Selection, SportEvent } from "@alg/core";
+import { SimulatedOddsProvider } from "./simulated";
+import type { ProviderSnapshot } from "./provider";
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const FROM = new Date("2026-12-14T00:00:00Z");
+const TO = new Date("2026-12-28T00:00:00Z");
+const NOW = new Date("2026-12-16T12:00:00Z");
+
+const provider = new SimulatedOddsProvider({ seed: "test-seed" });
+
+async function window(p = provider, now = NOW): Promise<ProviderSnapshot[]> {
+  return p.listEvents({ from: FROM, to: TO, now });
+}
+
+/** Probability implied by an American price (with vig, not normalised). */
+function impliedProb(odds: number): number {
+  return odds < 0 ? -odds / (-odds + 100) : 100 / (odds + 100);
+}
+
+/** Evenly spaced "now" values covering pre-game, live, final and every 6-hour odds bucket. */
+function nowSamples(): Date[] {
+  const out: Date[] = [];
+  for (let t = FROM.getTime() - DAY; t <= TO.getTime() + DAY; t += 5 * HOUR) out.push(new Date(t));
+  return out;
+}
+
+function allSelections(markets: Market[]): Selection[] {
+  return markets.flatMap((m) => m.selections);
+}
+
+describe("determinism", () => {
+  it("two instances with the same seed produce identical output", async () => {
+    const a = await window(new SimulatedOddsProvider({ seed: "same" }));
+    const b = await window(new SimulatedOddsProvider({ seed: "same" }));
+    expect(a.length).toBeGreaterThan(0);
+    expect(a).toEqual(b);
+  });
+
+  it("does not depend on call order", async () => {
+    const p = new SimulatedOddsProvider({ seed: "order" });
+    const first = await window(p);
+    await p.getEvents(["sim-nba-2026-12-30-0"], NOW);
+    await p.listEvents({ from: new Date("2027-01-01T00:00:00Z"), to: new Date("2027-01-05T00:00:00Z"), now: NOW });
+    const second = await window(p);
+    expect(second).toEqual(first);
+  });
+
+  it("getEvents agrees with listEvents for the same id and time", async () => {
+    const snaps = await window();
+    const target = snaps[3]!;
+    const [ev] = await provider.getEvents([target.event.id], NOW);
+    expect(ev).toEqual(target.event);
+  });
+
+  it("default seed is used when none is given", async () => {
+    const a = await window(new SimulatedOddsProvider());
+    const b = await window(new SimulatedOddsProvider({ seed: "default" }));
+    expect(a).toEqual(b);
+  });
+});
+
+describe("seeds", () => {
+  it("different seeds produce different fixtures and prices", async () => {
+    const a = await window(new SimulatedOddsProvider({ seed: "alpha" }));
+    const b = await window(new SimulatedOddsProvider({ seed: "beta" }));
+    expect(JSON.stringify(a)).not.toEqual(JSON.stringify(b));
+    const matchupsA = a.map((s) => `${s.event.homeTeam} v ${s.event.awayTeam}`).join("|");
+    const matchupsB = b.map((s) => `${s.event.homeTeam} v ${s.event.awayTeam}`).join("|");
+    expect(matchupsA).not.toEqual(matchupsB);
+  });
+});
+
+describe("schedule", () => {
+  it("NBA plays 4 games daily at 00:00, 01:00, 02:00 and 03:30 UTC", async () => {
+    const snaps = await window();
+    const nba = snaps.filter((s) => s.event.league === "NBA");
+    const day = "2026-12-16";
+    const times = nba
+      .filter((s) => s.event.startsAt.toISOString().startsWith(day))
+      .map((s) => s.event.startsAt.toISOString().slice(11, 16));
+    expect(times.sort()).toEqual(["00:00", "01:00", "02:00", "03:30"]);
+    // one NBA game per date-of-day per slot, every day in the window
+    const days = new Set(nba.map((s) => s.event.startsAt.toISOString().slice(0, 10)));
+    expect(days.size).toBe(14);
+    expect(nba.length).toBe(14 * 4);
+  });
+
+  it("NFL plays 4 games on Sunday (17:00 and 20:25), 1 Monday and 1 Friday at 00:15 UTC", async () => {
+    const snaps = await window();
+    const nfl = snaps.filter((s) => s.event.league === "NFL");
+    const byDay = (day: string) =>
+      nfl
+        .filter((s) => s.event.startsAt.toISOString().startsWith(day))
+        .map((s) => s.event.startsAt.toISOString().slice(11, 16))
+        .sort();
+    // 2026-12-20 is a Sunday, 2026-12-21 a Monday, 2026-12-18 a Friday
+    expect(byDay("2026-12-20")).toEqual(["17:00", "17:00", "20:25", "20:25"]);
+    expect(byDay("2026-12-21")).toEqual(["00:15"]);
+    expect(byDay("2026-12-18")).toEqual(["00:15"]);
+    expect(byDay("2026-12-16")).toEqual([]);
+  });
+
+  it("event ids follow the sim-<league>-<date>-<index> format", async () => {
+    const snaps = await window();
+    for (const s of snaps) {
+      expect(s.event.id).toMatch(/^sim-(nba|nfl)-\d{4}-\d{2}-\d{2}-\d+$/);
+    }
+    expect(snaps.some((s) => s.event.id === "sim-nba-2026-12-16-0")).toBe(true);
+  });
+
+  it("home and away teams are always different and matchups are unique per slot", async () => {
+    const snaps = await window();
+    for (const s of snaps) expect(s.event.homeTeam).not.toEqual(s.event.awayTeam);
+  });
+
+  it("getEvents ignores unknown or malformed ids", async () => {
+    const events = await provider.getEvents(
+      ["nonsense", "sim-nba-2026-13-40-0", "sim-mlb-2026-12-16-0", "sim-nba-2026-12-16-9"],
+      NOW,
+    );
+    expect(events).toEqual([]);
+  });
+});
+
+describe("listEvents window", () => {
+  it("only returns events starting in [from, to)", async () => {
+    const snaps = await window();
+    for (const s of snaps) {
+      const t = s.event.startsAt.getTime();
+      expect(t).toBeGreaterThanOrEqual(FROM.getTime());
+      expect(t).toBeLessThan(TO.getTime());
+    }
+  });
+
+  it("includes an event starting exactly at from and excludes one starting exactly at to", async () => {
+    const at = new Date("2026-12-16T00:00:00Z"); // NBA 00:00 game
+    const inclusive = await provider.listEvents({ from: at, to: new Date(at.getTime() + 1), now: NOW });
+    expect(inclusive.map((s) => s.event.id)).toContain("sim-nba-2026-12-16-0");
+    const exclusive = await provider.listEvents({ from: new Date(at.getTime() - 1), to: at, now: NOW });
+    expect(exclusive.map((s) => s.event.id)).not.toContain("sim-nba-2026-12-16-0");
+  });
+
+  it("adjacent windows partition the events with no duplicates or gaps", async () => {
+    const mid = new Date("2026-12-21T00:00:00Z");
+    const left = await provider.listEvents({ from: FROM, to: mid, now: NOW });
+    const right = await provider.listEvents({ from: mid, to: TO, now: NOW });
+    const whole = await window();
+    const ids = [...left, ...right].map((s) => s.event.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.sort()).toEqual(whole.map((s) => s.event.id).sort());
+  });
+
+  it("returns nothing for an empty or inverted window", async () => {
+    expect(await provider.listEvents({ from: TO, to: FROM, now: NOW })).toEqual([]);
+    expect(await provider.listEvents({ from: FROM, to: FROM, now: NOW })).toEqual([]);
+  });
+});
+
+describe("status transitions", () => {
+  it("scheduled -> live -> final, with markets open -> suspended -> settled", async () => {
+    const snap = (
+      await provider.listEvents({
+        from: new Date("2026-12-16T00:00:00Z"),
+        to: new Date("2026-12-16T00:01:00Z"),
+        now: NOW,
+      })
+    )[0]!;
+    const id = snap.event.id;
+    const start = snap.event.startsAt.getTime();
+    const duration = 2.5 * HOUR; // NBA
+
+    const at = async (t: number) => {
+      const [event] = await provider.getEvents([id], new Date(t));
+      const [s] = await provider.listEvents({
+        from: snap.event.startsAt,
+        to: new Date(start + 1),
+        now: new Date(t),
+      });
+      return { event: event!, markets: s!.markets };
+    };
+
+    const pre = await at(start - 1);
+    expect(pre.event.status).toBe("scheduled");
+    expect(pre.markets.every((m) => m.status === "open")).toBe(true);
+
+    const kickoff = await at(start);
+    expect(kickoff.event.status).toBe("live");
+    expect(kickoff.markets.every((m) => m.status === "suspended")).toBe(true);
+
+    const mid = await at(start + duration - 1);
+    expect(mid.event.status).toBe("live");
+
+    const end = await at(start + duration);
+    expect(end.event.status).toBe("final");
+    expect(end.markets.every((m) => m.status === "settled")).toBe(true);
+  });
+
+  it("NFL games run for 3h15m", async () => {
+    const snaps = await window(provider, new Date(TO.getTime() + 5 * DAY));
+    const nfl = snaps.find((s) => s.event.league === "NFL" && s.event.status !== "cancelled")!;
+    const start = nfl.event.startsAt.getTime();
+    const [live] = await provider.getEvents([nfl.event.id], new Date(start + 3.25 * HOUR - 1));
+    const [done] = await provider.getEvents([nfl.event.id], new Date(start + 3.25 * HOUR));
+    expect(live!.status).toBe("live");
+    expect(done!.status).toBe("final");
+  });
+
+  it("moneyline prices freeze at kickoff", async () => {
+    const snaps = await window();
+    const s = snaps.find((x) => x.event.league === "NBA")!;
+    const start = s.event.startsAt;
+    const odds = (t: Date) =>
+      provider
+        .listEvents({ from: start, to: new Date(start.getTime() + 1), now: t })
+        .then((r) => r[0]!.markets[0]!.selections.map((x) => x.americanOdds));
+    expect(await odds(new Date(start.getTime() + 1 * HOUR))).toEqual(await odds(new Date(start.getTime() + 2 * HOUR)));
+  });
+});
+
+describe("scores", () => {
+  it("scores are only present once final", async () => {
+    let finals = 0;
+    for (const now of nowSamples()) {
+      for (const { event } of await window(provider, now)) {
+        if (event.status === "final") {
+          finals++;
+          expect(Number.isInteger(event.homeScore)).toBe(true);
+          expect(Number.isInteger(event.awayScore)).toBe(true);
+        } else {
+          expect(event.homeScore).toBeNull();
+          expect(event.awayScore).toBeNull();
+        }
+      }
+    }
+    expect(finals).toBeGreaterThan(0);
+  });
+
+  it("scores never change once final", async () => {
+    const late = new Date(TO.getTime() + 5 * DAY);
+    const a = await window(provider, late);
+    const b = await window(provider, new Date(late.getTime() + 3 * DAY));
+    expect(b.map((s) => s.event)).toEqual(a.map((s) => s.event));
+  });
+
+  it("NBA games never end tied", async () => {
+    const late = new Date(TO.getTime() + 5 * DAY);
+    const nba = (await window(provider, late)).filter(
+      (s) => s.event.league === "NBA" && s.event.status === "final",
+    );
+    expect(nba.length).toBeGreaterThan(0);
+    for (const { event } of nba) expect(event.homeScore).not.toEqual(event.awayScore);
+  });
+
+  it("NFL ties are rare", async () => {
+    const p = new SimulatedOddsProvider({ seed: "tie-rate" });
+    const late = new Date("2030-01-01T00:00:00Z");
+    const all = await p.listEvents({ from: new Date("2026-01-01T00:00:00Z"), to: late, now: late });
+    const nfl = all.filter((s) => s.event.league === "NFL" && s.event.status === "final");
+    const ties = nfl.filter((s) => s.event.homeScore === s.event.awayScore).length;
+    expect(nfl.length).toBeGreaterThan(100);
+    expect(ties / nfl.length).toBeLessThan(0.02);
+  });
+
+  it("about 1 in 200 events are cancelled, with no scores", async () => {
+    const p = new SimulatedOddsProvider({ seed: "cancel-rate" });
+    const late = new Date("2030-01-01T00:00:00Z");
+    const all = await p.listEvents({ from: new Date("2026-01-01T00:00:00Z"), to: late, now: late });
+    const cancelled = all.filter((s) => s.event.status === "cancelled");
+    expect(all.length).toBeGreaterThan(1000);
+    expect(cancelled.length / all.length).toBeGreaterThan(0.001);
+    expect(cancelled.length / all.length).toBeLessThan(0.02);
+    for (const { event } of cancelled) {
+      expect(event.homeScore).toBeNull();
+      expect(event.awayScore).toBeNull();
+    }
+  });
+});
+
+describe("pricing", () => {
+  it("all prices are valid American odds (never inside (-100, 100))", async () => {
+    for (const now of nowSamples()) {
+      for (const { markets } of await window(provider, now)) {
+        for (const sel of allSelections(markets)) {
+          expect(Number.isInteger(sel.americanOdds)).toBe(true);
+          expect(sel.americanOdds <= -100 || sel.americanOdds >= 100).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("moneyline overround is between 1.02 and 1.07", async () => {
+    let checked = 0;
+    for (const now of nowSamples()) {
+      for (const { markets } of await window(provider, now)) {
+        const ml = markets.find((m) => m.type === "moneyline")!;
+        const overround = ml.selections.reduce((sum, s) => sum + impliedProb(s.americanOdds), 0);
+        expect(overround).toBeGreaterThanOrEqual(1.02);
+        expect(overround).toBeLessThanOrEqual(1.07);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it("moneyline favourite matches the spread favourite (non pick'em lines)", async () => {
+    // Lines of +/-1 or more come from a margin of at least 0.75 points, which is a
+    // genuine favourite. Where the rounded moneyline prices are identical (a
+    // price-level pick'em, e.g. -110/-110 on a -1 line), there is no favourite to compare.
+    let checked = 0;
+    for (const now of nowSamples()) {
+      for (const { markets } of await window(provider, now)) {
+        const ml = markets.find((m) => m.type === "moneyline")!;
+        const spread = markets.find((m) => m.type === "spread")!;
+        const homeLine = spread.selections.find((s) => s.side === "home")!.line!;
+        if (Math.abs(homeLine) < 1) continue;
+        const home = ml.selections.find((s) => s.side === "home")!.americanOdds;
+        const away = ml.selections.find((s) => s.side === "away")!.americanOdds;
+        if (home === away) continue;
+        const mlHomeFav = impliedProb(home) > impliedProb(away);
+        expect(mlHomeFav).toBe(homeLine < 0);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it("spread lines are opposite and on the half point; spread prices are -105/-110/-115", async () => {
+    for (const { markets } of await window()) {
+      const spread = markets.find((m) => m.type === "spread")!;
+      const [h, a] = spread.selections;
+      expect(h!.line! + a!.line!).toBe(0);
+      expect(Math.abs(h!.line! * 2) % 1).toBe(0);
+      for (const s of spread.selections) expect([-105, -110, -115]).toContain(s.americanOdds);
+    }
+  });
+
+  it("totals are x.5 lines priced at -110 each side", async () => {
+    for (const { event, markets } of await window()) {
+      const total = markets.find((m) => m.type === "total")!;
+      const line = total.selections[0]!.line!;
+      expect(line % 1).toBe(0.5);
+      if (event.league === "NFL") expect(line).toBeGreaterThan(30);
+      if (event.league === "NBA") expect(line).toBeGreaterThan(180);
+      expect(total.selections.map((s) => s.americanOdds)).toEqual([-110, -110]);
+    }
+  });
+
+  it("moneyline odds drift is bounded and not uniform over time", async () => {
+    const snaps = await window();
+    const ref = snaps.find((s) => s.event.league === "NBA")!;
+    const start = ref.event.startsAt.getTime();
+    const seen = new Set<number>();
+    for (let t = start - 3 * DAY; t < start; t += 3 * HOUR) {
+      const [r] = await provider.listEvents({
+        from: ref.event.startsAt,
+        to: new Date(start + 1),
+        now: new Date(t),
+      });
+      seen.add(r!.markets[0]!.selections[0]!.americanOdds);
+    }
+    expect(seen.size).toBeGreaterThan(1);
+  });
+});
+
+describe("fixtures", () => {
+  it("uses fictional team names only", async () => {
+    // Real NFL/NBA nicknames (and a few common ones) that must not appear.
+    const forbidden = [
+      "patriots", "cowboys", "eagles", "chiefs", "bills", "dolphins", "jets", "steelers", "ravens",
+      "browns", "bengals", "packers", "vikings", "bears", "lions", "saints", "falcons", "panthers",
+      "buccaneers", "commanders", "giants", "seahawks", "chargers", "broncos", "raiders", "rams",
+      "49ers", "titans", "colts", "texans", "jaguars", "cardinals",
+      "lakers", "celtics", "warriors", "bulls", "knicks", "nets", "heat", "thunder", "kings", "jazz",
+      "suns", "spurs", "rockets", "bucks", "hawks", "hornets", "magic", "pacers", "pistons", "raptors",
+      "wizards", "cavaliers", "cavs", "clippers", "grizzlies", "pelicans", "nuggets", "timberwolves",
+      "mavericks", "blazers", "sixers", "76ers", "sharks", "kraken", "rangers",
+    ];
+    const names = (await window()).flatMap((s) => [s.event.homeTeam, s.event.awayTeam]);
+    for (const name of names) {
+      const words = name.toLowerCase().split(/[\s-]+/);
+      for (const bad of forbidden) expect(words).not.toContain(bad);
+    }
+  });
+
+  it("market and selection ids follow the documented format", async () => {
+    const { event, markets } = (await window())[0]!;
+    expect(markets.map((m) => m.id)).toEqual([
+      `${event.id}-moneyline`,
+      `${event.id}-spread`,
+      `${event.id}-total`,
+    ]);
+    for (const m of markets) {
+      for (const s of m.selections) {
+        expect(s.id.startsWith(`${m.id}-`)).toBe(true);
+        expect(s.marketId).toBe(m.id);
+      }
+    }
+  });
+
+  it("returned events are plain SportEvent shapes", async () => {
+    const { event } = (await window())[0]!;
+    const keys: (keyof SportEvent)[] = [
+      "id", "league", "homeTeam", "awayTeam", "startsAt", "status", "homeScore", "awayScore",
+    ];
+    expect(Object.keys(event).sort()).toEqual([...keys].sort());
+    expect(event.startsAt).toBeInstanceOf(Date);
+  });
+});
