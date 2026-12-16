@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import type { League, PlayerStatLine, PropType } from "@alg/core";
+import type { League, MarketType, PlayerStatLine, PropType, SelectionSide } from "@alg/core";
 import {
   type AnyPgColumn,
   bigint,
@@ -104,6 +104,9 @@ export const betStatusEnum = pgEnum("bet_status", ["open", "won", "lost", "push"
 export const contestKindEnum = pgEnum("contest_kind", ["duel", "tournament"]);
 export const contestVisibilityEnum = pgEnum("contest_visibility", ["public", "group", "invite"]);
 export const contestStatusEnum = pgEnum("contest_status", ["pending", "open", "live", "final", "cancelled"]);
+export const poolKindEnum = pgEnum("pool_kind", ["survivor", "pickem", "prop_pickem"]);
+export const poolVisibilityEnum = pgEnum("pool_visibility", ["public", "group"]);
+export const poolStatusEnum = pgEnum("pool_status", ["open", "live", "final", "cancelled"]);
 export const legResultEnum = pgEnum("leg_result", ["won", "lost", "push", "void"]);
 
 // ---------------------------------------------------------------------------
@@ -373,3 +376,91 @@ export const duelRatings = pgTable("duel_ratings", {
   draws: integer("draws").notNull().default(0),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
+
+// ---------------------------------------------------------------------------
+// Pools (survivor, pick'em, prop pick'em) — docs/adr/0006-pools.md. No coins at stake.
+// ---------------------------------------------------------------------------
+
+export const pools = pgTable(
+  "pools",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    kind: poolKindEnum("kind").notNull(),
+    name: text("name").notNull(),
+    league: leagueEnum("league").notNull(),
+    /** null = system pool */
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    groupId: text("group_id").references(() => groups.id, { onDelete: "set null" }),
+    visibility: poolVisibilityEnum("visibility").notNull(),
+    startsAt: ts("starts_at").notNull(),
+    endsAt: ts("ends_at").notNull(),
+    status: poolStatusEnum("status").notNull(),
+    /** pick'em: { confidence: true } turns on confidence points */
+    options: jsonb("options").$type<{ confidence?: boolean }>().notNull().default({}),
+    /** Idempotency key for system pools, e.g. "nfl-survivor:2026-12" */
+    systemKey: text("system_key").unique(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    finalizedAt: ts("finalized_at"),
+  },
+  (t) => [
+    index("pools_status_idx").on(t.status),
+    index("pools_group_idx").on(t.groupId),
+    check("pools_window", sql`${t.endsAt} > ${t.startsAt}`),
+  ],
+);
+
+export const poolEntries = pgTable(
+  "pool_entries",
+  {
+    poolId: text("pool_id")
+      .notNull()
+      .references(() => pools.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    joinedAt: ts("joined_at").notNull().defaultNow(),
+    // Written once when the pool is finalized.
+    finalRank: integer("final_rank"),
+    finalScore: integer("final_score"),
+    won: boolean("won"),
+  },
+  (t) => [primaryKey({ columns: [t.poolId, t.userId] }), index("pool_entries_user_idx").on(t.userId)],
+);
+
+export const poolPicks = pgTable(
+  "pool_picks",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    poolId: text("pool_id")
+      .notNull()
+      .references(() => pools.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** NFL: Monday of the NY week; NBA: the NY day. */
+    roundKey: text("round_key").notNull(),
+    /** One pick per slot: "round:<key>" survivor, "event:<id>" pick'em, "market:<id>" props. */
+    slotKey: text("slot_key").notNull(),
+    eventId: text("event_id")
+      .notNull()
+      .references(() => events.id),
+    marketType: marketTypeEnum("market_type").notNull().$type<MarketType>(),
+    side: sideEnum("side").notNull().$type<SelectionSide>(),
+    /** spread / prop line, locked when the pick was made */
+    line: numeric("line", { precision: 6, scale: 2, mode: "number" }),
+    propType: text("prop_type").$type<PropType>(),
+    playerName: text("player_name"),
+    /** survivor: the team picked to win */
+    team: text("team"),
+    confidence: integer("confidence"),
+    /** cached grade, written by the tick */
+    result: legResultEnum("result"),
+    pickedAt: ts("picked_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("pool_picks_slot_uq").on(t.poolId, t.userId, t.slotKey),
+    index("pool_picks_pool_round_idx").on(t.poolId, t.roundKey),
+    index("pool_picks_event_idx").on(t.eventId),
+  ],
+);

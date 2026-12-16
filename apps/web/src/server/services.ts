@@ -3,6 +3,7 @@ import {
   MIN_STAKE,
   contestBetError,
   dayIdFor,
+  planSystemPools,
   planSystemTournaments,
   gradeLeg,
   noVigProbabilities,
@@ -19,6 +20,7 @@ import {
 import {
   InsufficientBalanceError,
   createContest,
+  createPool,
   getContest,
   getContestEntry,
   getSelectionsWithContext,
@@ -29,6 +31,7 @@ import {
   schema,
   settleBet as dbSettleBet,
   tickContests,
+  tickPools,
   upsertEventsWithMarkets,
   type Db,
   type EventRow,
@@ -340,6 +343,52 @@ export async function ensureSystemTournaments(db: Db, now: Date): Promise<number
 }
 
 // ---------------------------------------------------------------------------
+// System pools
+// ---------------------------------------------------------------------------
+
+/**
+ * Pulls the latest status/scores for stored events that should have started but are not yet final
+ * (pools grade from these rows, and bets are not the only reason an event needs a refresh).
+ */
+export async function refreshStartedEvents(db: Db, provider: OddsProvider, now: Date): Promise<number> {
+  const rows = await db
+    .select({ id: schema.events.id })
+    .from(schema.events)
+    .where(and(inArray(schema.events.status, ["scheduled", "live"]), lt(schema.events.startsAt, now)))
+    .limit(300);
+  if (rows.length === 0) return 0;
+  const fresh = await provider.getEvents(rows.map((r) => r.id), now);
+  await upsertEventsWithMarkets(db, fresh.map((event) => ({ event, markets: [] })));
+  return fresh.length;
+}
+
+/**
+ * Creates the pools implied by the synced fixtures (monthly "NFL Survivor", weekly "NBA Pick'em";
+ * see core planSystemPools). Idempotent: each is keyed (e.g. "nfl-survivor:2026-12").
+ */
+export async function ensureSystemPools(db: Db, now: Date): Promise<number> {
+  const rows = await db
+    .select({ league: schema.events.league, startsAt: schema.events.startsAt, status: schema.events.status })
+    .from(schema.events)
+    .where(and(gte(schema.events.startsAt, new Date(now.getTime() - DAY_MS)), lt(schema.events.startsAt, new Date(now.getTime() + 9 * DAY_MS))));
+  const plans = planSystemPools(rows, now);
+  for (const p of plans) {
+    await createPool(db, {
+      kind: p.kind,
+      name: p.name,
+      league: p.league,
+      createdBy: null,
+      visibility: "public",
+      startsAt: p.startsAt,
+      endsAt: p.endsAt,
+      systemKey: p.key,
+      now,
+    });
+  }
+  return plans.length;
+}
+
+// ---------------------------------------------------------------------------
 // Tick
 // ---------------------------------------------------------------------------
 
@@ -348,7 +397,8 @@ const inFlight = new WeakMap<object, Promise<void>>();
 
 /**
  * Sync odds (if the last sync is older than 2 minutes), settle open bets, create flagship
- * tournaments, then advance contests (expire duels, go live, finalize).
+ * tournaments, then advance contests (expire duels, go live, finalize), then create system pools,
+ * grade pool picks and finalize pools.
  * Concurrent callers share one in-flight run (in-process lock).
  */
 export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
@@ -363,6 +413,9 @@ export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
     await settleOpenBets(db, provider, now);
     await ensureSystemTournaments(db, now);
     await tickContests(db, now);
+    await ensureSystemPools(db, now);
+    await refreshStartedEvents(db, provider, now);
+    await tickPools(db, now);
   })().finally(() => inFlight.delete(db));
   inFlight.set(db, run);
   return run;

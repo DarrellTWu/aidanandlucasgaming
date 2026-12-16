@@ -6,6 +6,7 @@ _Last updated: 2026-12-16 by the project-lead agent._
 - Phase 0: stack chosen (ADR 0001), bankroll/ranking model (ADR 0002, revised per owner: no caps, fixed +1,000/day), odds strategy (ADR 0003).
 - **Phase 1 (MVP) working locally:** sign up (18+ attestation), simulated NBA/NFL board, singles + parlays, automatic settlement, My Bets, monthly leaderboard. ~100 tests (unit + PGlite integration) and a Playwright click-through.
 - **Contests (ADR 0005) implemented:** 1v1 duels (invite or open challenge, window presets, Elo rating + Bronze..Diamond tiers), tournaments (flagship "NBA Night" / "NFL Sunday Open" created by the tick job, plus group tournaments), contest wallets isolated from the season game, hidden opponent picks until games start, bet-slip wallet selector, `/contests` pages, profile rating + finishes.
+- **Pools (ADR 0006) implemented:** survivor, pick'em (optional confidence, spread locked per pick) and prop pick'em (2-6 picks, fixed points table); system "NFL Survivor" (monthly) and weekly "NBA Pick'em" created by the tick job, group pools from group pages, `/pools` lobby + `/pools/[id]` with per-game lock state, standings and hidden-until-kickoff pick history. No coins at stake.
 - **Phase 2 so far:** player props (ADR 0004), weekly and per-league leaderboard views (ADR 0002 addendum); groups/private leagues with invite links + referral tracking, public profiles, shareable bet pages; mobile tab bar; dev seed data.
 
 ## Known gaps
@@ -14,6 +15,7 @@ _Last updated: 2026-12-16 by the project-lead agent._
 - Migrations folder path assumes the web app runs with cwd `apps/web` (override with `MIGRATIONS_DIR`) — verify on first deploy.
 
 - Contests gaps: no knockout brackets / weekly-matchup leagues yet; no notifications for challenges; duel/contest names are auto-generated; flagship tournament prizes await the Phase 3 prize program; a contest only finalizes once its bets settle (it never waits on games nobody bet on).
+- Pools gaps: no survivor re-buy/second-chance, no pool invites outside groups, no notifications, prop entries are one per round and freeze at the first game, no pool-based badges yet. Migration `0004_pools` may need renumbering when merged with other branches.
 
 ## Design
 - Mockup canvas (private to the owner): https://claude.ai/artifact/V7fDTU4415q4xrTZai3gTB — three visual directions (A Night Game, B Arcade League, C Sports Section) + Competitions page. **Awaiting owner pick/comments**; the built app uses direction A until then.

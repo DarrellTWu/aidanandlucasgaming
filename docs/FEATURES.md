@@ -12,9 +12,9 @@ Owner direction (2026-12-16): include every compelling structure these platforms
 | **Tournaments / GPPs** | DFS guaranteed prize pools, sportsbook "bet contests" | **Adopt** | Many entrants, same contest bankroll, fixed window, ranked. Free entry. Prize = recognition/badges; top finishes in flagship tournaments feed the experience-prize program (Phase 3). |
 | **Knockout brackets** | Bracket tournaments, March-Madness style | **Adopt** | Tournament of daily/weekly duel rounds; winners advance. |
 | **Leagues with weekly matchups** | Season-long fantasy | **Adopt** | A group runs a season of weekly duels with standings + playoffs. Built from duels + groups. |
-| **Survivor / eliminator pools** | NFL survivor pools | **Adopt** | Pick one team to win each week, can't reuse a team; one loss and you're out. Last one standing. |
-| **Pick'em / confidence pools** | Office pools, ESPN pick'em | **Adopt** | Pick every game of the slate; optionally rank picks by confidence. Calibration-friendly. |
-| **Player-prop pick'em ("more/less")** | PrizePicks/Underdog-style | **Adopt** | Pick 2–6 player over/unders as one entry; fixed multipliers. Fits our props work. |
+| **Survivor / eliminator pools** | NFL survivor pools | **Adopt (done, ADR 0006)** | Pick one team to win each week, can't reuse a team; one loss and you're out. Last one standing. |
+| **Pick'em / confidence pools** | Office pools, ESPN pick'em | **Adopt (done, ADR 0006)** | Pick every game of the slate; optionally rank picks by confidence. Calibration-friendly. |
+| **Player-prop pick'em ("more/less")** | PrizePicks/Underdog-style | **Adopt (done, ADR 0006)** | Pick 2–6 player over/unders as one entry; fixed multipliers. Fits our props work. |
 | **Bracket challenges** | Playoff brackets | **Adopt (seasonal)** | For playoffs/tournaments in-season. |
 | **Squares** | Super Bowl squares | **Adopt (event)** | Free group squares for big games. Pure luck, framed as a party game, not ranked. |
 | Salary-cap DFS lineups / best ball / drafts | DFS, fantasy | **Later** | Big build (player pools, salaries, scoring). Revisit after props data matures. |

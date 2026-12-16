@@ -11,6 +11,7 @@ export const links = [
   { href: "/bets", label: "My Bets" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/contests", label: "Contests" },
+  { href: "/pools", label: "Pools" },
   { href: "/groups", label: "Groups" },
 ];
 
