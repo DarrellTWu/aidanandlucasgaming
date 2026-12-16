@@ -8,8 +8,8 @@ Owner direction (2026-12-16): include every compelling structure these platforms
 
 | Feature | Where it comes from | Verdict | Our version |
 |---|---|---|---|
-| **Head-to-head duels** | DFS H2H contests, "challenge a friend" | **Adopt** | Challenge a friend or take an open challenge. Both get an identical contest bankroll for a window (tonight, the weekend, a week); best final bankroll wins. Duel rating (Elo) + record. ADR 0005. |
-| **Tournaments / GPPs** | DFS guaranteed prize pools, sportsbook "bet contests" | **Adopt** | Many entrants, same contest bankroll, fixed window, ranked. Free entry. Prize = recognition/badges; top finishes in flagship tournaments feed the experience-prize program (Phase 3). |
+| **Head-to-head duels** | DFS H2H contests, "challenge a friend" | **Adopt (done)** | Challenge a friend or take an open challenge. Both get an identical contest bankroll for a window (tonight, the weekend, a week); best final bankroll wins. Duel rating (Elo) + record. ADR 0005. |
+| **Tournaments / GPPs** | DFS guaranteed prize pools, sportsbook "bet contests" | **Adopt (done)** | Many entrants, same contest bankroll, fixed window, ranked. Free entry. Prize = recognition/badges; top finishes in flagship tournaments feed the experience-prize program (Phase 3). |
 | **Knockout brackets** | Bracket tournaments, March-Madness style | **Adopt** | Tournament of daily/weekly duel rounds; winners advance. |
 | **Leagues with weekly matchups** | Season-long fantasy | **Adopt** | A group runs a season of weekly duels with standings + playoffs. Built from duels + groups. |
 | **Survivor / eliminator pools** | NFL survivor pools | **Adopt (done, ADR 0006)** | Pick one team to win each week, can't reuse a team; one loss and you're out. Last one standing. |
@@ -24,7 +24,7 @@ Owner direction (2026-12-16): include every compelling structure these platforms
 | Feature | Verdict | Notes |
 |---|---|---|
 | Moneyline / spread / total / parlays | Done | |
-| Player props | In progress | |
+| Player props | Done (ADR 0004) | |
 | **Same-game parlays / bet builder** | **Adopt** | Needs correlation-aware pricing; otherwise correlated legs are mispriced (exploit). |
 | **Live / in-play betting** | **Adopt** | Needs live simulated state + a short bet delay. |
 | **Futures** (champion, MVP, win totals) | **Adopt** | Long-horizon; good for calibration track. |
@@ -39,20 +39,20 @@ Owner direction (2026-12-16): include every compelling structure these platforms
 | Feature | Verdict | Notes |
 |---|---|---|
 | Groups / private leagues, invites | Done | |
-| **Tail / fade a bet** (copy a friend's slip, or bet the opposite) | **Adopt** | Huge social loop; credit the original bettor ("12 people tailed"). |
-| **Activity feed** (friends' big hits, duel results) | **Adopt** | Settled bets only, so picks aren't leaked before games. |
+| **Tail / fade a bet** (copy a friend's slip, or bet the opposite) | **Adopt (done)** | Huge social loop; credit the original bettor ("12 people tailed"). |
+| **Activity feed** (friends' big hits, duel results) | **Adopt (done)** | Settled bets only, so picks aren't leaked before games. |
 | **Group chat / trash talk** | **Adopt (later)** | Needs moderation tooling. |
-| **Reactions on bets** | **Adopt** | Lightweight. |
+| **Reactions on bets** | **Adopt (done)** | Lightweight. |
 | Public track records / profiles | Done | Add calibration stats (Phase 4). |
-| **Follow sharps** | **Adopt** | Follow top-ranked players' settled bets. |
+| **Follow sharps** | **Adopt (done)** | Follow top-ranked players' settled bets. |
 
 ## Progression & recognition
 
 | Feature | Verdict | Notes |
 |---|---|---|
-| **Achievements / badges** | **Adopt** | Skill and variety-based ("Hit a 5-leg parlay", "Won 3 duels in a row", "Top 10% calibration"). |
-| **Seasons & season recap** ("Wrapped") | **Adopt** | Shareable monthly recap card. |
-| **Ranks / tiers / divisions** (Bronze→Diamond by duel rating) | **Adopt** | Matchmaking + promotion/relegation per season. |
+| **Achievements / badges** | **Adopt (done: 12 badges)** | Skill and variety-based ("Hit a 5-leg parlay", "Won 3 duels in a row", "Top 10% calibration"). |
+| **Seasons & season recap** ("Wrapped") | **Adopt (done)** | Shareable monthly recap card. |
+| **Ranks / tiers / divisions** (Bronze→Diamond by duel rating) | **Adopt (tiers done)** | Tiers and rating-proximity matchmaking done; promotion/relegation per season not built. |
 | **Daily/weekly missions** | **Adapt** | Optional, variety-based ("bet a game you've never bet"), never "place N bets" volume grinds, no punishment for skipping. |
 | **Login streaks** | **Reject** | Loss-aversion mechanic that punishes breaks; conflicts with healthy-play. (Daily +1,000 coins already accrue regardless.) |
 | Cosmetics (avatars, slip themes, flair) | **Adopt** | Natural subscription perk — not pay-to-win. |
@@ -67,6 +67,8 @@ Owner direction (2026-12-16): include every compelling structure these platforms
 | Healthy-play tools (time summaries, break reminders) | **Adopt** | Phase 3; cheap and on-mission. |
 
 ## Build order (see ROADMAP.md)
+
+Steps 1-4 are built (2026-12-16); 5-6 are not.
 
 1. **Contests engine** (ADR 0005) → **Duels** → **Tournaments** (incl. group tournaments).
 2. Tail/fade + activity feed + reactions.

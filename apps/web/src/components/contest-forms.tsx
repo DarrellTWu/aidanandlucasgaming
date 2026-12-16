@@ -1,6 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { CONTEST_BANKROLL } from "@alg/core";
+import { formatCoins } from "@/lib/coins";
 import { useActionState, useState, useTransition } from "react";
 import {
   acceptDuelAction,
@@ -54,7 +56,7 @@ export function ChallengeForm() {
           placeholder="Leave blank for an open challenge"
           className={field}
         />
-        <p className="mt-1 text-xs text-muted">Blank = anyone can accept. Each player starts with 1,000 contest coins.</p>
+        <p className="mt-1 text-xs text-muted">Blank = anyone can accept. Each player starts with {formatCoins(CONTEST_BANKROLL)} contest coins.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <WindowAndLeague idPrefix="duel" />

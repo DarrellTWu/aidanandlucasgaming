@@ -1,8 +1,8 @@
 # Social and progression
 
-Source of truth: `packages/db/src/repo/groups.ts`, `apps/web/src/lib/data.ts`, `apps/web/src/server/services.ts` (`registerSignup`), `apps/web/src/lib/{schemas,validation}.ts`, `docs/FEATURES.md`. Pools are covered in [pools.md](pools.md) (in progress).
+Source of truth: `packages/db/src/repo/{groups,social,achievements}.ts`, `packages/core/src/{social,achievements,tuning}.ts`, `apps/web/src/server/{services,social-services}.ts`, `apps/web/src/lib/{data,schemas,validation}.ts`, `docs/FEATURES.md`. Pools are covered in [pools.md](pools.md). Tunables: [tuning.md](tuning.md) sections 7 and 11.
 
-## Built today
+## Built
 
 ### Accounts
 
@@ -50,37 +50,109 @@ Source of truth: `packages/db/src/repo/groups.ts`, `apps/web/src/lib/data.ts`, `
 | Tournament finishes | Latest 8 finished tournaments: rank of N entrants or "did not play" |
 | Groups in common | With the viewer, if signed in and not yourself |
 | Friends brought in | Yourself only |
+| Followers / following, follow button | Everyone |
+| Badges | Earned badges (yourself: also locked ones) |
+| Recap links | One per season you have a wallet for |
+| Open picks | Only if the owner shares them and the viewer shares a group (up to 10, tail/fade enabled) |
 
-Not shown: open bets, contest bets, balance.
+Not shown: other open bets, contest bets, balance.
 
 ### Shareable bets (`/bet/<id>`)
 
-A bet's page is visible to anyone once it is settled, and to its owner at any time. Open bets of others are not shown (no pick leaking before the game). The Share button is hidden on open bets.
+A bet's page is visible to anyone once it is settled, and to its owner at any time. Open bets of others are shown only if the owner turned on "share my open picks" and the viewer shares a group with them (contest bets never). Bets can carry reactions and tail/fade buttons. The Share button is hidden on open bets.
 
 ### Ratings and tiers
 
-Only the duel Elo rating exists (Bronze to Diamond; see [contests.md](contests.md)). It is the only persistent skill-like score besides current-season profit. Calibration is stored but not yet shown ([leaderboards](leaderboards-and-ranking.md)).
+Duel Elo (Bronze to Diamond; see [contests.md](contests.md)) is the only persistent skill-like score besides current-season profit. Calibration is stored but not yet shown ([leaderboards](leaderboards-and-ranking.md)); the Calibrated badge is its only surface.
+
+### Follows
+
+| Rule | Detail |
+|---|---|
+| Follow / unfollow | Any signed-in user can follow another from their profile. Idempotent; following yourself is refused. Rate limit `follow` |
+| Effect | Followees' feed items appear in your feed. Following does **not** reveal their open picks (that is the share setting below) |
+| Shown | Follower and following counts on the profile |
+
+### Sharing open picks (opt-in)
+
+A profile setting "Share my open picks with friends (group members)", **default off**, can be turned off at any time (rate limit `settings`). When on, **members of any group you share** can see your open **season** bets (never contest bets) in the feed's "shared picks" panel, on your profile, on group pages and on the bet's page. Settled bets are public regardless. Followers who share no group with you never see open picks.
+
+### Tail / fade
+
+| Rule | Detail |
+|---|---|
+| What | On a visible open bet of someone else, "Tail" copies its picks to your slip; "Fade" flips every pick (home/away, over/under; a spread line flips sign) |
+| When | Only while the original is open, a season bet, not your own, visible to you (shared), and **every** game still `scheduled` and not started |
+| Price | Always the market's **current** price for each pick (never the original bettor's); you choose your own stake; the slip re-validates odds as usual. If a market is closed or the other side is missing, the tail is refused |
+| Attribution | The slip carries `tailedFromBetId` and `tailMode`. On placement the server re-proves the slip is exactly the same picks (tail) or exactly the flipped picks (fade); otherwise `tail_invalid` and the bet is not attributed. Contest bets cannot tail or fade |
+| Counts | Each bet shows "N tailed . M faded" = distinct users per mode |
+| Credit | Recognition only, no coins. A tail by the bettor themselves does not count toward Tastemaker. Rate limit `tailPrepare` |
+
+### Reactions
+
+Fixed, emoji-free set: Fire, Clap, Laugh, Ice cold (SVG icons). One reaction per user per item: choosing the same kind removes it, a different kind replaces it. Targets: feed items (`activity`) and bets. You can only react to what you can see (a visible feed item, or a bet you may view). Rate limit `react`. No comments or free text.
+
+### Activity feed (`/feed`, compact panel on the board)
+
+Only **settled information** is written, so a pick is never leaked early. Items are keyed (idempotent) and written at settlement or finalization.
+
+| Kind | Written when | Key | Rule |
+|---|---|---|---|
+| `bet_win` | A season bet settles `won` | `bet:<id>` | Profit (payout - stake) >= 1,000, **or** a parlay of 3+ legs, **or** a single at +500 or longer |
+| `bet_loss` | A season bet settles `lost` | `bet:<id>` | Stake >= 500 |
+| `duel_result` | A duel finalizes | `duel:<contest>:<user>` | One item per player: won / lost / draw against the named opponent. Group-scoped if the duel is a group's |
+| `tournament_finish` | A tournament finalizes | `tourney:<contest>:<user>` | Entrants who played and finished top 3, in tournaments with 4+ entrants |
+| `achievement` | A badge is earned | `ach:<user>:<id>` | Always |
+| `group_join` | A new member joins a group (or signs up through its invite) | `join:<group>:<user>` | Group-scoped |
+
+Pushes, voids and contest bets are never news. Who sees an item: the viewer's followees plus members of the viewer's groups, never the viewer's own items; items scoped to a group are shown only to its members. Newest first, keyset pagination, 20 per page on `/feed`, 5 in the board panel. The same visibility test gates reactions.
+
+### Achievements (badges)
+
+Skill and variety based; no volume grinds and no streaks. Evaluated from the player's facts and granted idempotently (unique per user and badge) whenever something relevant happens: a bet settles, a contest finalizes (for every entrant), someone tails one of your bets, or a friend signs up through your group invite. Each grant writes a feed item. Badges are recognition only. Shown on the profile (the owner also sees locked ones) and on recaps. Contest bets never count.
+
+| Id | Name | Tier | Exact criterion |
+|---|---|---|---|
+| `first_win` | First Win | bronze | Any season bet won |
+| `three_leg_club` | Three-Leg Club | silver | A won bet with 3 or more legs |
+| `long_shot` | Long Shot | silver | A won **single** with American odds of +500 or longer (as locked on the bet) |
+| `calibrated` | Calibrated | gold | At least 20 settled singles (won or lost; push and void excluded) whose win rate is within 5 percentage points (inclusive) of the average no-vig probability of their legs |
+| `duelist` | Duelist | bronze | Win a duel |
+| `giant_slayer` | Giant Slayer | gold | Win a duel against an opponent whose pre-duel rating was 100 or more above yours (both ratings must be recorded) |
+| `podium` | Podium | silver | Finish top 3 in a tournament with 4 or more entrants, having played |
+| `two_sport` | Two-Sport | silver | Win bets in both NBA and NFL (any leg of the won bets) settled in the same Monday-Sunday New York week |
+| `contrarian` | Contrarian | silver | Win a bet that was placed as a **fade** |
+| `tastemaker` | Tastemaker | gold | 5 different people tailed (not faded) one of your bets |
+| `prop_star` | Prop Star | gold | A won parlay of 3 or more legs, every leg a player prop |
+| `recruiter` | Recruiter | bronze | At least one friend signed up through your group invite (see Referrals) |
+
+### Season recap (`/u/<name>/recap/<season>`)
+
+Public, shareable page (with social preview text) for one player and calendar-month season. Available for any past or current season in which the player has a season wallet (future seasons and unknown players 404). For the current month it says "so far".
+
+| Shown | Rule |
+|---|---|
+| Profit and rank | From that season's board; rank is empty ("Unranked", needs 10 settled bets) below the minimum; "of N ranked" |
+| Record | Won-lost-push of settled season bets (voids excluded) |
+| Duels | Won-lost-draw of duels finalized inside the season window |
+| Biggest hit | The won bet with the largest profit (payout - stake), linked, labeled by its pick or "N-leg parlay" |
+| Best sport | Highest-profit league over bets whose legs are all in one league (pushes count as 0); shown only if that profit is above 0 |
+| Badges earned | Achievements whose earned time falls inside the season |
 
 ## Planned (not built)
 
-From FEATURES.md, in its build order. Verdicts are the catalog's.
+From FEATURES.md. Verdicts are the catalog's. Squares (the one pool-adjacent format not built) is still planned; "Won 3 duels in a row" and "Top 10% calibration" style badges are not among the 12 above.
 
 | Feature | Verdict | Note |
 |---|---|---|
-| Tail / fade a bet | Adopt | Credit the original bettor |
-| Activity feed | Adopt | Settled bets only |
-| Reactions on bets | Adopt | Lightweight |
-| Follow top players | Adopt | Their settled bets only |
 | Group chat / trash talk | Adopt (later) | Needs moderation tooling |
-| Achievements / badges | Adopt | Skill and variety based ("Hit a 5-leg parlay", "Won 3 duels in a row", "Top 10% calibration") |
-| Season recap ("Wrapped") | Adopt | Shareable monthly card |
 | Ranks with promotion / relegation | Adopt | Per season |
 | Daily/weekly missions | Adapt | Optional, variety-based, never "place N bets", no punishment for skipping |
 | Cosmetics (avatars, slip themes, flair) | Adopt | Subscription perk; never affects odds, bankroll or rank |
 | Calibration stats on profiles | Phase 4 | Data already collected |
 | Notifications | Adapt | Opt-in, informational only; no "come back and bet" |
 | Healthy-play tools (time summaries, break reminders) | Adopt | Phase 3; hooks into place-bet flow |
+| Squares | Adopt | Free group party game, unranked |
 | Knockout brackets, group weekly-matchup leagues | Adopt | Compose duels |
-| Survivor, pick'em, prop pick'em, squares | Adopt | See [pools.md](pools.md) |
 
-Rejected (see [README](README.md#6-what-we-deliberately-rejected)): login streaks, loot boxes, volume missions, loss-chasing nudges, coin rewards for referrals.
+No notifications exist yet. Rejected (see [README](README.md#6-what-we-deliberately-rejected)): login streaks, loot boxes, volume missions, loss-chasing nudges, coin rewards for referrals.

@@ -123,7 +123,7 @@ export async function joinContestAction(contestId: string): Promise<{ error: str
   redirect(`/contests/${parsed.data}`);
 }
 
-/** Group tournament: public to the group's members only, same 1,000-coin contest bankroll. */
+/** Group tournament: public to the group's members only, same contest bankroll (CONTEST_BANKROLL). */
 export async function createGroupTournamentAction(_prev: ContestFormState, fd: FormData): Promise<ContestFormState> {
   const viewer = await getViewer();
   if (!viewer) return { error: "Sign in to create a tournament." };

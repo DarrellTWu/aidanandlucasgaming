@@ -1,9 +1,8 @@
+import { MAX_GROUPS_PER_USER, MAX_MEMBERS_PER_GROUP } from "@alg/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   GroupLimitError,
-  MAX_GROUPS_PER_USER,
-  MAX_MEMBERS_PER_GROUP,
   NotFoundError,
   countReferrals,
   createDb,

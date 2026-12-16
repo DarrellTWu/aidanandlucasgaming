@@ -1,4 +1,5 @@
 // Social loops (tail / fade, reactions, activity). Pure: no I/O.
+import { NOTABLE_LOSS_STAKE, NOTABLE_PARLAY_LEGS, NOTABLE_SINGLE_ODDS, NOTABLE_WIN_PROFIT } from "./tuning";
 import type { MarketType, SelectionSide, SportEvent } from "./types";
 
 export type TailMode = "tail" | "fade";
@@ -77,15 +78,6 @@ export type ReactionTarget = (typeof REACTION_TARGETS)[number];
 export const ACTIVITY_KINDS = ["bet_win", "bet_loss", "duel_result", "tournament_finish", "achievement", "group_join"] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
-/** A settled win this big (profit, coins) or a parlay of at least this many legs is feed-worthy. */
-export const NOTABLE_WIN_PROFIT = 1_000;
-export const NOTABLE_PARLAY_LEGS = 3;
-/** A settled loss this big (stake, coins) is feed-worthy. */
-export const NOTABLE_LOSS_STAKE = 500;
-/** Tournament finishes at or above this rank (and among at least FEED_MIN_TOURNEY_ENTRANTS) are recorded. */
-export const FEED_TOURNAMENT_TOP = 3;
-export const FEED_MIN_TOURNEY_ENTRANTS = 4;
-
 export interface SettledBetSummary {
   status: "won" | "lost" | "push" | "void";
   stake: number;
@@ -99,7 +91,7 @@ export interface SettledBetSummary {
 export function activityKindForBet(b: SettledBetSummary): "bet_win" | "bet_loss" | null {
   if (b.status === "won") {
     const profit = b.payout - b.stake;
-    if (b.legCount >= NOTABLE_PARLAY_LEGS || profit >= NOTABLE_WIN_PROFIT || (b.legCount === 1 && (b.singleOdds ?? 0) >= 500)) return "bet_win";
+    if (b.legCount >= NOTABLE_PARLAY_LEGS || profit >= NOTABLE_WIN_PROFIT || (b.legCount === 1 && (b.singleOdds ?? 0) >= NOTABLE_SINGLE_ODDS)) return "bet_win";
     return null;
   }
   if (b.status === "lost" && b.stake >= NOTABLE_LOSS_STAKE) return "bet_loss";

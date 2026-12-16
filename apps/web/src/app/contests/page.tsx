@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { CONTEST_BANKROLL } from "@alg/core";
+import { formatCoins } from "@/lib/coins";
 import { ContestTabs, TournamentCard } from "@/components/contest-cards";
 import { getTournamentLobby } from "@/lib/data";
 
@@ -12,7 +14,7 @@ export default async function TournamentsPage() {
       <header>
         <h1 className="text-xl font-semibold">Contests</h1>
         <p className="mt-1 text-sm text-muted">
-          Free to enter, with a separate 1,000-coin bankroll for each contest. Your season wallet is never touched.
+          Free to enter, with a separate {formatCoins(CONTEST_BANKROLL)}-coin bankroll for each contest. Your season wallet is never touched.
         </p>
       </header>
       <ContestTabs active="tournaments" />

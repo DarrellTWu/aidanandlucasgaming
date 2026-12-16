@@ -44,7 +44,7 @@ Presets used by the challenge and group-tournament forms (`contestWindowFor`, al
 | Visibility | Named opponent -> `invite` (only they may accept). No opponent -> `public` open challenge (anyone but the challenger) | | |
 | Accept | Opponent enters, gets 1,000; duel becomes `open` | Invited player (or anyone, for open) | Not accepted after `startsAt`; own challenge; someone else's invite; already full (`full`) |
 | Decline / withdraw | Invited player declines, or challenger withdraws, a pending duel -> `cancelled` | | |
-| Expire | Still `pending` at `startsAt`: cancelled by the tick (sets `finalizedAt`). A declined duel is cancelled without `finalizedAt` | System | |
+| Expire | Still `pending` at `startsAt`: cancelled by the tick (sets `finalizedAt`). A declined duel is also cancelled with `finalizedAt` set (fixed 2026-12-16) | System | |
 | Live | `open` -> `live` at `startsAt`; both bet within the window | | |
 | Final | After `endsAt` with no open bets: winner, ranks, Elo | System | |
 

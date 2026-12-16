@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
+import { CONTEST_BANKROLL, ELO_START } from "@alg/core";
 import type { ActivityKind, League, MarketType, PlayerStatLine, PropType, ReactionKind, ReactionTarget, SelectionSide } from "@alg/core";
 import {
   type AnyPgColumn,
@@ -326,7 +327,7 @@ export const contests = pgTable(
     visibility: contestVisibilityEnum("visibility").notNull(),
     /** null = every league */
     leagues: jsonb("leagues").$type<League[]>(),
-    bankroll: bigint("bankroll", { mode: "number" }).notNull().default(1000),
+    bankroll: bigint("bankroll", { mode: "number" }).notNull().default(CONTEST_BANKROLL),
     startsAt: ts("starts_at").notNull(),
     endsAt: ts("ends_at").notNull(),
     maxEntrants: integer("max_entrants"),
@@ -377,7 +378,7 @@ export const duelRatings = pgTable("duel_ratings", {
   userId: text("user_id")
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
-  rating: integer("rating").notNull().default(1200),
+  rating: integer("rating").notNull().default(ELO_START),
   wins: integer("wins").notNull().default(0),
   losses: integer("losses").notNull().default(0),
   draws: integer("draws").notNull().default(0),

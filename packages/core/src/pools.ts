@@ -1,6 +1,7 @@
 // Pure pool logic (ADR 0006): rounds, survivor elimination, pick'em scoring, prop pick'em payouts,
 // join rules and window planning. No I/O. Picks are graded with the same gradeLeg as bets.
 import { gradeLeg } from "./grading";
+import { PROP_ENTRY_MIN, PROP_PAYOUT_POINTS } from "./tuning";
 import { addDaysToDayId, dayBounds, dayIdFor, seasonBounds, seasonIdFor, weekBounds } from "./season";
 import type { EventStatus, League, LegResult, MarketType, PropType, SelectionSide, SportEvent } from "./types";
 
@@ -14,14 +15,6 @@ export const POOL_KIND_LABEL: Record<PoolKind, string> = {
   pickem: "Pick'em",
   prop_pickem: "Prop pick'em",
 };
-
-export const PROP_ENTRY_MIN = 2;
-export const PROP_ENTRY_MAX = 6;
-/** Points for an entry with all picks correct, by number of picks that count (after pushes drop out). */
-export const PROP_PAYOUT_POINTS: Readonly<Record<number, number>> = { 2: 3, 3: 5, 4: 10, 5: 20, 6: 40 };
-
-export const MAX_ACTIVE_POOLS_PER_USER = 5;
-export const POOL_NAME_MAX = 60;
 
 // ---------------------------------------------------------------------------
 // Rounds

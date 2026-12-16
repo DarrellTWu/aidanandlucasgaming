@@ -35,7 +35,7 @@ The product bet: the excitement of sports betting comes from stakes, social proo
 ## Core product pillars
 
 1. **Full-fidelity betting experience** — moneyline, spreads, totals, props, live betting, parlays, same-game parlays, teasers, and the wild long-shot bets, with realistic odds and slips.
-2. **Leaderboards** — all-time, monthly, weekly, sport-specific, league-specific, friends/groups. Rankings are the primary reward loop.
+2. **Leaderboards** — monthly season, weekly, sport-specific (NBA/NFL) and friends/groups boards today; an all-time board is not built. Rankings are the primary reward loop, alongside duels, tournaments, pools and badges (see the loops below).
 3. **Real prizes for leaders** — experiences and access, not cash.
 4. **Honest economics** — a free tier plus one simple subscription, with no pay-to-win. Play-money bankroll rules are designed so skill (calibration, price discovery, "skin in the game" in the sense of reputation and standing) is rewarded over luck and over spending.
 
@@ -50,7 +50,26 @@ The creator is rationalist-adjacent and values what prediction markets get right
 
 ## Status
 
-Pre-development. See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/PRINCIPLES.md`](docs/PRINCIPLES.md). How the game works (economy, betting, ranking, contests, tuning knobs): [`docs/game-design/README.md`](docs/game-design/README.md).
+A working MVP plus the Phase 2b features (duels and tournaments, survivor / pick'em / prop pick'em pools, tail/fade, activity feed, reactions, follows, badges, season recap) runs **locally**; it is **not deployed** yet (no hosted database, hosting, real odds feed or legal review; odds are simulated). See [`docs/STATUS.md`](docs/STATUS.md), [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/PRINCIPLES.md`](docs/PRINCIPLES.md). How the game works (economy, betting, ranking, contests, tuning knobs): [`docs/game-design/README.md`](docs/game-design/README.md).
+
+## How the game loops fit together
+
+Coins only flow in the season game (daily allowance in, bets out and back). Everything else is isolated from the season wallet, so nothing earned elsewhere can inflate standings.
+
+```mermaid
+flowchart LR
+    A[Daily coins] --> B[Season betting] --> C[Boards: season, week, league, group]
+    B -->|settled bets| F[Activity feed + badges]
+    D[Contests: duels, tournaments<br/>own 1,000 bankroll] --> E[Duel rating, finishes]
+    P[Pools: picks only, no coins] --> S
+    C --> S[Social: groups, follows, profiles, recap]
+    E --> S
+    F --> S
+    S -->|tail / fade, invites, challenges| B
+    S --> D
+```
+
+Details, numbers and tuning knobs: [`docs/game-design/README.md`](docs/game-design/README.md).
 
 ## Local demo
 

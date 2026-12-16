@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { PROP_PAYOUT_POINTS } from "./tuning";
 import {
-  PROP_PAYOUT_POINTS,
   buildRounds,
   computePickemStandings,
   computePropStandings,
