@@ -18,6 +18,7 @@ import {
   getWalletForDay,
   listOpenBetsWithLegs,
   placeBet,
+  recordInviteSignup,
   schema,
   settleBet as dbSettleBet,
   upsertEventsWithMarkets,
@@ -257,4 +258,19 @@ export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
   })().finally(() => inFlight.delete(db));
   inFlight.set(db, run);
   return run;
+}
+
+// ---------------------------------------------------------------------------
+// Referrals
+// ---------------------------------------------------------------------------
+
+/**
+ * Call right after an account is created. With a valid group invite code it credits the group's
+ * owner as referrer (recognition only, no rewards) and joins the new user to the group.
+ * Returns the joined group's id, or null (no/unknown code). Never throws for bad codes.
+ */
+export async function registerSignup(db: Db, userId: string, inviteCode: string | null | undefined): Promise<string | null> {
+  if (!inviteCode) return null;
+  const group = await recordInviteSignup(db, userId, inviteCode);
+  return group?.id ?? null;
 }

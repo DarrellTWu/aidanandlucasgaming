@@ -7,6 +7,7 @@ const links = [
   { href: "/", label: "Board" },
   { href: "/bets", label: "My Bets" },
   { href: "/leaderboard", label: "Leaderboard" },
+  { href: "/groups", label: "Groups" },
 ];
 
 export function NavBar({ viewer, balance }: { viewer: Viewer | null; balance: number | null }) {

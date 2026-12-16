@@ -1,7 +1,11 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   checkLedgerIntegrity,
+  countReferrals,
   createDb,
+  createGroup,
+  getGroup,
   getLeaderboardRows,
   getWalletForDay,
   listBetsForUser,
@@ -12,7 +16,7 @@ import {
 } from "@alg/db";
 import { SimulatedOddsProvider } from "@alg/odds";
 import { dayIdFor, rankStandings, seasonIdFor, type SportEvent } from "@alg/core";
-import { placeBetForUser, settleOpenBets, syncOdds, tick, type SlipRequest } from "./services";
+import { placeBetForUser, registerSignup, settleOpenBets, syncOdds, tick, type SlipRequest } from "./services";
 
 const NOW = new Date("2026-12-16T12:00:00Z");
 const HOUR = 3_600_000;
@@ -200,5 +204,24 @@ describe("leaderboard", () => {
     expect(bob.profit).toBe(-1000);
     expect(alice.rank).toBe(1);
     expect(bob.rank).toBe(2);
+  });
+});
+
+describe("referrals", () => {
+  it("invite sign-up credits the group owner and auto-joins the group", async () => {
+    const group = await createGroup(db, { name: "Crew", ownerId: "alice" });
+    await addUser("bob");
+    expect(await registerSignup(db, "bob", group.inviteCode)).toBe(group.id);
+    expect((await getGroup(db, group.id))!.members.map((m) => m.userId).sort()).toEqual(["alice", "bob"]);
+    expect(await countReferrals(db, "alice")).toBe(1);
+    const [bob] = await db.select().from(schema.user).where(eq(schema.user.id, "bob"));
+    expect(bob).toMatchObject({ referredByUserId: "alice", signupInviteCode: group.inviteCode });
+  });
+
+  it("ignores missing or unknown codes", async () => {
+    await addUser("carol");
+    expect(await registerSignup(db, "carol", undefined)).toBeNull();
+    expect(await registerSignup(db, "carol", "nonexistent")).toBeNull();
+    expect(await countReferrals(db, "alice")).toBe(0);
   });
 });

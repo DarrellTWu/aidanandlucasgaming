@@ -1,5 +1,6 @@
 // Data-access layer used by pages. Server-only: reads the database and the Better Auth session.
 import "server-only";
+import { eq } from "drizzle-orm";
 import { cache } from "react";
 import { headers } from "next/headers";
 import {
@@ -12,18 +13,44 @@ import {
   type SportEvent,
 } from "@alg/core";
 import {
-  getLeaderboardRows,
-  getWalletForDay,
-  listBetsForUser,
-  listUpcomingEvents,
+  countReferrals,
+  getBetRecord,
+  getBetWithLegs,
   getEventsByIds,
+  getGroup,
+  getGroupByInviteCode,
+  getGroupLeaderboardRows,
+  getLeaderboardRows,
+  getUserByDisplayName,
+  getWalletForDay,
+  isGroupMember,
+  schema,
+  listBetsForUser,
+  listCommonGroups,
+  listGroupsForUser,
+  listSettledBetsForUser,
+  listUpcomingEvents,
+  type BetWithLegs,
+  type Db,
   type EventWithMarkets,
+  type LeaderboardRow as DbLeaderboardRow,
 } from "@alg/db";
 import { getAuth } from "@/server/auth";
 import { getReadyDb } from "@/server/db";
 import { getDbAfterTick } from "@/server/runtime";
 import { formatLine } from "./odds-math";
-import type { BetView, BoardGame, BoardLeague, LeaderboardView, WalletView } from "./types";
+import type {
+  BetView,
+  BoardGame,
+  BoardLeague,
+  GroupPageView,
+  GroupSummaryView,
+  JoinPreview,
+  LeaderboardView,
+  ProfileView,
+  SharedBetView,
+  WalletView,
+} from "./types";
 
 const dayFmt = new Intl.DateTimeFormat("en-US", {
   weekday: "long",
@@ -100,11 +127,8 @@ export async function getUpcomingBoard(): Promise<BoardLeague[]> {
   return [...leagues.values()];
 }
 
-export async function getMyBets(): Promise<BetView[]> {
-  const viewer = await getViewer();
-  if (!viewer) return [];
-  const db = await getDbAfterTick();
-  const bets = await listBetsForUser(db, viewer.id, seasonIdFor(new Date()));
+/** Turns stored bets into display models (labels from the stored events). */
+async function toBetViews(db: Db, bets: BetWithLegs[]): Promise<BetView[]> {
   const eventRows = await getEventsByIds(db, [...new Set(bets.flatMap((b) => b.legs.map((l) => l.eventId)))]);
   const eventById = new Map(eventRows.map((e) => [e.id, e]));
   return bets.map((b) => ({
@@ -135,10 +159,15 @@ export async function getMyBets(): Promise<BetView[]> {
   }));
 }
 
-export async function getLeaderboard(): Promise<LeaderboardView> {
+export async function getMyBets(): Promise<BetView[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
   const db = await getDbAfterTick();
-  const now = new Date();
-  const rows = rankStandings(await getLeaderboardRows(db, seasonIdFor(now)));
+  return toBetViews(db, await listBetsForUser(db, viewer.id, seasonIdFor(new Date())));
+}
+
+function buildLeaderboard(dbRows: DbLeaderboardRow[], now: Date): LeaderboardView {
+  const rows = rankStandings(dbRows);
   const view = (r: (typeof rows)[number]) => ({
     userId: r.userId,
     displayName: r.displayName,
@@ -155,6 +184,110 @@ export async function getLeaderboard(): Promise<LeaderboardView> {
     unranked: rows.filter((r) => !r.eligible).map(view),
     minSettledBets: LEADERBOARD_MIN_SETTLED_BETS,
   };
+}
+
+export async function getLeaderboard(): Promise<LeaderboardView> {
+  const db = await getDbAfterTick();
+  const now = new Date();
+  return buildLeaderboard(await getLeaderboardRows(db, seasonIdFor(now)), now);
+}
+
+// ---------------------------------------------------------------------------
+// Groups
+// ---------------------------------------------------------------------------
+
+export async function getMyGroups(): Promise<GroupSummaryView[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
+  const db = await getReadyDb();
+  return (await listGroupsForUser(db, viewer.id)).map((g) => ({ id: g.id, name: g.name, memberCount: g.memberCount }));
+}
+
+/** A group's page data; null unless the viewer is a member (groups are private). */
+export async function getGroupPage(groupId: string): Promise<GroupPageView | null> {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const db = await getDbAfterTick();
+  const group = await getGroup(db, groupId);
+  if (!group || !group.members.some((m) => m.userId === viewer.id)) return null;
+  const now = new Date();
+  return {
+    id: group.id,
+    name: group.name,
+    inviteCode: group.inviteCode,
+    isOwner: group.ownerId === viewer.id,
+    ownerName: group.members.find((m) => m.userId === group.ownerId)?.displayName ?? "",
+    members: group.members.map((m) => ({ userId: m.userId, displayName: m.displayName, isOwner: m.userId === group.ownerId })),
+    leaderboard: buildLeaderboard(await getGroupLeaderboardRows(db, group.id, seasonIdFor(now)), now),
+  };
+}
+
+export async function getJoinPreview(code: string): Promise<JoinPreview | null> {
+  const viewer = await getViewer();
+  const db = await getReadyDb();
+  const group = await getGroupByInviteCode(db, code);
+  if (!group) return null;
+  const detail = await getGroup(db, group.id);
+  return {
+    groupId: group.id,
+    name: group.name,
+    inviteCode: group.inviteCode,
+    memberCount: detail?.members.length ?? 0,
+    ownerName: detail?.members.find((m) => m.userId === group.ownerId)?.displayName ?? "",
+    signedIn: viewer !== null,
+    alreadyMember: viewer ? await isGroupMember(db, group.id, viewer.id) : false,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Profiles & shared bets
+// ---------------------------------------------------------------------------
+
+export async function getProfile(displayName: string): Promise<ProfileView | null> {
+  const viewer = await getViewer();
+  const db = await getDbAfterTick();
+  const u = await getUserByDisplayName(db, displayName);
+  if (!u) return null;
+  const now = new Date();
+  const standings = rankStandings(await getLeaderboardRows(db, seasonIdFor(now)));
+  const mine = standings.find((r) => r.userId === u.id);
+  const isSelf = viewer?.id === u.id;
+  const [record, settled, common, friends] = await Promise.all([
+    getBetRecord(db, u.id),
+    listSettledBetsForUser(db, u.id, 20),
+    viewer && !isSelf ? listCommonGroups(db, viewer.id, u.id) : Promise.resolve([]),
+    isSelf ? countReferrals(db, u.id) : Promise.resolve(null),
+  ]);
+  return {
+    displayName: u.displayName,
+    isSelf,
+    seasonLabel: seasonLabel(now),
+    profit: mine ? mine.profit : null,
+    rank: mine ? mine.rank : null,
+    seasonSettledBets: mine ? mine.settledBets : 0,
+    record,
+    recent: await toBetViews(db, settled),
+    commonGroups: common.map((g) => ({ id: g.id, name: g.name })),
+    friendsBroughtIn: friends,
+    signedIn: viewer !== null,
+  };
+}
+
+/** A bet for the public share page: visible once settled, or to its owner at any time. */
+export async function getSharedBet(betId: string): Promise<SharedBetView | null> {
+  const viewer = await getViewer();
+  const db = await getDbAfterTick();
+  const bet = await getBetWithLegs(db, betId);
+  if (!bet) return null;
+  const isOwner = viewer?.id === bet.userId;
+  if (bet.status === "open" && !isOwner) return null;
+  const owner = await db
+    .select({ displayName: schema.user.displayName })
+    .from(schema.user)
+    .where(eq(schema.user.id, bet.userId))
+    .limit(1);
+  const [view] = await toBetViews(db, [bet]);
+  return { bet: view!, bettorName: owner[0]?.displayName ?? "A player", isOwner };
 }
 
 /** Balance for the signed-in user (credits any owed daily allowance); null when signed out. */

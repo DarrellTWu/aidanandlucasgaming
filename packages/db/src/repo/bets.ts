@@ -142,3 +142,32 @@ export async function listOpenBetsForEvents(db: Db, eventIds: string[]): Promise
     );
   return attachLegs(db, rows);
 }
+
+export async function getBetWithLegs(db: Db, betId: string): Promise<BetWithLegs | null> {
+  const rows = await db.select().from(bets).where(eq(bets.id, betId)).limit(1);
+  return (await attachLegs(db, rows))[0] ?? null;
+}
+
+/** Most recently settled bets (anything not open), newest first. */
+export async function listSettledBetsForUser(db: Db, userId: string, limit: number): Promise<BetWithLegs[]> {
+  const rows = await db
+    .select()
+    .from(bets)
+    .where(sql`${bets.userId} = ${userId} and ${bets.status} <> 'open'`)
+    .orderBy(sql`${bets.settledAt} desc nulls last`, desc(bets.placedAt))
+    .limit(limit);
+  return attachLegs(db, rows);
+}
+
+/** All-time settled record (void bets are not counted). */
+export async function getBetRecord(db: Db, userId: string): Promise<{ won: number; lost: number; push: number }> {
+  const [r] = await db
+    .select({
+      won: sql<number>`(count(*) filter (where ${bets.status} = 'won'))::int`,
+      lost: sql<number>`(count(*) filter (where ${bets.status} = 'lost'))::int`,
+      push: sql<number>`(count(*) filter (where ${bets.status} = 'push'))::int`,
+    })
+    .from(bets)
+    .where(eq(bets.userId, userId));
+  return { won: r?.won ?? 0, lost: r?.lost ?? 0, push: r?.push ?? 0 };
+}

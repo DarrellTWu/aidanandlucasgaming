@@ -60,3 +60,52 @@ export interface WalletView {
   balance: number;
   seasonLabel: string;
 }
+
+export interface GroupSummaryView {
+  id: string;
+  name: string;
+  memberCount: number;
+}
+
+export interface GroupPageView {
+  id: string;
+  name: string;
+  inviteCode: string;
+  isOwner: boolean;
+  ownerName: string;
+  members: { userId: string; displayName: string; isOwner: boolean }[];
+  leaderboard: LeaderboardView;
+}
+
+export interface JoinPreview {
+  groupId: string;
+  name: string;
+  inviteCode: string;
+  memberCount: number;
+  ownerName: string;
+  signedIn: boolean;
+  alreadyMember: boolean;
+}
+
+export interface ProfileView {
+  displayName: string;
+  isSelf: boolean;
+  seasonLabel: string;
+  /** null when the player has no wallet this season yet */
+  profit: number | null;
+  rank: number | null;
+  seasonSettledBets: number;
+  /** All-time settled record */
+  record: { won: number; lost: number; push: number };
+  recent: BetView[];
+  commonGroups: { id: string; name: string }[];
+  /** Only populated on your own profile */
+  friendsBroughtIn: number | null;
+  signedIn: boolean;
+}
+
+export interface SharedBetView {
+  bet: BetView;
+  bettorName: string;
+  isOwner: boolean;
+}

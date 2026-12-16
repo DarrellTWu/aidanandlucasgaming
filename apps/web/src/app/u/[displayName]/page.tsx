@@ -1,0 +1,87 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { BetCard } from "@/components/bet-card";
+import { profitText } from "@/components/leaderboard-table";
+import { getProfile } from "@/lib/data";
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ displayName: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { displayName } = await params;
+  return { title: `${decodeURIComponent(displayName)} (profile)` };
+}
+
+export default async function ProfilePage({ params }: Props) {
+  const { displayName } = await params;
+  const p = await getProfile(decodeURIComponent(displayName));
+  if (!p) notFound();
+  const { won, lost, push } = p.record;
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-xl font-semibold">{p.displayName}</h1>
+        {p.isSelf && <p className="mt-1 text-sm text-muted">This is how other players see you. Open bets stay private.</p>}
+      </header>
+
+      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        <Stat label={`${p.seasonLabel} profit`} value={p.profit === null ? "—" : `${profitText(p.profit)} coins`} />
+        <Stat label="Season rank" value={p.rank === null ? "Unranked" : `#${p.rank}`} />
+        <Stat label="Record (W-L-P)" value={`${won}-${lost}-${push}`} />
+        <Stat label="Settled this season" value={String(p.seasonSettledBets)} />
+      </dl>
+
+      {p.isSelf && p.friendsBroughtIn !== null && (
+        <p className="rounded-lg border border-line bg-surface p-4 text-sm">
+          Friends you&apos;ve brought in: <strong className="tabular-nums">{p.friendsBroughtIn}</strong>
+          <span className="block text-xs text-muted">
+            Thanks for growing the circle. Invite friends from any of your <Link href="/groups" className="text-accent underline">groups</Link>.
+          </span>
+        </p>
+      )}
+
+      {!p.isSelf && p.signedIn && (
+        <section aria-labelledby="common">
+          <h2 id="common" className="mb-2 text-sm font-semibold">Groups in common</h2>
+          {p.commonGroups.length === 0 ? (
+            <p className="text-sm text-muted">None yet.</p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {p.commonGroups.map((g) => (
+                <li key={g.id}>
+                  <Link href={`/groups/${g.id}`} className="rounded-full border border-line bg-surface px-3 py-1 text-sm hover:bg-surface-2">
+                    {g.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      <section aria-labelledby="recent">
+        <h2 id="recent" className="mb-2 text-sm font-semibold">Recent settled bets</h2>
+        {p.recent.length === 0 ? (
+          <p className="text-sm text-muted">No settled bets yet.</p>
+        ) : (
+          <ul className="space-y-3">
+            {p.recent.map((b) => (
+              <BetCard key={b.id} bet={b} />
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-line bg-surface p-3">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="mt-0.5 font-medium tabular-nums">{value}</dd>
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import type { BetView } from "@/lib/types";
 import { formatOdds } from "@/lib/odds-math";
+import { ShareButton } from "./share-button";
 
 const badge: Record<string, string> = {
   open: "bg-surface-2 text-muted",
@@ -23,7 +24,10 @@ export function BetCard({ bet }: { bet: BetView }) {
     <li className="rounded-lg border border-line bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="text-sm font-medium">{isParlay ? `Parlay (${bet.legs.length} legs)` : "Single"}</div>
-        <StatusBadge status={bet.status} />
+        <div className="flex items-center gap-2">
+          <ShareButton path={`/bet/${bet.id}`} title={isParlay ? "Check out my parlay" : "Check out my bet"} />
+          <StatusBadge status={bet.status} />
+        </div>
       </div>
       <div className="mt-0.5 text-xs text-muted">Placed {fmt.format(bet.placedAt)} ET</div>
       <ul className="mt-3 space-y-2">

@@ -5,3 +5,4 @@ export * from "./repo/wallets";
 export * from "./repo/bets";
 export * from "./repo/events";
 export * from "./repo/leaderboard";
+export * from "./repo/groups";

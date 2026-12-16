@@ -4,13 +4,21 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { APIError } from "better-auth/api";
-import { schema } from "@alg/db";
+import {
+  GroupLimitError,
+  InvalidGroupNameError,
+  NotFoundError,
+  createGroup,
+  joinGroupByCode,
+  leaveGroup,
+  schema,
+} from "@alg/db";
 import { sql } from "drizzle-orm";
 import { getViewer } from "@/lib/data";
 import { DISPLAY_NAME_HELP, DISPLAY_NAME_RE } from "@/lib/validation";
 import { getAuth } from "@/server/auth";
 import { getReadyDb } from "@/server/db";
-import { placeBetForUser, type SlipLegRequest } from "@/server/services";
+import { placeBetForUser, registerSignup, type SlipLegRequest } from "@/server/services";
 
 // ---------------------------------------------------------------------------
 // Betting
@@ -101,10 +109,20 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
     .limit(1);
   if (taken.length > 0) return err("That display name is taken. Please pick another.");
 
+  const invite = str(fd, "invite").toLowerCase();
+  let joinedGroupId: string | null = null;
   try {
-    await getAuth().api.signUpEmail({
+    const res = await getAuth().api.signUpEmail({
       body: { email, password, name: displayName, displayName, ageAttestedAt: new Date() },
     });
+    if (invite) {
+      // Never fail a successful sign-up because of the invite.
+      try {
+        joinedGroupId = await registerSignup(db, res.user.id, invite);
+      } catch (e) {
+        console.error("[sign-up] invite", e);
+      }
+    }
   } catch (e) {
     if (e instanceof APIError) {
       const msg = String(e.message ?? "");
@@ -118,13 +136,16 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
     console.error("[sign-up]", e);
     return err("Could not create your account. Please try again.");
   }
-  redirect("/");
+  redirect(joinedGroupId ? `/groups/${joinedGroupId}` : "/");
 }
 
 export async function signInAction(_prev: AuthFormState, fd: FormData): Promise<AuthFormState> {
   const email = str(fd, "email");
   const password = (fd.get("password") as string | null) ?? "";
   const values = { email };
+  // Only same-site relative paths (e.g. back to /join/CODE).
+  const next = str(fd, "next");
+  const dest = /^\/(?![/\\])/.test(next) ? next : "/";
   try {
     await getAuth().api.signInEmail({ body: { email, password } });
   } catch (e) {
@@ -132,10 +153,61 @@ export async function signInAction(_prev: AuthFormState, fd: FormData): Promise<
     console.error("[sign-in]", e);
     return { error: "Could not sign in. Please try again.", values };
   }
-  redirect("/");
+  redirect(dest);
 }
 
 export async function signOutAction(): Promise<void> {
   await getAuth().api.signOut({ headers: await headers() });
   redirect("/");
+}
+
+// ---------------------------------------------------------------------------
+// Groups
+// ---------------------------------------------------------------------------
+
+export interface GroupFormState {
+  error?: string;
+  values?: { name?: string };
+}
+
+function groupError(e: unknown): string {
+  if (e instanceof GroupLimitError || e instanceof InvalidGroupNameError) return e.message;
+  if (e instanceof NotFoundError) return "That invite link is not valid any more.";
+  console.error("[groups]", e);
+  return "Something went wrong. Please try again.";
+}
+
+export async function createGroupAction(_prev: GroupFormState, fd: FormData): Promise<GroupFormState> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in to create a group." };
+  const name = str(fd, "name");
+  let id: string;
+  try {
+    id = (await createGroup(await getReadyDb(), { name, ownerId: viewer.id })).id;
+  } catch (e) {
+    return { error: groupError(e), values: { name } };
+  }
+  revalidatePath("/groups");
+  redirect(`/groups/${id}`);
+}
+
+export async function joinGroupAction(code: string): Promise<{ error: string } | void> {
+  const viewer = await getViewer();
+  if (!viewer) redirect(`/sign-in?next=${encodeURIComponent(`/join/${code}`)}`);
+  let id: string;
+  try {
+    id = (await joinGroupByCode(await getReadyDb(), viewer.id, String(code))).group.id;
+  } catch (e) {
+    return { error: groupError(e) };
+  }
+  revalidatePath("/groups");
+  redirect(`/groups/${id}`);
+}
+
+export async function leaveGroupAction(groupId: string): Promise<void> {
+  const viewer = await getViewer();
+  if (!viewer) redirect("/sign-in");
+  await leaveGroup(await getReadyDb(), viewer.id, String(groupId));
+  revalidatePath("/groups");
+  redirect("/groups");
 }
