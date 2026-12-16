@@ -24,8 +24,7 @@ The product bet: the excitement of sports betting comes from stakes, social proo
 1. **Full-fidelity betting experience** — moneyline, spreads, totals, props, live betting, parlays, same-game parlays, teasers, and the wild long-shot bets, with realistic odds and slips.
 2. **Leaderboards** — all-time, monthly, weekly, sport-specific, league-specific, friends/groups. Rankings are the primary reward loop.
 3. **Real prizes for leaders** — experiences and access, not cash.
-4. **Healthy by design** — no dark patterns, no chasing-loss mechanics, no pressure to pay more. Engagement should come from fun, not compulsion.
-5. **Honest economics** — one simple subscription. Play-money bankroll rules are designed so skill (calibration, price discovery, "skin in the game" in the sense of reputation and standing) is rewarded over luck and over spending.
+4. **Honest economics** — one simple subscription. Play-money bankroll rules are designed so skill (calibration, price discovery, "skin in the game" in the sense of reputation and standing) is rewarded over luck and over spending.
 
 ## Philosophy
 
