@@ -5,8 +5,6 @@ Decisions should be checked against these. When engagement and user wellbeing co
 ## Hard rules
 - No real-money wagering, ever. No cash-out of play money or of any in-game currency.
 - No pay-to-win: money buys the subscription, never bankroll, odds, or ranking advantage. (Subscription is flat; no loot boxes, no "top-up" packs.)
-- No dark patterns: no loss-chasing prompts ("double up to win it back"), no manufactured urgency, no streak-guilt notifications, no near-miss manipulation.
-- Age-appropriate access and clear 18+ policy; minors' safety is a launch requirement, not a follow-up.
 - Prizes are experiences and recognition, not cash or cash equivalents (also keeps the product clear of gambling regulation — verify with counsel before launch).
 
 ## Design commitments
@@ -14,7 +12,6 @@ Decisions should be checked against these. When engagement and user wellbeing co
 - **Skill over luck over time.** Rank by a mix of profit and calibration so long-shot lottery wins don't dominate forever.
 - **Fun first.** The wild bets (parlays, props, same-game parlays) are the point; they must feel great, with realistic odds and slips.
 - **Social.** Friends, groups, rivalries, and public track records are core, not an add-on.
-- **Healthy-use features built in:** session/time summaries, optional limits, easy break/pause, and transparent stats on one's own play.
 - **Transparent economics:** simple subscription, clear pricing, easy cancel.
 
 ## Open questions
