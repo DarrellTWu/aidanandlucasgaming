@@ -8,3 +8,5 @@ coverage/
 .pglite/
 .DS_Store
 .claude/worktrees/
+*.tsbuildinfo
+next-env.d.ts
