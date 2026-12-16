@@ -9,7 +9,6 @@ import {
   InvalidGroupNameError,
   NotFoundError,
   createGroup,
-  joinGroupByCode,
   leaveGroup,
   schema,
 } from "@alg/db";
@@ -30,6 +29,7 @@ import { POLICIES, limitByIp, limitByUser } from "@/server/rate-limit";
 import { getAuth } from "@/server/auth";
 import { getReadyDb } from "@/server/db";
 import { placeBetForUser, registerSignup, type SlipLegRequest } from "@/server/services";
+import { joinGroupForUser } from "@/server/social-services";
 
 // ---------------------------------------------------------------------------
 // Betting
@@ -40,6 +40,9 @@ export interface PlaceBetInput {
   legs: SlipLegRequest[];
   /** Bet from this contest's wallet; omitted/null = the season wallet */
   contestId?: string | null;
+  /** Set when this slip tails / fades another player's shared bet (the server verifies the legs). */
+  tailedFromBetId?: string | null;
+  tailMode?: "tail" | "fade" | null;
 }
 
 export type PlaceBetResult =
@@ -58,8 +61,9 @@ export async function placeBetAction(input: PlaceBetInput): Promise<PlaceBetResu
   }
 
   const db = await getReadyDb();
-  const { contestId, ...slip } = parsed.data;
-  const res = await placeBetForUser(db, viewer.id, slip, new Date(), contestId ?? null);
+  const { contestId, tailedFromBetId, tailMode, ...slip } = parsed.data;
+  const origin = tailedFromBetId && tailMode ? { betId: tailedFromBetId, mode: tailMode } : null;
+  const res = await placeBetForUser(db, viewer.id, slip, new Date(), contestId ?? null, origin);
   if (!res.ok) {
     const changed = res.errors.some((e) => e.code === "odds_changed" || e.code === "line_changed");
     return {
@@ -204,7 +208,7 @@ export async function joinGroupAction(code: string): Promise<{ error: string } |
   if (!(await limitByUser(POLICIES.groupJoin, viewer.id))) return { error: "Too many attempts. Try again in a few minutes." };
   let id: string;
   try {
-    id = (await joinGroupByCode(await getReadyDb(), viewer.id, parsed.data)).group.id;
+    id = (await joinGroupForUser(await getReadyDb(), viewer.id, parsed.data)).group.id;
   } catch (e) {
     return { error: groupError(e) };
   }

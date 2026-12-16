@@ -19,6 +19,9 @@ export interface PlaceBetInput {
   legs: (BetLegInput & { impliedProbNoVig: number })[];
   /** Place from this contest's wallet instead of the season wallet (caller validated eligibility). */
   contestId?: string | null;
+  /** This bet copies (tail) or bets against (fade) another bet; the caller verified the legs match. */
+  tailedFromBetId?: string | null;
+  tailMode?: "tail" | "fade" | null;
 }
 
 /** Atomically debit the stake and record the bet. Odds/event validation is the caller's job. */
@@ -46,7 +49,16 @@ export async function placeBet(db: Db, input: PlaceBetInput): Promise<BetWithLeg
 
     const [bet] = await tx
       .insert(bets)
-      .values({ userId, walletId: wallet.id, seasonId, contestId, stake, potentialPayout })
+      .values({
+        userId,
+        walletId: wallet.id,
+        seasonId,
+        contestId,
+        stake,
+        potentialPayout,
+        tailedFromBetId: input.tailedFromBetId ?? null,
+        tailMode: input.tailedFromBetId ? (input.tailMode ?? "tail") : null,
+      })
       .returning();
     const legRows = await tx
       .insert(betLegs)
@@ -116,7 +128,7 @@ export async function settleBet(db: Db, input: SettleBetInput): Promise<boolean>
   });
 }
 
-async function attachLegs(db: Db, rows: Bet[]): Promise<BetWithLegs[]> {
+export async function attachLegs(db: Db, rows: Bet[]): Promise<BetWithLegs[]> {
   if (rows.length === 0) return [];
   const legs = await db
     .select()

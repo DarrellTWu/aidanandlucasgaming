@@ -8,7 +8,10 @@ _Last updated: 2026-12-16 by the project-lead agent._
 - **Contests (ADR 0005) implemented:** 1v1 duels (invite or open challenge, window presets, Elo rating + Bronze..Diamond tiers), tournaments (flagship "NBA Night" / "NFL Sunday Open" created by the tick job, plus group tournaments), contest wallets isolated from the season game, hidden opponent picks until games start, bet-slip wallet selector, `/contests` pages, profile rating + finishes.
 - **Phase 2 so far:** player props (ADR 0004), weekly and per-league leaderboard views (ADR 0002 addendum); groups/private leagues with invite links + referral tracking, public profiles, shareable bet pages; mobile tab bar; dev seed data.
 
+- **Social loops implemented:** tail / fade (opt-in "share my open picks with group members", default off; server-verified legs, current prices, `N tailed · M faded`), settled-only activity feed `/feed` + board panel (`activity` table, idempotent keys, cursor pagination), reactions (fire/clap/laugh/ice SVG icons, one per user per item), follows, 12 skill/variety achievements (`user_achievements`, granted idempotently on settlement / contest finalize / tail / sign-up) shown as profile badges and feed items, shareable season recap `/u/[name]/recap/[season]`. Migration 0004 (`social_loops`; renumber at merge if pools also add one).
+
 ## Known gaps
+- Social: tail/fade only applies to bets whose games have not started, so in practice only shared open bets; no notifications; feed items are written at settlement/finalize time (a crash between the two loses that item, achievements self-heal on the next evaluation). Podium requires 4+ entrants.
 - Rate limiting is in-memory token buckets (`apps/web/src/server/rate-limit.ts`): **per process**, so on serverless/multi-instance hosting limits are looser and reset on cold start. Swap in a Redis/Upstash `RateLimiter` before scaling out. No email verification.
 - Lazy in-request odds sync/settlement; production should hit `/api/cron/tick` every minute or two (Vercel cron).
 - Migrations folder path assumes the web app runs with cwd `apps/web` (override with `MIGRATIONS_DIR`) — verify on first deploy.

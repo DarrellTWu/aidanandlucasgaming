@@ -5,7 +5,8 @@ import { LeaveGroupButton } from "@/components/group-forms";
 import { TournamentCard } from "@/components/contest-cards";
 import { GroupTournamentForm } from "@/components/contest-forms";
 import { LeaderboardTable } from "@/components/leaderboard-table";
-import { getGroupPage } from "@/lib/data";
+import { SharedPicks } from "@/components/feed";
+import { getGroupPage, getGroupSharedPicks } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Group" };
@@ -15,6 +16,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
   const group = await getGroupPage(id);
   if (!group) notFound();
   const lb = group.leaderboard;
+  const sharedPicks = await getGroupSharedPicks(group.id);
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-2">
@@ -30,6 +32,8 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
         <InviteLink code={group.inviteCode} />
         <p className="mt-2 text-xs text-muted">Anyone with this link can join. Up to 500 members.</p>
       </section>
+
+      <SharedPicks picks={sharedPicks} signedIn heading="Open picks shared in this group" />
 
       <section aria-labelledby="ranked">
         <h2 id="ranked" className="mb-2 text-sm font-semibold">Ranked</h2>

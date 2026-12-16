@@ -23,6 +23,7 @@ import {
   getContestEntry,
   getSelectionsWithContext,
   getWalletForDay,
+  isGroupMember,
   listOpenBetsWithLegs,
   placeBet,
   recordInviteSignup,
@@ -36,6 +37,15 @@ import {
 import type { OddsProvider } from "@alg/odds";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { slipSchema } from "../lib/schemas";
+import {
+  grantAchievementsFor,
+  recordContestOutcomes,
+  recordGroupJoin,
+  recordSettlements,
+  verifyTailOrigin,
+  type SettledBetInfo,
+  type TailOrigin,
+} from "./social-services";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const SYNC_STALE_MS = 2 * 60 * 1000;
@@ -93,6 +103,7 @@ export async function settleOpenBets(db: Db, provider: OddsProvider, now: Date):
   }
 
   let settled = 0;
+  const settledInfo: SettledBetInfo[] = [];
   for (const bet of open) {
     const results: { legId: string; result: LegResult }[] = [];
     let complete = true;
@@ -131,7 +142,18 @@ export async function settleOpenBets(db: Db, provider: OddsProvider, now: Date):
       status: outcome.status as Exclude<typeof outcome.status, "open">,
       payout: outcome.payout,
     });
-    if (done) settled++;
+    if (done) {
+      settled++;
+      settledInfo.push({ bet, status: outcome.status as SettledBetInfo["status"], payout: outcome.payout });
+    }
+  }
+  if (settledInfo.length > 0) {
+    // Feed items + achievements are derived data: a failure here must never undo or block settlement.
+    try {
+      await recordSettlements(db, settledInfo, now);
+    } catch (e) {
+      console.error("[settle] social follow-ups failed", e);
+    }
   }
   return settled;
 }
@@ -193,6 +215,8 @@ export async function placeBetForUser(
   slip: SlipRequest,
   now: Date,
   contestId: string | null = null,
+  /** Mark this bet as a tail / fade of another player's shared bet (verified server-side). */
+  origin: TailOrigin | null = null,
 ): Promise<PlaceBetResult> {
   // Defence in depth: callers parse with zod first, but the service must not trust its input either.
   const parsed = slipSchema.safeParse(slip);
@@ -201,6 +225,14 @@ export async function placeBetForUser(
 
   const seasonId = seasonIdFor(now);
   const dayId = dayIdFor(now);
+
+  let originalOwnerId: string | null = null;
+  if (origin) {
+    if (contestId) return failContest("tail_invalid", "Contest bets can't tail or fade other bets.");
+    const check = await verifyTailOrigin(db, userId, origin, slip.legs.map((l) => l.selectionId), now);
+    if (!check.ok) return failContest("tail_invalid", check.message);
+    originalOwnerId = check.originalOwnerId;
+  }
 
   const contexts = await getSelectionsWithContext(db, slip.legs.map((l) => l.selectionId));
   const ctxById = new Map(contexts.map((c) => [c.selection.id, c]));
@@ -292,7 +324,17 @@ export async function placeBetForUser(
       stake: slip.stake,
       potentialPayout: payout,
       legs: dbLegs,
+      tailedFromBetId: origin?.betId ?? null,
+      tailMode: origin?.mode ?? null,
     });
+    if (originalOwnerId) {
+      // Tastemaker counts tailers: re-check the original bettor. Never fail a placed bet over it.
+      try {
+        await grantAchievementsFor(db, originalOwnerId, now);
+      } catch (e) {
+        console.error("[tail] achievements failed", e);
+      }
+    }
     return {
       ok: true,
       betId: bet.id,
@@ -362,7 +404,14 @@ export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
     }
     await settleOpenBets(db, provider, now);
     await ensureSystemTournaments(db, now);
-    await tickContests(db, now);
+    const ticked = await tickContests(db, now);
+    for (const id of ticked.finalizedIds) {
+      try {
+        await recordContestOutcomes(db, id, now);
+      } catch (e) {
+        console.error("[tick] contest follow-ups failed", e);
+      }
+    }
   })().finally(() => inFlight.delete(db));
   inFlight.set(db, run);
   return run;
@@ -380,5 +429,13 @@ export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
 export async function registerSignup(db: Db, userId: string, inviteCode: string | null | undefined): Promise<string | null> {
   if (!inviteCode) return null;
   const group = await recordInviteSignup(db, userId, inviteCode);
-  return group?.id ?? null;
+  if (!group) return null;
+  // Derived data: failures never fail a sign-up.
+  try {
+    if (await isGroupMember(db, group.id, userId)) await recordGroupJoin(db, userId, group.id, group.name, new Date());
+    if (group.ownerId !== userId) await grantAchievementsFor(db, group.ownerId, new Date()); // Recruiter
+  } catch (e) {
+    console.error("[sign-up] social follow-ups failed", e);
+  }
+  return group.id;
 }
