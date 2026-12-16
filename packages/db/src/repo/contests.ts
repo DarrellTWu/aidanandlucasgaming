@@ -22,6 +22,7 @@ import type { Db } from "../client";
 import { betLegs, bets, contestEntries, contests, duelRatings, events, groupMembers, ledgerEntries, user, wallets } from "../schema";
 import { type BetWithLegs } from "./bets";
 import { NotFoundError } from "./errors";
+import { assertNotOnBreak } from "./health";
 
 export type Contest = typeof contests.$inferSelect;
 export type ContestEntry = typeof contestEntries.$inferSelect;
@@ -248,6 +249,7 @@ export async function joinContest(db: Db, contestId: string, userId: string, now
     const c = await lockContest(tx, contestId);
     const existing = await getEntry(tx, c.id, userId);
     if (existing) return existing;
+    await assertNotOnBreak(tx, userId, now); // self-set break (ADR 0010)
     if (c.kind !== "tournament") throw new ContestError("forbidden", "Duels are joined by accepting a challenge.");
     if ((c.status !== "open" && c.status !== "live") || now.getTime() >= c.endsAt.getTime()) {
       throw new ContestError("closed", "Entry for this contest is closed.");
@@ -293,6 +295,7 @@ export async function createDuel(db: Db, input: CreateDuelInput): Promise<Contes
   if (input.startsAt.getTime() <= input.now.getTime()) throw new ContestError("invalid", "A duel must start in the future.");
   return db.transaction(async (tx) => {
     await tx.execute(sql`select 1 from "user" where id = ${input.challengerId} for update`);
+    await assertNotOnBreak(tx, input.challengerId, input.now); // self-set break (ADR 0010)
     if (input.opponentId) {
       const [o] = await tx.select({ id: user.id }).from(user).where(eq(user.id, input.opponentId));
       if (!o) throw new ContestError("not_found", "No player with that display name.");
@@ -333,6 +336,7 @@ export async function createDuel(db: Db, input: CreateDuelInput): Promise<Contes
 export async function acceptDuel(db: Db, contestId: string, userId: string, now: Date): Promise<Contest> {
   return db.transaction(async (tx) => {
     const c = await lockContest(tx, contestId);
+    await assertNotOnBreak(tx, userId, now); // self-set break (ADR 0010)
     if (c.kind !== "duel") throw new ContestError("invalid", "That is not a duel.");
     if (c.status !== "pending" || now.getTime() >= c.startsAt.getTime()) {
       throw new ContestError("closed", "This challenge is no longer open.");

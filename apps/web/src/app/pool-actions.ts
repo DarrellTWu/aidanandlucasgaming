@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { poolWindowFor } from "@alg/core";
-import { NotFoundError, PoolError, createPool, joinPool, savePickemPicks, savePropPicks, saveSurvivorPick, schema } from "@alg/db";
+import { NotFoundError, PlayLimitError, PoolError, createPool, joinPool, savePickemPicks, savePropPicks, saveSurvivorPick, schema } from "@alg/db";
 import { and, eq, gte } from "drizzle-orm";
 import { getViewer } from "@/lib/data";
 import { firstIssue, formString, groupPoolSchema, idSchema, pickemSaveSchema, propSaveSchema, survivorPickSchema } from "@/lib/schemas";
@@ -19,7 +19,7 @@ export type PoolActionResult = { error: string } | { ok: true };
 const SLOW_DOWN = "You're doing that too quickly. Try again in a little while.";
 
 function poolError(e: unknown): string {
-  if (e instanceof PoolError) return e.message;
+  if (e instanceof PoolError || e instanceof PlayLimitError) return e.message;
   if (e instanceof NotFoundError) return "That pool no longer exists.";
   console.error("[pools]", e);
   return "Something went wrong. Please try again.";

@@ -64,7 +64,7 @@ Owner direction (2026-12-16): include every compelling structure these platforms
 |---|---|---|
 | Stats, trends, injury notes, matchup previews | **Adopt** | Subscription-eligible analytics (doesn't change odds or bankroll). |
 | Notifications (bet settled, duel challenged, duel result) | **Adapt** | Opt-in, informational only; no "come back and bet" pushes. |
-| Healthy-play tools (time summaries, break reminders) | **Adopt** | Phase 3; cheap and on-mission. |
+| Healthy-play tools (time summaries, break reminders) | **Adopt (built, ADR 0010)** | "Your play" summary, daily bet limit, time reminder, 24 h/7 d/30 d breaks (extend-only), calm reality check; own-data only. |
 
 ## Build order (see ROADMAP.md)
 

@@ -6,6 +6,7 @@ import { contestWindowFor, type League } from "@alg/core";
 import {
   ContestError,
   NotFoundError,
+  PlayLimitError,
   acceptDuel,
   createContest,
   createDuel,
@@ -27,7 +28,7 @@ const WINDOW_LABEL = { tonight: "Tonight", weekend: "This weekend", week: "Next 
 const SLOW_DOWN = "You're doing that too quickly. Try again in a little while.";
 
 function contestError(e: unknown): string {
-  if (e instanceof ContestError) return e.message;
+  if (e instanceof ContestError || e instanceof PlayLimitError) return e.message;
   if (e instanceof NotFoundError) return "That contest no longer exists.";
   console.error("[contests]", e);
   return "Something went wrong. Please try again.";

@@ -6,6 +6,7 @@ import { LiveBoard } from "@/components/live-board";
 import { getViewer } from "@/lib/data";
 import { getProvider } from "@/server/provider";
 import { listLiveBoard } from "@/server/bet-services";
+import { RealityCheckCard } from "@/components/health-panels";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export default async function BoardPage() {
         <h1 className="text-4xl">Today&apos;s matchups</h1>
         <p className="mt-1 text-[15px] font-bold text-muted">Tap an odds button to build your parlay: one pick per game, or switch the slip to Same game to stack picks from one game.</p>
       </header>
+      <RealityCheckCard />
       <BoardTabs active="games" />
       <LiveBoard initial={live} signedIn={viewer !== null} />
       {feed && <FeedPanel items={feed} />}

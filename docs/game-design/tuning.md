@@ -214,6 +214,19 @@ Mid-season risk for all rate limits: Low.
 | Close fair-probability clamp | [0.01, 0.99] | `CLOSE_PROB_MIN`, `CLOSE_PROB_MAX` | Value of near-certain/near-dead legs | Avoid zero/full values | n/a | Low |
 | Close eligibility | open `standard` singles/parlays; not SGP, teaser, future; contest bets until the contest ends; props unpriced in play | `quoteCloseBet` in `apps/web/src/server/bet-services.ts` — **NOT CENTRALIZED** | Which bets can be closed | Fair value is only defined per independent leg | n/a | Low |
 
+## 13. Healthy play (ADR 0010; see [healthy-play.md](healthy-play.md))
+
+| Knob | Current value | Location | Affects | Rationale | Signal to change | Mid-season risk |
+|---|---|---|---|---|---|---|
+| Daily bet limit range | 1 to 500 per New York day | `DAILY_BET_LIMIT_MIN`, `DAILY_BET_LIMIT_MAX` in `packages/core/src/tuning.ts`; checked by `parseDailyBetLimit` (`health.ts`) | What a player may set for themselves | Self-set, so the cap only guards nonsense | Players want lower/higher bounds | Low (stored limits are not re-validated) |
+| Time reminder range and choices | 10 to 720 min; form offers 30, 45, 60, 90, 120, 180, 240 | `REMINDER_MINUTES_MIN/MAX/CHOICES` (`tuning.ts`) | Reminder settings | Presets keep the form simple | Few players use the reminder | Low |
+| Break lengths | 24 h, 7 d, 30 d | `BREAK_OPTIONS_HOURS` (`tuning.ts`) | Break choices; never shortened once set | Short, medium and long cool-offs | Requests for other lengths | Low |
+| Activity ping interval and server throttle | 60 s | `ACTIVITY_PING_INTERVAL_SECONDS` (`tuning.ts`); enforced in `activityCredit` (`health.ts`) | Load, time-on-site resolution | Cheap writes, minute resolution | n/a | Low |
+| Idle gap | 300 s | `ACTIVITY_IDLE_GAP_SECONDS` | Gaps longer than this start a new visit instead of counting as play | Tab left open should not accrue time | Over/under-counting vs. expectations | Low |
+| Visit credit | 60 s | `ACTIVITY_VISIT_CREDIT_SECONDS` | Time credited for the first ping of a visit/day | A quick look counts about a minute | same | Low |
+| Reality check threshold | 50% of `SEASON_START_BANKROLL` = 5,000 coins net loss in one New York day (season bets settled that day) | `REALITY_CHECK_LOSS_FRACTION` (`tuning.ts`); `REALITY_CHECK_LOSS_COINS`, `realityCheckTriggered` (`health.ts`) | When the one-per-day card appears | Rare and meaningful: half the start bankroll in a day | Card shows too often/never | Low (day-based; follows `SEASON_START_BANKROLL`) |
+| Reminder / reality-check frequency | At most once per New York day each (dismissal stored per day) | `reminder_dismissed_day`, `reality_check_day` in `user_play_settings` (`schema.ts`) | Nagging | Calm by design | n/a | Low |
+
 ## 9. Not tunable today (hardcoded rules, listed for completeness)
 
 | Rule | Location |
@@ -270,7 +283,7 @@ Code vs ADR/docs. The code is documented as truth in this folder. Resolved items
 | 4 | ADR 0006 (Prop pick'em, Pick'em) | Ranked "over the pool"; pick'em entry implied from the start | Pick'em and prop pools accept entrants until `endsAt` (late joiners score 0 for earlier rounds); only survivor entry closes at first kickoff | *doc fix* in ADR if intended |
 | 5 | `docs/adr/0006-pools.md` / STATUS | Migration `0004_pools` | Social loops merged as migration 0005; STATUS notes about renumbering are stale | *doc fix* (STATUS updated) |
 
-## 13. Brackets and leagues (ADR 0009)
+## 14. Brackets and leagues (ADR 0009)
 
 | Knob | Current value | Location | Affects | Rationale | Signal to change | Mid-season risk |
 |---|---|---|---|---|---|---|

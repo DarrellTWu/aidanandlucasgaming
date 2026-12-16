@@ -54,6 +54,7 @@ import {
   sgpSlipSchema,
   teaserSlipSchema,
 } from "../lib/schemas";
+import { betPlacementRefusal } from "./health-services";
 import { failSlip, failWith, loadSlipContext, resolveBetWallet, type SlipContextEntry } from "./services";
 import type { Market } from "@alg/core";
 
@@ -156,6 +157,8 @@ export async function placeSgpForUser(db: Db, userId: string, input: unknown, no
   const parsed = sgpSlipSchema.safeParse(input);
   if (!parsed.success) return invalidInput();
   const { stake, legs: legsReq, contestId = null } = parsed.data;
+  const refusal = await betPlacementRefusal(db, userId, now);
+  if (refusal) return failCode(refusal.code, refusal.message);
   const built = await buildSgp(db, legsReq, now);
   if (!built.ok) return built.error;
   const { loaded, legs, price } = built;
@@ -237,6 +240,8 @@ export async function placeTeaserForUser(db: Db, userId: string, input: unknown,
   const parsed = teaserSlipSchema.safeParse(input);
   if (!parsed.success) return invalidInput();
   const { stake, legs: legsReq, contestId = null } = parsed.data;
+  const refusal = await betPlacementRefusal(db, userId, now);
+  if (refusal) return failCode(refusal.code, refusal.message);
   const built = await buildTeaser(db, legsReq, now);
   if (!built.ok) return built.error;
   const { loaded, legs, league } = built;
@@ -278,6 +283,8 @@ export async function placeRoundRobinForUser(db: Db, userId: string, input: unkn
   const parsed = roundRobinSchema.safeParse(input);
   if (!parsed.success) return invalidInput();
   const { stakePerBet, legsPerParlay: k, legs: legsReq, contestId = null } = parsed.data;
+  const refusal = await betPlacementRefusal(db, userId, now);
+  if (refusal) return failCode(refusal.code, refusal.message);
   const shapeError = roundRobinShapeError(legsReq.length, k);
   if (shapeError) return fail([{ code: "round_robin_invalid", message: shapeError }]);
 
@@ -349,6 +356,8 @@ export async function placeLiveBetForUser(db: Db, provider: OddsProvider, userId
   const parsed = liveSlipSchema.safeParse(input);
   if (!parsed.success) return invalidInput();
   const { stake, legs: legsReq, quotedAt, contestId = null } = parsed.data;
+  const refusal = await betPlacementRefusal(db, userId, now);
+  if (refusal) return failCode(refusal.code, refusal.message);
   if (!isLiveQuoteFresh(quotedAt, now.getTime()))
     return fail([{ code: "quote_stale", message: "That price is out of date. Review the current price and try again." }]);
 
@@ -404,6 +413,8 @@ export async function placeFutureForUser(db: Db, userId: string, input: unknown,
   const parsed = futureBetSchema.safeParse(input);
   if (!parsed.success) return invalidInput();
   const { selectionId, americanOdds, stake } = parsed.data;
+  const refusal = await betPlacementRefusal(db, userId, now);
+  if (refusal) return failCode(refusal.code, refusal.message);
   const found = await getFuturesSelection(db, selectionId);
   if (!found) return fail([{ code: "selection_not_found", message: "Selection not found.", selectionId }]);
   const { selection, market } = found;
