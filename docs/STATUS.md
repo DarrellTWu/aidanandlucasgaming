@@ -3,8 +3,14 @@
 _Last updated: 2026-12-16 by the project-lead agent._
 
 ## Where we are
-- Phase 0: stack chosen (ADR 0001), MVP bankroll/ranking model chosen (ADR 0002), odds strategy chosen (ADR 0003).
-- Phase 1 (MVP) under construction: `packages/core`, `packages/db`, `packages/odds`, `apps/web`.
+- Phase 0: stack chosen (ADR 0001), bankroll/ranking model (ADR 0002, revised per owner: no caps, fixed +1,000/day), odds strategy (ADR 0003).
+- **Phase 1 (MVP) working locally:** sign up (18+ attestation), simulated NBA/NFL board, singles + parlays, automatic settlement, My Bets, monthly leaderboard. ~100 tests (unit + PGlite integration) and a Playwright click-through.
+- **In progress (Phase 2):** groups/private leagues with invite links + referral tracking, public profiles, shareable bet pages; mobile tab bar; dev seed data.
+
+## Known gaps
+- No rate limiting on auth or bet placement; no email verification.
+- Lazy in-request odds sync/settlement; production should hit `/api/cron/tick` every minute or two (Vercel cron).
+- Migrations folder path assumes the web app runs with cwd `apps/web` (override with `MIGRATIONS_DIR`) — verify on first deploy.
 
 ## Needs the owner (blocking launch, not blocking development)
 Everything below has a local stand-in so development continues without it.
