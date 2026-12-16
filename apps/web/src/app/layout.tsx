@@ -1,4 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource/fredoka/latin-500.css";
+import "@fontsource/fredoka/latin-600.css";
+import "@fontsource/fredoka/latin-700.css";
+import "@fontsource/nunito/latin-600.css";
+import "@fontsource/nunito/latin-700.css";
+import "@fontsource/nunito/latin-800.css";
 import "./globals.css";
 import { getSlipWallets, getViewer, getWallet } from "@/lib/data";
 import { SlipProvider } from "@/components/slip-context";
@@ -17,20 +23,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const [viewer, wallet, slipWallets] = await Promise.all([getViewer(), getWallet(), getSlipWallets()]);
   return (
     <html lang="en">
-      <body className="min-h-screen font-sans antialiased">
+      <body className="flex min-h-screen flex-col antialiased">
         <SlipProvider wallets={slipWallets}>
           <NavBar viewer={viewer} balance={wallet?.balance ?? null} />
-          <div className="mx-auto flex w-full max-w-6xl gap-6 px-4 pb-44 pt-6 lg:pb-12">
+          <div className="mx-auto flex w-full max-w-[1380px] flex-1 items-start gap-7 px-4 pb-44 pt-6 sm:px-8 lg:pb-12">
             <main className="min-w-0 flex-1">{children}</main>
-            <aside className="hidden w-80 shrink-0 lg:block" aria-label="Bet slip">
-              <div className="sticky top-20">
+            <aside className="hidden w-[380px] shrink-0 lg:block" aria-label="Bet slip">
+              <div className="sticky top-24 -mx-1 max-h-[calc(100vh-7rem)] overflow-y-auto px-1 pb-2">
                 <BetSlip signedIn={viewer !== null} seasonBalance={wallet?.balance ?? null} />
               </div>
             </aside>
           </div>
           <MobileSlipBar signedIn={viewer !== null} seasonBalance={wallet?.balance ?? null} />
-          <MobileTabBar />
-          <footer className="border-t border-line px-4 py-4 text-center text-xs text-muted pb-44 lg:pb-4">
+          <MobileTabBar viewer={viewer} />
+          <footer className="border-t-3 border-line bg-surface-2 px-4 py-4 pb-24 text-center text-xs font-bold text-muted lg:pb-4">
             Play money only. Coins have no cash value and can&apos;t be bought or withdrawn.
           </footer>
         </SlipProvider>

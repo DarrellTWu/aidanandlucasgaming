@@ -48,6 +48,17 @@ export async function getFollowCounts(db: Db, userId: string): Promise<{ followi
   return { following: following?.n ?? 0, followers: followers?.n ?? 0 };
 }
 
+/** Players the user follows (newest first), for the Social > Following list. */
+export async function listFollowing(db: Db, userId: string): Promise<{ userId: string; displayName: string }[]> {
+  const rows = await db
+    .select({ userId: user.id, displayName: user.displayName })
+    .from(follows)
+    .innerJoin(user, eq(user.id, follows.followeeId))
+    .where(eq(follows.followerId, userId))
+    .orderBy(desc(follows.createdAt));
+  return rows.map((r) => ({ userId: r.userId, displayName: r.displayName }));
+}
+
 // ---------------------------------------------------------------------------
 // Sharing open picks (opt-in, default off)
 // ---------------------------------------------------------------------------

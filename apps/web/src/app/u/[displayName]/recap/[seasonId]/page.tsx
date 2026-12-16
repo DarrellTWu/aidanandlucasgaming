@@ -53,7 +53,7 @@ export default async function RecapPage({ params }: Props) {
     <div className="mx-auto max-w-lg space-y-5">
       <header>
         <p className="text-xs uppercase tracking-wide text-muted">{r.seasonLabel} season recap{r.isCurrentSeason ? " (so far)" : ""}</p>
-        <h1 className="text-2xl font-semibold">
+        <h1 className="text-3xl">
           <Link href={profile} className="hover:text-accent hover:underline">{r.displayName}</Link>
         </h1>
       </header>
@@ -81,16 +81,16 @@ export default async function RecapPage({ params }: Props) {
       </dl>
 
       <section aria-labelledby="recap-badges" className="space-y-2">
-        <h2 id="recap-badges" className="text-sm font-semibold">Badges earned</h2>
+        <h2 id="recap-badges" className="text-xl">Badges earned</h2>
         {r.achievements.length === 0 ? (
           <p className="text-sm text-muted">None this season.</p>
         ) : (
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {r.achievements.map((a) => (
-              <li key={a.id} className="flex items-center gap-3 rounded-lg border border-line bg-surface p-3">
+              <li key={a.id} className="flex items-center gap-3 rounded-panel border-3 border-line bg-surface shadow-btn p-3">
                 <AchievementIcon id={a.id} tier={a.tier} />
                 <div>
-                  <div className="text-sm font-medium">{a.name}</div>
+                  <div className="text-sm font-bold">{a.name}</div>
                   <div className="text-xs text-muted">{a.description}</div>
                 </div>
               </li>
@@ -110,9 +110,9 @@ export default async function RecapPage({ params }: Props) {
 
 function Big({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "good" }) {
   return (
-    <div className="rounded-lg border border-line bg-surface p-4">
+    <div className="rounded-panel border-3 border-line bg-surface shadow-btn p-4">
       <div className="text-xs text-muted">{label}</div>
-      <div className={`mt-1 text-2xl font-semibold tabular-nums ${tone === "good" ? "text-accent" : ""}`}>{value}</div>
+      <div className={`mt-1 text-3xl tabular-nums ${tone === "good" ? "text-accent" : ""}`}>{value}</div>
       {sub && <div className="text-xs text-muted">{sub}</div>}
     </div>
   );
@@ -120,7 +120,7 @@ function Big({ label, value, sub, tone }: { label: string; value: string; sub?: 
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3">
+    <div className="flex items-center justify-between gap-3 rounded-panel border-3 border-line bg-surface shadow-btn px-4 py-3">
       <dt className="text-muted">{label}</dt>
       <dd className="text-right">{children}</dd>
     </div>

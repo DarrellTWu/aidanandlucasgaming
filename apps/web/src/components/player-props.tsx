@@ -23,20 +23,22 @@ export function PlayerProps({
   if (props.length === 0) return null;
 
   return (
-    <div className="mt-3 border-t border-line pt-2">
+    <div className="flex flex-col gap-2.5">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-11 w-full items-center justify-between rounded text-sm text-muted hover:text-ink sm:min-h-0 sm:py-1"
+        className={`flex min-h-12 w-full items-center justify-between rounded-row border-3 border-line px-3.5 font-display text-[15px] font-bold text-ink ${open ? "bg-yellow" : "bg-surface-2"}`}
       >
-        <span>Props ({props.length})</span>
-        <span aria-hidden="true">{open ? "−" : "+"}</span>
+        <span>Player props &middot; {props.length} available</span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+          <path d={open ? "M5 12l5-5 5 5" : "M5 8l5 5 5-5"} />
+        </svg>
       </button>
       <div id={panelId} hidden={!open}>
         {open && (
-          <ul className="mt-2 space-y-2">
+          <ul className="flex flex-col gap-3">
             {props.map((m) => {
               const over = m.selections.find((s) => s.side === "over");
               const under = m.selections.find((s) => s.side === "under");
@@ -53,15 +55,17 @@ export function PlayerProps({
                 startsAtMs,
               });
               return (
-                <li key={m.id} className="grid grid-cols-[minmax(0,1fr)_repeat(2,minmax(0,4.6rem))] items-center gap-x-2 sm:grid-cols-[minmax(0,1fr)_repeat(2,minmax(0,7.5rem))]">
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium leading-tight">{m.playerName}</div>
-                    <div className="text-xs text-muted">
-                      {line} {propUnit(m.propType!)}
+                <li key={m.id} className="flex flex-wrap items-center gap-2.5">
+                  <div className="min-w-0 flex-[1_1_130px]">
+                    <div className="font-display text-[15px] font-semibold leading-tight">{m.playerName}</div>
+                    <div className="text-xs font-bold text-muted">
+                      {propName(m.propType!)} {line} {propUnit(m.propType!)}
                     </div>
                   </div>
-                  {over && line !== null ? <OddsButton selection={toSlip(over)} topLabel={`O ${line}`} /> : <div />}
-                  {under && line !== null ? <OddsButton selection={toSlip(under)} topLabel={`U ${line}`} /> : <div />}
+                  <div className="grid flex-[1_1_170px] grid-cols-2 gap-2">
+                    {over && line !== null ? <OddsButton selection={toSlip(over)} label="Over" /> : <div />}
+                    {under && line !== null ? <OddsButton selection={toSlip(under)} label="Under" /> : <div />}
+                  </div>
                 </li>
               );
             })}

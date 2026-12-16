@@ -12,7 +12,7 @@ export default async function TournamentsPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-xl font-semibold">Contests</h1>
+        <h1 className="text-3xl">Contests</h1>
         <p className="mt-1 text-sm text-muted">
           Free to enter, with a separate {formatCoins(CONTEST_BANKROLL)}-coin bankroll for each contest. Your season wallet is never touched.
         </p>
@@ -20,7 +20,7 @@ export default async function TournamentsPage() {
       <ContestTabs active="tournaments" />
 
       <section aria-labelledby="featured">
-        <h2 id="featured" className="mb-2 text-sm font-semibold">Featured tournaments</h2>
+        <h2 id="featured" className="mb-2 text-xl">Featured tournaments</h2>
         {lobby.featured.length === 0 ? (
           <p className="text-sm text-muted">No featured tournaments are scheduled right now.</p>
         ) : (
@@ -29,7 +29,7 @@ export default async function TournamentsPage() {
       </section>
 
       <section aria-labelledby="groups">
-        <h2 id="groups" className="mb-2 text-sm font-semibold">Group tournaments</h2>
+        <h2 id="groups" className="mb-2 text-xl">Group tournaments</h2>
         {lobby.group.length === 0 ? (
           <p className="text-sm text-muted">
             None yet. Start one from a <Link href="/groups" className="text-accent underline">group</Link> page.
@@ -40,7 +40,7 @@ export default async function TournamentsPage() {
       </section>
 
       <section aria-labelledby="mine">
-        <h2 id="mine" className="mb-2 text-sm font-semibold">My tournaments</h2>
+        <h2 id="mine" className="mb-2 text-xl">My tournaments</h2>
         {!lobby.signedIn ? (
           <p className="text-sm text-muted">
             <Link href="/sign-in?next=%2Fcontests" className="text-accent underline">Sign in</Link> to join tournaments.

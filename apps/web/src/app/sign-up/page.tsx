@@ -15,7 +15,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
       footer={<>Already have an account? <Link href={group ? `/sign-in?next=${encodeURIComponent(`/join/${group.inviteCode}`)}` : "/sign-in"} className="text-accent underline">Sign in</Link></>}
     >
       {group && (
-        <p className="mb-4 rounded-lg border border-line bg-surface p-3 text-sm">
+        <p className="mb-4 rounded-panel border-3 border-line bg-surface shadow-btn p-3 text-sm">
           You&apos;re joining <strong>{group.name}</strong> &mdash; you&apos;ll be added to the group when your account is created.
         </p>
       )}

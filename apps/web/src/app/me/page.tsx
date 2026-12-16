@@ -1,0 +1,92 @@
+import Link from "next/link";
+import { signOutAction } from "@/app/actions";
+import { BadgeGrid, Stat } from "@/components/profile-parts";
+import { profitText } from "@/components/leaderboard-table";
+import { SharePicksToggle } from "@/components/share-picks-toggle";
+import { ButtonLink } from "@/components/ui";
+import { getProfile, getViewer } from "@/lib/data";
+
+export const metadata = { title: "Me" };
+export const dynamic = "force-dynamic";
+
+export default async function MePage() {
+  const viewer = await getViewer();
+  if (!viewer) {
+    return (
+      <div className="space-y-3">
+        <h1 className="text-3xl">Me</h1>
+        <p className="text-sm font-bold text-muted">
+          <Link href="/sign-in?next=%2Fme" className="text-accent underline">Sign in</Link> to see your profile, bets and badges.
+        </p>
+      </div>
+    );
+  }
+  const p = await getProfile(viewer.displayName);
+  if (!p) return null;
+  const { won, lost, push } = p.record;
+  const latestRecap = p.recapSeasons[0];
+  const profileHref = `/u/${encodeURIComponent(p.displayName)}`;
+  const earned = p.achievements.filter((a) => a.earned).length;
+  return (
+    <div className="space-y-7">
+      <header className="card flex flex-wrap items-center gap-4 p-4">
+        <span aria-hidden="true" className="inline-flex h-16 w-16 items-center justify-center rounded-[30%] border-3 border-line bg-yellow font-display text-2xl font-bold">
+          {p.displayName.slice(0, 2).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-3xl leading-tight">{p.displayName}</h1>
+          <p className="text-sm font-bold text-muted tabular-nums">
+            {p.followers} {p.followers === 1 ? "follower" : "followers"} &middot; {p.following} following
+          </p>
+        </div>
+        <ButtonLink href={profileHref} variant="secondary" className="btn-sm">View public profile</ButtonLink>
+      </header>
+
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label={`${p.seasonLabel} profit`} value={p.profit === null ? "—" : `${profitText(p.profit)} coins`} />
+        <Stat label="Season rank" value={p.rank === null ? "Unranked" : `#${p.rank}`} />
+        <Stat label="Record (W-L-P)" value={`${won}-${lost}-${push}`} />
+        <Stat label="Settled this season" value={String(p.seasonSettledBets)} />
+      </dl>
+
+      <nav aria-label="My pages">
+        <ul className="grid gap-3 sm:grid-cols-3">
+          <li>
+            <Link href="/bets" className="panel flex min-h-14 items-center justify-between p-3 font-display text-lg font-semibold shadow-btn hover:bg-surface-2">
+              My Bets <span aria-hidden="true">&rsaquo;</span>
+            </Link>
+          </li>
+          {latestRecap ? (
+            <li>
+              <Link href={`${profileHref}/recap/${latestRecap.id}`} className="panel flex min-h-14 items-center justify-between p-3 font-display text-lg font-semibold shadow-btn hover:bg-surface-2">
+                Season recap <span aria-hidden="true">&rsaquo;</span>
+              </Link>
+            </li>
+          ) : (
+            <li className="panel flex min-h-14 items-center justify-between border-dashed !border-muted bg-surface-2 p-3 font-display text-lg font-semibold text-muted">
+              Season recap <span className="text-xs font-bold">After your first season</span>
+            </li>
+          )}
+          <li>
+            <Link href="/groups" className="panel flex min-h-14 items-center justify-between p-3 font-display text-lg font-semibold shadow-btn hover:bg-surface-2">
+              My groups <span aria-hidden="true">&rsaquo;</span>
+            </Link>
+          </li>
+        </ul>
+      </nav>
+
+      <section aria-labelledby="badges" className="space-y-3">
+        <h2 id="badges" className="text-xl">Badges ({earned} of {p.achievements.length})</h2>
+        <BadgeGrid achievements={p.achievements} />
+      </section>
+
+      <section aria-labelledby="settings" className="space-y-3">
+        <h2 id="settings" className="text-xl">Settings</h2>
+        {p.shareOpenPicks !== null && <SharePicksToggle initial={p.shareOpenPicks} />}
+        <form action={signOutAction}>
+          <button type="submit" className="btn btn-secondary btn-sm">Sign out</button>
+        </form>
+      </section>
+    </div>
+  );
+}

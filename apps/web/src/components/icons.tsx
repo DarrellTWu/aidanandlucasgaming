@@ -31,10 +31,10 @@ export function ReactionIcon({ kind, className = "h-4 w-4" }: { kind: ReactionKi
   );
 }
 
-const tierColor: Record<AchievementTier, string> = {
-  bronze: "text-amber-600",
-  silver: "text-slate-300",
-  gold: "text-yellow-400",
+const tierFill: Record<AchievementTier, string> = {
+  bronze: "#e29a5b",
+  silver: "#d5dbe8",
+  gold: "#ffc933",
 };
 
 const glyph: Record<string, React.ReactNode> = {
@@ -62,12 +62,18 @@ const glyph: Record<string, React.ReactNode> = {
   recruiter: <path d="M9 12h6M12 9v6" />,
 };
 
-/** A round medal with a per-badge glyph; tier sets the colour. */
+/** A round medal with a per-badge glyph; tier sets the fill. Locked badges are dashed lavender. */
 export function AchievementIcon({ id, tier, earned = true, className = "h-9 w-9" }: { id: string; tier: AchievementTier; earned?: boolean; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={`${className} ${earned ? tierColor[tier] : "text-muted opacity-40"}`} aria-hidden="true" focusable="false" {...stroke}>
-      <circle cx="12" cy="12" r="10" />
-      <circle cx="12" cy="12" r="7.5" strokeWidth={0.9} opacity={0.6} />
+    <svg viewBox="0 0 24 24" className={`${className} ${earned ? "text-ink" : "text-muted"}`} aria-hidden="true" focusable="false" {...stroke}>
+      <circle
+        cx="12"
+        cy="12"
+        r="10"
+        fill={earned ? tierFill[tier] : "#ece6ff"}
+        strokeWidth={earned ? 1.8 : 1.6}
+        strokeDasharray={earned ? undefined : "3 2.4"}
+      />
       {glyph[id] ?? <path d="M9 12h6" />}
     </svg>
   );

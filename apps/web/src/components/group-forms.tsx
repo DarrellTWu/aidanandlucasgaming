@@ -3,7 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { createGroupAction, joinGroupAction, leaveGroupAction, type GroupFormState } from "@/app/actions";
 
-const button = "rounded-md bg-accent px-4 py-2 text-sm font-semibold text-bg disabled:opacity-50";
+const button = "btn btn-primary";
 
 export function CreateGroupForm() {
   const [state, action, pending] = useActionState<GroupFormState, FormData>(createGroupAction, {});
@@ -18,11 +18,11 @@ export function CreateGroupForm() {
           maxLength={40}
           defaultValue={state.values?.name}
           placeholder="e.g. Sunday crew"
-          className="min-w-0 flex-1 rounded-md border border-line bg-bg px-3 py-2 text-sm"
+          className="min-w-0 flex-1 field"
         />
         <button type="submit" disabled={pending} className={button}>{pending ? "Creating..." : "Create group"}</button>
       </div>
-      <p role="alert" className="min-h-5 text-sm text-red-400">{state.error}</p>
+      <p role="alert" className="min-h-5 text-sm text-danger">{state.error}</p>
     </form>
   );
 }
@@ -45,7 +45,7 @@ export function JoinGroupButton({ code }: { code: string }) {
       >
         {pending ? "Joining..." : "Join group"}
       </button>
-      <p role="alert" className="mt-2 min-h-5 text-sm text-red-400">{error}</p>
+      <p role="alert" className="mt-2 min-h-5 text-sm text-danger">{error}</p>
     </div>
   );
 }
@@ -59,7 +59,7 @@ export function LeaveGroupButton({ groupId }: { groupId: string }) {
       onClick={() => {
         if (window.confirm("Leave this group?")) start(() => leaveGroupAction(groupId));
       }}
-      className="rounded-md border border-line px-3 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-50"
+      className="btn btn-secondary btn-sm"
     >
       {pending ? "Leaving..." : "Leave group"}
     </button>

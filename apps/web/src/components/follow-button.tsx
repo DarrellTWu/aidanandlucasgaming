@@ -32,14 +32,12 @@ export function FollowButton({ userId, displayName, initialFollowing }: { userId
         disabled={pending}
         aria-pressed={following}
         aria-label={following ? `Unfollow ${displayName}` : `Follow ${displayName}`}
-        className={`rounded-md border px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${
-          following ? "border-line bg-surface-2 text-muted hover:text-ink" : "border-accent bg-accent text-bg"
-        }`}
+        className={`btn btn-sm ${following ? "btn-secondary" : "btn-purple"}`}
       >
         {following ? "Following" : "Follow"}
       </button>
       {error && (
-        <p role="alert" className="mt-1 text-xs text-red-400">
+        <p role="alert" className="mt-1 text-xs text-danger">
           {error}
         </p>
       )}

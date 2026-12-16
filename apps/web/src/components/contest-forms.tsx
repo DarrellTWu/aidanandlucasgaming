@@ -14,9 +14,9 @@ import {
 } from "@/app/contest-actions";
 import { useSlip } from "./slip-context";
 
-const button = "rounded-md bg-accent px-4 py-2 text-sm font-semibold text-bg disabled:opacity-50";
-const ghost = "rounded-md border border-line px-3 py-2 text-sm text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-50";
-const field = "w-full rounded-md border border-line bg-bg px-3 py-2 text-sm";
+const button = "btn btn-primary";
+const ghost = "btn btn-secondary btn-sm";
+const field = "w-full field";
 
 function WindowAndLeague({ idPrefix }: { idPrefix: string }) {
   return (
@@ -62,7 +62,7 @@ export function ChallengeForm() {
         <WindowAndLeague idPrefix="duel" />
       </div>
       <button type="submit" disabled={pending} className={button}>{pending ? "Sending..." : "Send challenge"}</button>
-      <p role="alert" className="min-h-5 text-sm text-red-400">{state.error}</p>
+      <p role="alert" className="min-h-5 text-sm text-danger">{state.error}</p>
     </form>
   );
 }
@@ -88,7 +88,7 @@ export function GroupTournamentForm({ groupId }: { groupId: string }) {
         <WindowAndLeague idPrefix="gt" />
       </div>
       <button type="submit" disabled={pending} className={button}>{pending ? "Creating..." : "Create tournament"}</button>
-      <p role="alert" className="min-h-5 text-sm text-red-400">{state.error}</p>
+      <p role="alert" className="min-h-5 text-sm text-danger">{state.error}</p>
     </form>
   );
 }
@@ -109,7 +109,7 @@ export function AcceptButton({ id }: { id: string }) {
   return (
     <span className="inline-flex flex-col items-end">
       <button type="button" disabled={a.pending} onClick={a.run} className={button}>{a.pending ? "Accepting..." : "Accept"}</button>
-      {a.error && <span role="alert" className="mt-1 text-xs text-red-400">{a.error}</span>}
+      {a.error && <span role="alert" className="mt-1 text-xs text-danger">{a.error}</span>}
     </span>
   );
 }
@@ -119,7 +119,7 @@ export function DeclineButton({ id, label = "Decline" }: { id: string; label?: s
   return (
     <span className="inline-flex flex-col items-end">
       <button type="button" disabled={a.pending} onClick={a.run} className={ghost}>{a.pending ? "..." : label}</button>
-      {a.error && <span role="alert" className="mt-1 text-xs text-red-400">{a.error}</span>}
+      {a.error && <span role="alert" className="mt-1 text-xs text-danger">{a.error}</span>}
     </span>
   );
 }
@@ -129,7 +129,7 @@ export function JoinContestButton({ id }: { id: string }) {
   return (
     <span className="inline-flex flex-col items-end">
       <button type="button" disabled={a.pending} onClick={a.run} className={button}>{a.pending ? "Joining..." : "Join (free)"}</button>
-      {a.error && <span role="alert" className="mt-1 text-xs text-red-400">{a.error}</span>}
+      {a.error && <span role="alert" className="mt-1 text-xs text-danger">{a.error}</span>}
     </span>
   );
 }

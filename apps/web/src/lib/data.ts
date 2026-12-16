@@ -34,6 +34,7 @@ import {
   getShareOpenPicks,
   getTailCounts,
   isFollowing,
+  listFollowing,
   listSeasonsForUser,
   listSharedOpenBets,
   listUserAchievements,
@@ -318,6 +319,13 @@ export async function getLeaderboard(
 // ---------------------------------------------------------------------------
 // Groups
 // ---------------------------------------------------------------------------
+
+export async function getMyFollowing(): Promise<{ userId: string; displayName: string }[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
+  const db = await getReadyDb();
+  return listFollowing(db, viewer.id);
+}
 
 export async function getMyGroups(): Promise<GroupSummaryView[]> {
   const viewer = await getViewer();

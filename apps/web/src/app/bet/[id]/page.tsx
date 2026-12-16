@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BetCard } from "@/components/bet-card";
+import { WinMoment } from "@/components/win-moment";
 import { getSharedBet } from "@/lib/data";
 import type { BetView } from "@/lib/types";
 
@@ -47,7 +48,7 @@ export default async function BetPage({ params }: Props) {
   return (
     <div className="mx-auto max-w-lg space-y-4">
       <header>
-        <h1 className="text-xl font-semibold">
+        <h1 className="text-3xl">
           <Link href={`/u/${encodeURIComponent(shared.bettorName)}`} className="hover:text-accent hover:underline">
             {shared.bettorName}
           </Link>
@@ -61,10 +62,19 @@ export default async function BetPage({ params }: Props) {
           </p>
         )}
       </header>
+      {shared.bet.status === "won" && (
+        <WinMoment
+          headline={shared.bet.legs.length > 1 ? "PARLAY HIT!" : "BET HIT!"}
+          net={(shared.bet.payout ?? 0) - shared.bet.stake}
+          sub={shared.bet.legs.length > 1 ? `coins won \u00b7 all ${shared.bet.legs.length} legs came in` : "coins won"}
+          sharePath={`/bet/${shared.bet.id}`}
+          shareTitle="Check out my bet"
+        />
+      )}
       <ul>
         <BetCard bet={shared.bet} bettorName={shared.bettorName} signedIn={shared.signedIn} />
       </ul>
-      <p className="text-xs text-muted">Play money only. Coins have no cash value.</p>
+      <p className="text-xs font-bold text-muted">Play money only. Coins have no cash value.</p>
     </div>
   );
 }

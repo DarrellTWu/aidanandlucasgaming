@@ -25,7 +25,7 @@ export function SharePicksToggle({ initial }: { initial: boolean }) {
   }
 
   return (
-    <div className="rounded-lg border border-line bg-surface p-4">
+    <div className="rounded-panel border-3 border-line bg-surface shadow-btn p-4">
       <label className="flex items-start gap-3 text-sm">
         <input
           type="checkbox"
@@ -35,14 +35,14 @@ export function SharePicksToggle({ initial }: { initial: boolean }) {
           className="mt-0.5 h-4 w-4 accent-accent"
         />
         <span>
-          <span className="font-medium">Share my open picks with friends (group members)</span>
+          <span className="font-bold">Share my open picks with friends (group members)</span>
           <span className="mt-0.5 block text-xs text-muted">
             Off by default. When on, people you share a group with can see your open bets and tail or fade them. You can turn it off any time.
           </span>
         </span>
       </label>
       {error && (
-        <p role="alert" className="mt-2 text-xs text-red-400">
+        <p role="alert" className="mt-2 text-xs text-danger">
           {error}
         </p>
       )}

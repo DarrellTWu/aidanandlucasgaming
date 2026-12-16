@@ -4,20 +4,17 @@ import { AcceptButton, DeclineButton, JoinContestButton } from "./contest-forms"
 
 export const coins = (n: number) => `${n.toLocaleString("en-US")} coins`;
 
-export function ContestTabs({ active }: { active: "duels" | "tournaments" }) {
+export function ContestTabs({ active }: { active: "duels" | "tournaments" | "pools" }) {
   const tab = (href: string, label: string, on: boolean) => (
-    <Link
-      href={href}
-      aria-current={on ? "page" : undefined}
-      className={`rounded-md px-3 py-1.5 text-sm ${on ? "bg-surface-2 text-ink" : "text-muted hover:bg-surface hover:text-ink"}`}
-    >
+    <Link href={href} aria-current={on ? "page" : undefined} className="tab">
       {label}
     </Link>
   );
   return (
-    <nav aria-label="Contest types" className="flex gap-1 border-b border-line pb-2">
+    <nav aria-label="Contest types" className="mb-5 flex flex-wrap gap-2">
       {tab("/contests/duels", "Duels", active === "duels")}
       {tab("/contests", "Tournaments", active === "tournaments")}
+      {tab("/pools", "Pools", active === "pools")}
     </nav>
   );
 }
@@ -34,9 +31,9 @@ export const statusText = (s: string) => STATUS_TEXT[s] ?? s;
 export function TournamentCard({ c, signedIn }: { c: ContestSummaryView; signedIn: boolean }) {
   const canJoin = (c.status === "open" || c.status === "live") && !c.joined;
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface p-4">
+    <li className="flex flex-wrap items-center justify-between gap-3 rounded-panel border-3 border-line bg-surface shadow-btn p-4">
       <div className="min-w-0">
-        <Link href={`/contests/${c.id}`} className="font-medium hover:text-accent hover:underline">{c.name}</Link>
+        <Link href={`/contests/${c.id}`} className="font-bold hover:text-accent hover:underline">{c.name}</Link>
         <p className="mt-0.5 text-xs text-muted">
           {c.groupName ? `${c.groupName} · ` : ""}{c.leaguesLabel} &middot; {c.windowLabel}
         </p>
@@ -45,7 +42,7 @@ export function TournamentCard({ c, signedIn }: { c: ContestSummaryView; signedI
         </p>
       </div>
       {c.joined ? (
-        <Link href={`/contests/${c.id}`} className="rounded-md border border-line px-3 py-2 text-sm text-muted hover:bg-surface-2 hover:text-ink">Entered</Link>
+        <Link href={`/contests/${c.id}`} className="btn btn-secondary btn-sm">Entered</Link>
       ) : canJoin && signedIn ? (
         <JoinContestButton id={c.id} />
       ) : null}
@@ -55,9 +52,9 @@ export function TournamentCard({ c, signedIn }: { c: ContestSummaryView; signedI
 
 export function ChallengeCard({ c, mode }: { c: ChallengeView; mode: "incoming" | "open" | "waiting" }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface p-4">
+    <li className="flex flex-wrap items-center justify-between gap-3 rounded-panel border-3 border-line bg-surface shadow-btn p-4">
       <div className="min-w-0">
-        <Link href={`/contests/${c.id}`} className="font-medium hover:text-accent hover:underline">
+        <Link href={`/contests/${c.id}`} className="font-bold hover:text-accent hover:underline">
           {mode === "waiting"
             ? c.invitedName ? `You challenged ${c.invitedName}` : "Your open challenge"
             : `${c.challengerName} (${c.challengerTier}, ${c.challengerRating})`}
@@ -77,9 +74,9 @@ export function DuelCard({ d }: { d: DuelCardView }) {
   const lead = d.opponent ? d.me.score - d.opponent.score : 0;
   return (
     <li>
-      <Link href={`/contests/${d.id}`} className="block rounded-lg border border-line bg-surface p-4 hover:bg-surface-2">
+      <Link href={`/contests/${d.id}`} className="block rounded-panel border-3 border-line bg-surface shadow-btn p-4 hover:bg-surface-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="font-medium">
+          <span className="font-bold">
             You vs {d.opponent?.displayName ?? "..."}
           </span>
           <span className="text-xs text-muted">
@@ -88,11 +85,11 @@ export function DuelCard({ d }: { d: DuelCardView }) {
         </div>
         {d.opponent && (
           <div className="mt-2 grid grid-cols-2 gap-2 text-sm tabular-nums">
-            <div className="rounded-md bg-surface-2 p-2">
+            <div className="rounded-chip bg-surface-2 p-2">
               <div className="text-xs text-muted">You</div>
               <div>{coins(d.me.score)}</div>
             </div>
-            <div className="rounded-md bg-surface-2 p-2">
+            <div className="rounded-chip bg-surface-2 p-2">
               <div className="text-xs text-muted">{d.opponent.displayName}</div>
               <div>{coins(d.opponent.score)}</div>
             </div>
