@@ -6,7 +6,17 @@ import { OddsButton } from "./odds-button";
 import type { SlipSelection } from "./slip-context";
 
 /** "Props" expander for a game row. Rows render only once opened. */
-export function PlayerProps({ matchLabel, markets }: { matchLabel: string; markets: Market[] }) {
+export function PlayerProps({
+  matchLabel,
+  markets,
+  league,
+  startsAtMs,
+}: {
+  matchLabel: string;
+  markets: Market[];
+  league: "NFL" | "NBA";
+  startsAtMs: number;
+}) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const props = markets.filter((m) => m.type === "player_prop" && m.propType && m.playerName);
@@ -39,6 +49,8 @@ export function PlayerProps({ matchLabel, markets }: { matchLabel: string; marke
                 pickLabel: propPickLabel({ playerName: m.playerName!, propType: m.propType!, side: s.side, line: s.line }),
                 americanOdds: s.americanOdds,
                 line: s.line,
+                league,
+                startsAtMs,
               });
               return (
                 <li key={m.id} className="grid grid-cols-[minmax(0,1fr)_repeat(2,minmax(0,4.6rem))] items-center gap-x-2 sm:grid-cols-[minmax(0,1fr)_repeat(2,minmax(0,7.5rem))]">

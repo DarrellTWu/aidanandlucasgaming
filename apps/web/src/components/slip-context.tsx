@@ -1,6 +1,8 @@
 "use client";
 
+import { isEventEligible } from "@alg/core";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type { SlipWalletOption } from "@/lib/types";
 
 export interface SlipSelection {
   selectionId: string;
@@ -10,9 +12,30 @@ export interface SlipSelection {
   pickLabel: string; // "Summit Peaks -3.5"
   americanOdds: number;
   line: number | null;
+  /** Used to mark games that are not eligible in a contest; absent on older saved slips (server still checks). */
+  league?: "NFL" | "NBA";
+  startsAtMs?: number;
+}
+
+export const SEASON_WALLET = "season";
+
+/** Whether a pick's game can be bet in the contest wallet (always true when no contest is selected). */
+export function isEligibleIn(contest: SlipWalletOption | null, g: { league?: "NFL" | "NBA"; startsAtMs?: number }): boolean {
+  if (!contest || !g.league || g.startsAtMs === undefined) return true;
+  return isEventEligible(
+    { startsAt: new Date(contest.startsAtMs), endsAt: new Date(contest.endsAtMs), leagues: contest.leagues },
+    { league: g.league, startsAt: new Date(g.startsAtMs) },
+  );
 }
 
 interface SlipState {
+  /** Wallets other than the season wallet this player can bet from right now */
+  wallets: SlipWalletOption[];
+  /** "season" or a contest id (always one of the available wallets) */
+  target: string;
+  setTarget: (id: string) => void;
+  /** The selected contest wallet, or null for the season wallet */
+  activeContest: SlipWalletOption | null;
   selections: SlipSelection[];
   stake: number | "";
   isSelected: (selectionId: string) => boolean;
@@ -28,7 +51,8 @@ interface SlipState {
 const KEY = "alg.slip.v1";
 const Ctx = createContext<SlipState | null>(null);
 
-export function SlipProvider({ children }: { children: React.ReactNode }) {
+export function SlipProvider({ children, wallets = [] }: { children: React.ReactNode; wallets?: SlipWalletOption[] }) {
+  const [rawTarget, setTarget] = useState<string>(SEASON_WALLET);
   const [selections, setSelections] = useState<SlipSelection[]>([]);
   const [stake, setStake] = useState<number | "">("");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -39,8 +63,9 @@ export function SlipProvider({ children }: { children: React.ReactNode }) {
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as { selections?: SlipSelection[]; stake?: number | "" };
+        const parsed = JSON.parse(raw) as { selections?: SlipSelection[]; stake?: number | ""; target?: string };
         // eslint-disable-next-line react-hooks/set-state-in-effect
+        if (typeof parsed.target === "string") setTarget(parsed.target);
         if (Array.isArray(parsed.selections)) setSelections(parsed.selections);
         if (typeof parsed.stake === "number" || parsed.stake === "") setStake(parsed.stake);
       }
@@ -53,11 +78,11 @@ export function SlipProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!hydrated) return;
     try {
-      localStorage.setItem(KEY, JSON.stringify({ selections, stake }));
+      localStorage.setItem(KEY, JSON.stringify({ selections, stake, target: rawTarget }));
     } catch {
       /* storage unavailable */
     }
-  }, [selections, stake, hydrated]);
+  }, [selections, stake, rawTarget, hydrated]);
 
   const toggle = useCallback((s: SlipSelection) => {
     setSelections((prev) => {
@@ -75,8 +100,16 @@ export function SlipProvider({ children }: { children: React.ReactNode }) {
   const remove = useCallback((id: string) => setSelections((p) => p.filter((x) => x.selectionId !== id)), []);
   const clear = useCallback(() => setSelections([]), []);
 
+  // A saved contest that is no longer open (or that the user left) falls back to the season wallet.
+  const activeContest = wallets.find((w) => w.id === rawTarget) ?? null;
+  const target = activeContest ? activeContest.id : SEASON_WALLET;
+
   const value = useMemo<SlipState>(
     () => ({
+      wallets,
+      target,
+      setTarget,
+      activeContest,
       selections,
       stake,
       isSelected: (id) => selections.some((s) => s.selectionId === id),
@@ -87,7 +120,7 @@ export function SlipProvider({ children }: { children: React.ReactNode }) {
       mobileOpen,
       setMobileOpen,
     }),
-    [selections, stake, toggle, remove, clear, mobileOpen],
+    [wallets, target, activeContest, selections, stake, toggle, remove, clear, mobileOpen],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

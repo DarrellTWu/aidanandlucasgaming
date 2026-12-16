@@ -7,6 +7,7 @@ import {
   LEADERBOARD_MIN_SETTLED_BETS,
   WEEKLY_MIN_SETTLED_BETS,
   dayIdFor,
+  isPickVisible,
   propName,
   propPickLabel,
   rankPeriodScores,
@@ -14,10 +15,26 @@ import {
   weekBounds,
   seasonBounds,
   seasonIdFor,
+  tierForRating,
+  type League,
   type Market,
   type SportEvent,
 } from "@alg/core";
 import {
+  getContestStandings,
+  getContestWithEntrants,
+  getDuelRating,
+  listBettableContests,
+  listContestBets,
+  listContestsForUser,
+  listGroupTournaments,
+  listIncomingChallenges,
+  listLobbyTournaments,
+  listOpenChallenges,
+  listTournamentFinishes,
+  type ChallengeRow,
+  type Contest,
+  type ContestListItem,
   countReferrals,
   getBetRecord,
   getBetWithLegs,
@@ -50,6 +67,14 @@ import { idSchema, inviteCodeSchema } from "./schemas";
 import { DISPLAY_NAME_RE } from "./validation";
 import type {
   BetView,
+  ChallengeView,
+  ContestBetView,
+  ContestPageView,
+  ContestSummaryView,
+  DuelCardView,
+  DuelsHubView,
+  SlipWalletOption,
+  TournamentLobbyView,
   BoardGame,
   BoardLeague,
   GroupPageView,
@@ -280,6 +305,7 @@ export async function getGroupPage(groupId: string): Promise<GroupPageView | nul
     ownerName: group.members.find((m) => m.userId === group.ownerId)?.displayName ?? "",
     members: group.members.map((m) => ({ userId: m.userId, displayName: m.displayName, isOwner: m.userId === group.ownerId })),
     leaderboard: buildLeaderboard(await getGroupLeaderboardRows(db, group.id, seasonIdFor(now)), now),
+    tournaments: (await listGroupTournaments(db, group.id)).map((i) => toSummary(i, viewer.id, group.name)),
   };
 }
 
@@ -319,11 +345,13 @@ export async function getProfile(displayName: string): Promise<ProfileView | nul
   const standings = rankStandings(await getLeaderboardRows(db, seasonIdFor(now)));
   const mine = standings.find((r) => r.userId === u.id);
   const isSelf = viewer?.id === u.id;
-  const [record, settled, common, friends] = await Promise.all([
+  const [record, settled, common, friends, rating, finishes] = await Promise.all([
     getBetRecord(db, u.id),
     listSettledBetsForUser(db, u.id, 20),
     viewer && !isSelf ? listCommonGroups(db, viewer.id, u.id) : Promise.resolve([]),
     isSelf ? countReferrals(db, u.id) : Promise.resolve(null),
+    getDuelRating(db, u.id),
+    listTournamentFinishes(db, u.id, 8),
   ]);
   return {
     displayName: u.displayName,
@@ -337,6 +365,8 @@ export async function getProfile(displayName: string): Promise<ProfileView | nul
     commonGroups: common.map((g) => ({ id: g.id, name: g.name })),
     friendsBroughtIn: friends,
     signedIn: viewer !== null,
+    duel: { rating: rating.rating, tier: tierForRating(rating.rating), wins: rating.wins, losses: rating.losses, draws: rating.draws },
+    tournamentFinishes: finishes.map((f) => ({ contestId: f.contestId, name: f.name, finalRank: f.finalRank, entrants: f.entrants })),
   };
 }
 
@@ -366,4 +396,243 @@ export async function getWallet(): Promise<WalletView | null> {
   const now = new Date();
   const wallet = await getWalletForDay(db, viewer.id, seasonIdFor(now), dayIdFor(now));
   return { balance: wallet.balance, seasonLabel: seasonLabel(now) };
+}
+
+// ---------------------------------------------------------------------------
+// Contests (ADR 0005)
+// ---------------------------------------------------------------------------
+
+const whenFmt = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "America/New_York",
+});
+
+/** Windows end exclusive at e.g. Mon 12:00 AM; people read that as "Sun 11:59 PM". */
+const lastMinute = (endsAt: Date) => whenFmt.format(new Date(endsAt.getTime() - 60_000));
+const leaguesLabelOf = (leagues: League[] | null) => (leagues && leagues.length > 0 ? leagues.join(" \u00b7 ") : "All leagues");
+const windowLabelOf = (c: Contest) => `${whenFmt.format(c.startsAt)} \u2013 ${lastMinute(c.endsAt)} ET`;
+
+function toSummary(item: ContestListItem, viewerId: string | null, groupName: string | null = null): ContestSummaryView {
+  const c = item.contest;
+  return {
+    id: c.id,
+    kind: c.kind,
+    name: c.name,
+    status: c.status,
+    leaguesLabel: leaguesLabelOf(c.leagues),
+    windowLabel: windowLabelOf(c),
+    endsLabel: `ends ${lastMinute(c.endsAt)} ET`,
+    entrants: item.entrants.length,
+    joined: viewerId !== null && item.entrants.some((e) => e.userId === viewerId),
+    featured: c.systemKey !== null,
+    groupName,
+  };
+}
+
+async function groupNames(db: Db, items: ContestListItem[]): Promise<Map<string, string>> {
+  const ids = [...new Set(items.map((i) => i.contest.groupId).filter((g): g is string => !!g))];
+  const out = new Map<string, string>();
+  for (const id of ids) {
+    const g = await getGroup(db, id);
+    if (g) out.set(id, g.name);
+  }
+  return out;
+}
+
+export async function getTournamentLobby(): Promise<TournamentLobbyView> {
+  const viewer = await getViewer();
+  const db = await getDbAfterTick();
+  const lobby = await listLobbyTournaments(db, viewer?.id ?? null);
+  const names = await groupNames(db, lobby);
+  const sum = (i: ContestListItem) => toSummary(i, viewer?.id ?? null, i.contest.groupId ? (names.get(i.contest.groupId) ?? null) : null);
+  const mine = viewer ? (await listContestsForUser(db, viewer.id, 30)).filter((i) => i.contest.kind === "tournament") : [];
+  const mineNames = await groupNames(db, mine);
+  return {
+    featured: lobby.filter((i) => i.contest.systemKey !== null).map(sum),
+    group: lobby.filter((i) => i.contest.systemKey === null).map(sum),
+    mine: mine.map((i) => toSummary(i, viewer?.id ?? null, i.contest.groupId ? (mineNames.get(i.contest.groupId) ?? null) : null)),
+    signedIn: viewer !== null,
+  };
+}
+
+function toChallenge(r: ChallengeRow, invitedName: string | null): ChallengeView {
+  return {
+    id: r.contest.id,
+    name: r.contest.name,
+    challengerName: r.challengerName,
+    challengerRating: r.challengerRating,
+    challengerTier: tierForRating(r.challengerRating),
+    windowLabel: windowLabelOf(r.contest),
+    leaguesLabel: leaguesLabelOf(r.contest.leagues),
+    openChallenge: r.contest.invitedUserId === null,
+    invitedName,
+  };
+}
+
+/** The signed-in player's duels hub; null when signed out. */
+export async function getDuelsHub(): Promise<DuelsHubView | null> {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const db = await getDbAfterTick();
+  const now = new Date();
+  const [rating, mineAll, incoming, open] = await Promise.all([
+    getDuelRating(db, viewer.id),
+    listContestsForUser(db, viewer.id, 60),
+    listIncomingChallenges(db, viewer.id, now),
+    listOpenChallenges(db, viewer.id, now),
+  ]);
+  const duels = mineAll.filter((i) => i.contest.kind === "duel");
+
+  const card = async (item: ContestListItem): Promise<DuelCardView> => {
+    const c = item.contest;
+    const standings = c.status === "pending" || c.status === "cancelled" ? [] : await getContestStandings(db, c.id);
+    const me = standings.find((s) => s.userId === viewer.id);
+    const them = standings.find((s) => s.userId !== viewer.id);
+    const other = item.entrants.find((e) => e.userId !== viewer.id);
+    return {
+      id: c.id,
+      name: c.name,
+      status: c.status,
+      windowLabel: windowLabelOf(c),
+      endsLabel: `ends ${lastMinute(c.endsAt)} ET`,
+      leaguesLabel: leaguesLabelOf(c.leagues),
+      me: { displayName: viewer.displayName, score: me?.score ?? c.bankroll },
+      opponent: other ? { displayName: other.displayName, score: them?.score ?? c.bankroll } : null,
+      outcome: c.status !== "final" ? null : c.winnerUserId === null ? "Draw" : c.winnerUserId === viewer.id ? "Won" : "Lost",
+      ratingChange: me?.ratingBefore != null && me.ratingAfter != null ? me.ratingAfter - me.ratingBefore : null,
+    };
+  };
+
+  const waitingRows = duels.filter((i) => i.contest.status === "pending" && i.contest.createdBy === viewer.id && i.contest.startsAt > now);
+  const waiting: ChallengeView[] = [];
+  for (const i of waitingRows) {
+    let invitedName: string | null = null;
+    if (i.contest.invitedUserId) {
+      invitedName = (await db.select({ n: schema.user.displayName }).from(schema.user).where(eq(schema.user.id, i.contest.invitedUserId)))[0]?.n ?? null;
+    }
+    waiting.push(toChallenge({ contest: i.contest, challengerId: viewer.id, challengerName: viewer.displayName, challengerRating: rating.rating }, invitedName));
+  }
+
+  return {
+    rating: rating.rating,
+    tier: tierForRating(rating.rating),
+    record: { wins: rating.wins, losses: rating.losses, draws: rating.draws },
+    active: await Promise.all(duels.filter((i) => i.contest.status === "open" || i.contest.status === "live").map(card)),
+    incoming: incoming.map((r) => toChallenge(r, viewer.displayName)),
+    waiting,
+    open: open.map((r) => toChallenge(r, null)),
+    recent: await Promise.all(duels.filter((i) => i.contest.status === "final").slice(0, 5).map(card)),
+  };
+}
+
+/**
+ * Contest detail. Null when the contest does not exist or the viewer may not see it. Other players'
+ * open bets are masked server-side until each leg's event has started; your own are always shown.
+ */
+export async function getContestPage(contestId: string): Promise<ContestPageView | null> {
+  if (!idSchema.safeParse(contestId).success) return null;
+  const viewer = await getViewer();
+  const db = await getDbAfterTick();
+  const item = await getContestWithEntrants(db, contestId);
+  if (!item) return null;
+  const c = item.contest;
+  const viewerId = viewer?.id ?? null;
+  const entered = viewerId !== null && item.entrants.some((e) => e.userId === viewerId);
+  const group = c.groupId ? await getGroup(db, c.groupId) : null;
+  const isGroupMember = !!group && viewerId !== null && group.members.some((m) => m.userId === viewerId);
+  const allowed =
+    c.visibility === "public" ||
+    entered ||
+    (viewerId !== null && (c.invitedUserId === viewerId || c.createdBy === viewerId)) ||
+    (c.visibility === "group" && isGroupMember);
+  if (!allowed) return null;
+
+  const now = new Date();
+  const standings = await getContestStandings(db, c.id);
+  const rawBets = c.status === "pending" || c.status === "cancelled" ? [] : await listContestBets(db, c.id);
+  const views = await toBetViews(db, rawBets);
+  const eventRows = await getEventsByIds(db, [...new Set(rawBets.flatMap((b) => b.legs.map((l) => l.eventId)))]);
+  const startOf = new Map(eventRows.map((e) => [e.id, e.startsAt]));
+  const nameOf = new Map(standings.map((s) => [s.userId, s.displayName]));
+
+  const bets: ContestBetView[] = rawBets.map((b, i) => {
+    const v = views[i]!;
+    const isSelf = b.userId === viewerId;
+    let anyHidden = false;
+    const legs = b.legs.map((l, j) => {
+      const open = v.legs[j]!;
+      if (isPickVisible({ isOwner: isSelf, betStatus: b.status, eventStartsAt: startOf.get(l.eventId) ?? null, now })) {
+        return { hidden: false, ...open };
+      }
+      anyHidden = true;
+      return { hidden: true, eventLabel: "", pickLabel: "", marketLabel: "", americanOdds: null, result: "open" as const };
+    });
+    return {
+      id: b.id,
+      userId: b.userId,
+      displayName: nameOf.get(b.userId) ?? "Player",
+      isSelf,
+      placedAt: b.placedAt,
+      stake: b.stake,
+      status: b.status,
+      payout: b.payout,
+      potentialPayout: anyHidden ? null : b.potentialPayout,
+      legs,
+    };
+  });
+
+  const createdBy = c.createdBy ? await db.select({ n: schema.user.displayName }).from(schema.user).where(eq(schema.user.id, c.createdBy)) : [];
+  const invited = c.invitedUserId ? await db.select({ n: schema.user.displayName }).from(schema.user).where(eq(schema.user.id, c.invitedUserId)) : [];
+  const live = c.status === "open" || c.status === "live";
+  const joinable = c.kind === "tournament" && live && now < c.endsAt && !entered && (c.visibility === "public" || (c.visibility === "group" && isGroupMember));
+  const pending = c.kind === "duel" && c.status === "pending" && now < c.startsAt;
+  const winner = c.winnerUserId ? (nameOf.get(c.winnerUserId) ?? null) : null;
+
+  return {
+    ...toSummary(item, viewerId, group?.name ?? null),
+    bankroll: c.bankroll,
+    visibilityLabel: c.visibility === "public" ? (c.kind === "duel" ? "Open challenge" : "Open to everyone") : c.visibility === "group" ? "Group only" : "Invite only",
+    groupId: c.groupId,
+    createdByName: createdBy[0]?.n ?? null,
+    invitedName: invited[0]?.n ?? null,
+    standings: standings.map((s) => ({
+      userId: s.userId,
+      displayName: s.displayName,
+      rank: s.rank,
+      score: s.score,
+      balance: s.balance,
+      openStakes: s.openStakes,
+      betCount: s.betCount,
+      isSelf: s.userId === viewerId,
+      ratingBefore: s.ratingBefore,
+      ratingAfter: s.ratingAfter,
+    })),
+    bets,
+    result: c.kind === "duel" && c.status === "final" ? { winnerName: winner } : null,
+    viewer: {
+      signedIn: viewer !== null,
+      entered,
+      canJoin: joinable,
+      canAccept: pending && viewerId !== null && !entered && c.createdBy !== viewerId && (c.invitedUserId === null || c.invitedUserId === viewerId),
+      canDecline: pending && viewerId !== null && (c.invitedUserId === viewerId || c.createdBy === viewerId),
+      canBet: entered && live && now < c.endsAt,
+    },
+  };
+}
+
+/** Wallets the bet slip can bet from besides the season wallet (contests entered that are open/live). */
+export async function getSlipWallets(): Promise<SlipWalletOption[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
+  const db = await getReadyDb();
+  return (await listBettableContests(db, viewer.id, new Date())).map(({ contest: c, balance }) => ({
+    id: c.id,
+    label: c.name,
+    balance,
+    leagues: c.leagues,
+    startsAtMs: c.startsAt.getTime(),
+    endsAtMs: c.endsAt.getTime(),
+  }));
 }

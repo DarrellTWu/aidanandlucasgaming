@@ -111,3 +111,30 @@ export function weekBounds(date: Date): { id: string; start: Date; end: Date } {
     end: zonedMidnight(y, m, d + 7),
   };
 }
+
+/** Day id n days after (or before, if negative) `dayId` (pure calendar arithmetic). */
+export function addDaysToDayId(dayId: string, n: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayId);
+  if (!m) throw new RangeError(`Invalid day id: ${dayId}`);
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + n));
+  return `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+/** [start, end) UTC instants of the BOOK_TIMEZONE calendar day `dayId`. */
+export function dayBounds(dayId: string): { start: Date; end: Date } {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayId);
+  if (!m) throw new RangeError(`Invalid day id: ${dayId}`);
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  return { start: zonedMidnight(y, mo, d), end: zonedMidnight(y, mo, d + 1) };
+}
+
+/** Wall-clock hour (0-23) in BOOK_TIMEZONE. */
+export function bookHourFor(date: Date): number {
+  return bookParts(date).hour;
+}
+
+/** Weekday in BOOK_TIMEZONE: 0 = Sunday ... 6 = Saturday. */
+export function bookWeekdayFor(date: Date): number {
+  const { year, month, day } = bookParts(date);
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}

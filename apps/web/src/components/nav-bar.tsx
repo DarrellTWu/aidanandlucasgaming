@@ -10,6 +10,7 @@ export const links = [
   { href: "/", label: "Board" },
   { href: "/bets", label: "My Bets" },
   { href: "/leaderboard", label: "Leaderboard" },
+  { href: "/contests", label: "Contests" },
   { href: "/groups", label: "Groups" },
 ];
 

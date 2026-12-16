@@ -3,6 +3,7 @@ import type { BoardGame } from "@/lib/types";
 import { formatLine } from "@/lib/odds-math";
 import { OddsButton } from "./odds-button";
 import { PlayerProps } from "./player-props";
+import { ContestNote } from "./contest-note";
 import type { SlipSelection } from "./slip-context";
 
 const timeFmt = new Intl.DateTimeFormat("en-US", {
@@ -39,6 +40,8 @@ export function GameRow({ game }: { game: BoardGame }) {
     pickLabel,
     americanOdds: s.americanOdds,
     line: s.line,
+    league: event.league,
+    startsAtMs: event.startsAt.getTime(),
   });
 
   const teams = [
@@ -48,7 +51,10 @@ export function GameRow({ game }: { game: BoardGame }) {
 
   return (
     <article className="rounded-lg border border-line bg-surface p-3 sm:p-4" aria-label={matchLabel}>
-      <div className="mb-2 text-xs text-muted">{timeFmt.format(event.startsAt)}</div>
+      <div className="mb-2 text-xs text-muted">
+        {timeFmt.format(event.startsAt)}
+        <ContestNote league={event.league} startsAtMs={event.startsAt.getTime()} />
+      </div>
       <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,4.6rem))] items-center gap-x-2 gap-y-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,7.5rem))]">
         <div />
         <div className="text-center text-[11px] uppercase tracking-wide text-muted">Spread</div>
@@ -91,7 +97,12 @@ export function GameRow({ game }: { game: BoardGame }) {
           );
         })}
       </div>
-      <PlayerProps matchLabel={matchLabel} markets={markets.filter((m) => m.type === "player_prop")} />
+      <PlayerProps
+        matchLabel={matchLabel}
+        markets={markets.filter((m) => m.type === "player_prop")}
+        league={event.league}
+        startsAtMs={event.startsAt.getTime()}
+      />
     </article>
   );
 }

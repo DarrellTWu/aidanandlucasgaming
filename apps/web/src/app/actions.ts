@@ -23,7 +23,7 @@ import {
   inviteCodeSchema,
   signInSchema,
   signUpSchema,
-  slipSchema,
+  placeBetSchema,
 } from "@/lib/schemas";
 import { safeNextPath } from "@/lib/validation";
 import { POLICIES, limitByIp, limitByUser } from "@/server/rate-limit";
@@ -38,6 +38,8 @@ import { placeBetForUser, registerSignup, type SlipLegRequest } from "@/server/s
 export interface PlaceBetInput {
   stake: number;
   legs: SlipLegRequest[];
+  /** Bet from this contest's wallet; omitted/null = the season wallet */
+  contestId?: string | null;
 }
 
 export type PlaceBetResult =
@@ -48,7 +50,7 @@ export async function placeBetAction(input: PlaceBetInput): Promise<PlaceBetResu
   const viewer = await getViewer();
   if (!viewer) return { ok: false, error: "Sign in to place bets.", code: "unauthenticated" };
 
-  const parsed = slipSchema.safeParse(input);
+  const parsed = placeBetSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid bet slip.", code: "invalid_input" };
 
   if (!(await limitByUser(POLICIES.placeBet, viewer.id))) {
@@ -56,12 +58,13 @@ export async function placeBetAction(input: PlaceBetInput): Promise<PlaceBetResu
   }
 
   const db = await getReadyDb();
-  const res = await placeBetForUser(db, viewer.id, parsed.data, new Date());
+  const { contestId, ...slip } = parsed.data;
+  const res = await placeBetForUser(db, viewer.id, slip, new Date(), contestId ?? null);
   if (!res.ok) {
     const changed = res.errors.some((e) => e.code === "odds_changed" || e.code === "line_changed");
     return {
       ok: false,
-      code: changed ? "odds_changed" : res.errors[0]?.code,
+      code: changed ? "odds_changed" : (res.code ?? res.errors[0]?.code),
       error: changed ? `${res.message} Refresh the board to see the latest prices.` : res.message,
     };
   }

@@ -1,7 +1,9 @@
 import {
   MAX_PARLAY_LEGS,
   MIN_STAKE,
+  contestBetError,
   dayIdFor,
+  planSystemTournaments,
   gradeLeg,
   noVigProbabilities,
   potentialPayout,
@@ -16,6 +18,9 @@ import {
 } from "@alg/core";
 import {
   InsufficientBalanceError,
+  createContest,
+  getContest,
+  getContestEntry,
   getSelectionsWithContext,
   getWalletForDay,
   listOpenBetsWithLegs,
@@ -23,12 +28,13 @@ import {
   recordInviteSignup,
   schema,
   settleBet as dbSettleBet,
+  tickContests,
   upsertEventsWithMarkets,
   type Db,
   type EventRow,
 } from "@alg/db";
 import type { OddsProvider } from "@alg/odds";
-import { inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { slipSchema } from "../lib/schemas";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -148,13 +154,16 @@ export interface SlipRequest {
 
 export type PlaceBetResult =
   | { ok: true; betId: string; stake: number; potentialPayout: number; balance: number }
-  | { ok: false; errors: SlipError[]; message: string };
+  | { ok: false; errors: SlipError[]; message: string; code?: string };
 
 const fail = (errors: SlipError[]): PlaceBetResult => ({
   ok: false,
   errors,
   message: errors.map((e) => e.message).join(" "),
 });
+
+/** Contest-level refusals (not a slip problem): carried as `code` instead of a SlipError. */
+const failContest = (code: string, message: string): PlaceBetResult => ({ ok: false, errors: [], message, code });
 
 /** Maps a malformed slip to the closest structured SlipErrors (the schema itself carries no codes). */
 function slipIssues(slip: SlipRequest): SlipError[] {
@@ -174,11 +183,16 @@ function slipIssues(slip: SlipRequest): SlipError[] {
   return errors;
 }
 
+/**
+ * Places a bet. Season wallet by default; pass `contestId` to bet from that contest's wallet
+ * (the user must be entered, the contest open/live, and every leg an eligible game).
+ */
 export async function placeBetForUser(
   db: Db,
   userId: string,
   slip: SlipRequest,
   now: Date,
+  contestId: string | null = null,
 ): Promise<PlaceBetResult> {
   // Defence in depth: callers parse with zod first, but the service must not trust its input either.
   const parsed = slipSchema.safeParse(slip);
@@ -239,7 +253,23 @@ export async function placeBetForUser(
     };
   });
 
-  const wallet = await getWalletForDay(db, userId, seasonId, dayId);
+  let wallet: { balance: number };
+  if (contestId) {
+    const contest = await getContest(db, contestId);
+    const entry = contest ? await getContestEntry(db, contestId, userId) : null;
+    if (!contest) return failContest("contest_not_found", "That contest does not exist.");
+    if (!entry) return failContest("not_entered", "Enter this contest before betting in it.");
+    const refusal = contestBetError(
+      contest,
+      contexts.map((c) => ({ league: c.event.league, startsAt: c.event.startsAt })),
+      now,
+    );
+    if (refusal) return failContest(refusal.code, refusal.message);
+    const [w] = await db.select().from(schema.wallets).where(eq(schema.wallets.id, entry.walletId));
+    wallet = w!;
+  } else {
+    wallet = await getWalletForDay(db, userId, seasonId, dayId);
+  }
   const validation = validateSlip({ stake: slip.stake, balance: wallet.balance, legs, now, events, markets });
   if (!validation.ok) return fail(validation.errors);
 
@@ -258,6 +288,7 @@ export async function placeBetForUser(
       userId,
       seasonId,
       dayId,
+      contestId,
       stake: slip.stake,
       potentialPayout: payout,
       legs: dbLegs,
@@ -278,6 +309,37 @@ export async function placeBetForUser(
 }
 
 // ---------------------------------------------------------------------------
+// System tournaments
+// ---------------------------------------------------------------------------
+
+/**
+ * Creates the flagship tournaments implied by the synced fixtures ("NBA Night", "NFL Sunday Open";
+ * see core planSystemTournaments). Idempotent: each is keyed (e.g. "nba-night:2026-12-16").
+ * Returns how many were planned (existing ones are returned untouched by createContest).
+ */
+export async function ensureSystemTournaments(db: Db, now: Date): Promise<number> {
+  const rows = await db
+    .select({ league: schema.events.league, startsAt: schema.events.startsAt })
+    .from(schema.events)
+    .where(and(gte(schema.events.startsAt, now), lt(schema.events.startsAt, new Date(now.getTime() + 9 * DAY_MS))));
+  const plans = planSystemTournaments(rows, now);
+  for (const p of plans) {
+    await createContest(db, {
+      kind: "tournament",
+      name: p.name,
+      createdBy: null,
+      visibility: "public",
+      leagues: p.leagues,
+      startsAt: p.startsAt,
+      endsAt: p.endsAt,
+      systemKey: p.key,
+      now,
+    });
+  }
+  return plans.length;
+}
+
+// ---------------------------------------------------------------------------
 // Tick
 // ---------------------------------------------------------------------------
 
@@ -285,7 +347,8 @@ const lastSync = new WeakMap<object, number>();
 const inFlight = new WeakMap<object, Promise<void>>();
 
 /**
- * Sync odds (if the last sync is older than 2 minutes) then settle open bets.
+ * Sync odds (if the last sync is older than 2 minutes), settle open bets, create flagship
+ * tournaments, then advance contests (expire duels, go live, finalize).
  * Concurrent callers share one in-flight run (in-process lock).
  */
 export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
@@ -298,6 +361,8 @@ export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
       lastSync.set(db, now.getTime());
     }
     await settleOpenBets(db, provider, now);
+    await ensureSystemTournaments(db, now);
+    await tickContests(db, now);
   })().finally(() => inFlight.delete(db));
   inFlight.set(db, run);
   return run;

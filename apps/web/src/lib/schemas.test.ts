@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupNameSchema, idSchema, inviteCodeSchema, signUpSchema, slipSchema } from "./schemas";
+import { challengeSchema, groupNameSchema, groupTournamentSchema, idSchema, inviteCodeSchema, placeBetSchema, signUpSchema, slipSchema } from "./schemas";
 import { safeNextPath } from "./validation";
 
 const leg = { selectionId: "sel-1", eventId: "ev_1", americanOdds: -110, line: null };
@@ -48,4 +48,28 @@ describe("safeNextPath", () => {
     "rejects %j",
     (v) => expect(safeNextPath(v)).toBeNull(),
   );
+});
+
+describe("contest schemas", () => {
+  it("placeBetSchema allows an optional contest id and rejects junk ids", () => {
+    expect(placeBetSchema.safeParse({ stake: 100, legs: [leg] }).success).toBe(true);
+    expect(placeBetSchema.safeParse({ stake: 100, legs: [leg], contestId: null }).success).toBe(true);
+    expect(placeBetSchema.safeParse({ stake: 100, legs: [leg], contestId: "c-1" }).success).toBe(true);
+    expect(placeBetSchema.safeParse({ stake: 100, legs: [leg], contestId: "a b; drop" }).success).toBe(false);
+  });
+  it("challengeSchema: blank opponent = open challenge; window and league are enums", () => {
+    const ok = challengeSchema.safeParse({ opponent: "  ", window: "week", league: "all" });
+    expect(ok.success && ok.data.opponent).toBeUndefined();
+    const named = challengeSchema.safeParse({ opponent: " Casey_1 ", window: "tonight", league: "NBA" });
+    expect(named.success && named.data.opponent).toBe("Casey_1");
+    expect(challengeSchema.safeParse({ opponent: "", window: "month", league: "all" }).success).toBe(false);
+    expect(challengeSchema.safeParse({ opponent: "", window: "week", league: "MLB" }).success).toBe(false);
+    expect(challengeSchema.safeParse({ opponent: "no spaces allowed!", window: "week", league: "all" }).success).toBe(false);
+  });
+  it("groupTournamentSchema needs a name and a valid group id", () => {
+    expect(groupTournamentSchema.safeParse({ groupId: "g1", name: "Sunday", window: "weekend", league: "NFL" }).success).toBe(true);
+    expect(groupTournamentSchema.safeParse({ groupId: "g1", name: "  ", window: "weekend", league: "NFL" }).success).toBe(false);
+    expect(groupTournamentSchema.safeParse({ groupId: "", name: "x", window: "weekend", league: "NFL" }).success).toBe(false);
+    expect(groupTournamentSchema.safeParse({ groupId: "g1", name: "x".repeat(61), window: "weekend", league: "NFL" }).success).toBe(false);
+  });
 });

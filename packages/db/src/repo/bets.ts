@@ -1,5 +1,5 @@
 import type { BetLegInput, BetStatus, LegResult } from "@alg/core";
-import { desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { betLegs, bets, ledgerEntries, wallets } from "../schema";
 import { InsufficientBalanceError, NotFoundError } from "./errors";
@@ -17,29 +17,36 @@ export interface PlaceBetInput {
   stake: number;
   potentialPayout: number;
   legs: (BetLegInput & { impliedProbNoVig: number })[];
+  /** Place from this contest's wallet instead of the season wallet (caller validated eligibility). */
+  contestId?: string | null;
 }
 
 /** Atomically debit the stake and record the bet. Odds/event validation is the caller's job. */
 export async function placeBet(db: Db, input: PlaceBetInput): Promise<BetWithLegs> {
   const { userId, seasonId, dayId, stake, potentialPayout, legs } = input;
+  const contestId = input.contestId ?? null;
   if (!Number.isInteger(stake) || stake <= 0) throw new RangeError("stake must be a positive integer");
   if (legs.length === 0) throw new RangeError("bet needs at least one leg");
 
   // Create the wallet / credit any owed daily allowance (own idempotent transaction), then lock it for the bet.
-  await getWalletForDay(db, userId, seasonId, dayId);
+  if (!contestId) await getWalletForDay(db, userId, seasonId, dayId);
 
   return db.transaction(async (tx) => {
     const [wallet] = await tx
       .select()
       .from(wallets)
-      .where(sql`${wallets.userId} = ${userId} and ${wallets.seasonId} = ${seasonId}`)
+      .where(
+        contestId
+          ? and(eq(wallets.userId, userId), eq(wallets.contestId, contestId))
+          : and(eq(wallets.userId, userId), eq(wallets.seasonId, seasonId), isNull(wallets.contestId)),
+      )
       .for("update");
     if (!wallet) throw new NotFoundError("wallet");
     if (wallet.balance < stake) throw new InsufficientBalanceError(wallet.balance, stake);
 
     const [bet] = await tx
       .insert(bets)
-      .values({ userId, walletId: wallet.id, seasonId, stake, potentialPayout })
+      .values({ userId, walletId: wallet.id, seasonId, contestId, stake, potentialPayout })
       .returning();
     const legRows = await tx
       .insert(betLegs)
@@ -118,11 +125,12 @@ async function attachLegs(db: Db, rows: Bet[]): Promise<BetWithLegs[]> {
   return rows.map((b) => ({ ...b, legs: legs.filter((l) => l.betId === b.id) }));
 }
 
+/** Season bets only: contest bets are listed with their contest (listContestBets). */
 export async function listBetsForUser(db: Db, userId: string, seasonId: string): Promise<BetWithLegs[]> {
   const rows = await db
     .select()
     .from(bets)
-    .where(sql`${bets.userId} = ${userId} and ${bets.seasonId} = ${seasonId}`)
+    .where(and(eq(bets.userId, userId), eq(bets.seasonId, seasonId), isNull(bets.contestId)))
     .orderBy(desc(bets.placedAt));
   return attachLegs(db, rows);
 }
@@ -155,13 +163,13 @@ export async function listSettledBetsForUser(db: Db, userId: string, limit: numb
   const rows = await db
     .select()
     .from(bets)
-    .where(sql`${bets.userId} = ${userId} and ${bets.status} <> 'open'`)
+    .where(sql`${bets.userId} = ${userId} and ${bets.status} <> 'open' and ${bets.contestId} is null`)
     .orderBy(sql`${bets.settledAt} desc nulls last`, desc(bets.placedAt))
     .limit(limit);
   return attachLegs(db, rows);
 }
 
-/** All-time settled record (void bets are not counted). */
+/** All-time settled season record (void bets and contest bets are not counted). */
 export async function getBetRecord(db: Db, userId: string): Promise<{ won: number; lost: number; push: number }> {
   const [r] = await db
     .select({
@@ -170,6 +178,6 @@ export async function getBetRecord(db: Db, userId: string): Promise<{ won: numbe
       push: sql<number>`(count(*) filter (where ${bets.status} = 'push'))::int`,
     })
     .from(bets)
-    .where(eq(bets.userId, userId));
+    .where(and(eq(bets.userId, userId), isNull(bets.contestId)));
   return { won: r?.won ?? 0, lost: r?.lost ?? 0, push: r?.push ?? 0 };
 }

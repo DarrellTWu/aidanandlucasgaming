@@ -11,6 +11,9 @@ export const POLICIES = {
   placeBet: { name: "place-bet", capacity: 20, refillPerSec: 1 }, // burst 20, 1/s sustained
   groupCreate: { name: "group-create", capacity: 5, refillPerSec: 5 / 3600 },
   groupJoin: { name: "group-join", capacity: 10, refillPerSec: 10 / 600 },
+  contestCreate: { name: "contest-create", capacity: 10, refillPerSec: 10 / 3600 },
+  contestAccept: { name: "contest-accept", capacity: 20, refillPerSec: 20 / 600 },
+  contestJoin: { name: "contest-join", capacity: 30, refillPerSec: 30 / 600 },
   joinPreview: { name: "join-preview", capacity: 30, refillPerSec: 30 / 600 },
   authApi: { name: "auth-api", capacity: 30, refillPerSec: 30 / 60 },
 } satisfies Record<string, RateLimitPolicy>;

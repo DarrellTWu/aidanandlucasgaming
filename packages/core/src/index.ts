@@ -5,3 +5,4 @@ export * from "./grading";
 export * from "./season";
 export * from "./leaderboard";
 export * from "./props";
+export * from "./contests";

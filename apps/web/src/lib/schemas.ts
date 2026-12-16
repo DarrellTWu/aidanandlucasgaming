@@ -30,6 +30,33 @@ export const slipSchema = z.object({
   legs: z.array(slipLegSchema).min(1).max(MAX_PARLAY_LEGS),
 });
 
+/** Betting from a contest wallet: same slip plus the contest id (omitted/null = season wallet). */
+export const placeBetSchema = slipSchema.extend({ contestId: idSchema.nullish() });
+
+export const windowPresetSchema = z.enum(["tonight", "weekend", "week"], { error: "Pick a time window." });
+export const leagueFilterSchema = z.enum(["all", "NBA", "NFL"], { error: "Pick a league." });
+
+/** Challenge form: blank opponent = open challenge anyone can accept. */
+export const challengeSchema = z.object({
+  opponent: z
+    .string()
+    .trim()
+    .max(40)
+    .transform((s) => (s === "" ? undefined : s))
+    .pipe(z.string().regex(DISPLAY_NAME_RE, `Display name: ${DISPLAY_NAME_HELP}`).optional()),
+  window: windowPresetSchema,
+  league: leagueFilterSchema,
+});
+
+export const contestNameSchema = z.string().trim().min(1, "Enter a tournament name.").max(60, "Names are at most 60 characters.");
+
+export const groupTournamentSchema = z.object({
+  groupId: idSchema,
+  name: contestNameSchema,
+  window: windowPresetSchema,
+  league: leagueFilterSchema,
+});
+
 export const displayNameSchema = z.string().trim().regex(DISPLAY_NAME_RE, `Display name: ${DISPLAY_NAME_HELP}`);
 
 export const signUpSchema = z.object({

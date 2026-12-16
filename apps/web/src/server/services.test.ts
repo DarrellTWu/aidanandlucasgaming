@@ -1,10 +1,17 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  acceptDuel,
   checkLedgerIntegrity,
   countReferrals,
+  createContest,
   createDb,
+  createDuel,
   createGroup,
+  getContest,
+  getContestStandings,
+  getDuelRating,
+  joinContest,
   getGroup,
   getLeaderboardRows,
   getWalletForDay,
@@ -16,7 +23,7 @@ import {
 } from "@alg/db";
 import { SimulatedOddsProvider } from "@alg/odds";
 import { dayIdFor, rankStandings, seasonIdFor, type SportEvent } from "@alg/core";
-import { placeBetForUser, registerSignup, settleOpenBets, syncOdds, tick, type SlipRequest } from "./services";
+import { ensureSystemTournaments, placeBetForUser, registerSignup, settleOpenBets, syncOdds, tick, type SlipRequest } from "./services";
 
 const NOW = new Date("2026-12-16T12:00:00Z");
 const HOUR = 3_600_000;
@@ -328,5 +335,85 @@ describe("referrals", () => {
     expect(await registerSignup(db, "carol", undefined)).toBeNull();
     expect(await registerSignup(db, "carol", "nonexistent")).toBeNull();
     expect(await countReferrals(db, "alice")).toBe(0);
+  });
+});
+
+describe("contests", () => {
+  const T0 = new Date(NOW.getTime() + HOUR);
+  const T1 = new Date(NOW.getTime() + 3 * DAY);
+
+  async function nbaAndNfl() {
+    const evs = await listUpcomingEvents(db, { now: T0, limit: 200 });
+    const inWindow = evs.filter((e) => e.startsAt >= T0 && e.startsAt < T1);
+    return { nba: inWindow.filter((e) => e.league === "NBA"), nfl: inWindow.filter((e) => e.league === "NFL"), all: inWindow };
+  }
+  const nbaTournament = () =>
+    createContest(db, { kind: "tournament", name: "T", createdBy: null, visibility: "public", leagues: ["NBA"], startsAt: T0, endsAt: T1, now: NOW });
+
+  it("bets from the contest wallet when entered and eligible; season wallet is untouched", async () => {
+    const t = await nbaTournament();
+    const { nba, nfl } = await nbaAndNfl();
+    expect(nba.length).toBeGreaterThan(1);
+    expect(nfl.length).toBeGreaterThan(0);
+    const seasonBefore = await balanceOf("alice");
+
+    // not entered yet
+    let res = await placeBetForUser(db, "alice", { stake: 100, legs: [leg(nba[0]!, "home")] }, NOW, t.id);
+    expect(res).toMatchObject({ ok: false, code: "not_entered" });
+    await joinContest(db, t.id, "alice", NOW);
+
+    res = await placeBetForUser(db, "alice", { stake: 100, legs: [leg(nba[0]!, "home")] }, NOW, t.id);
+    expect(res).toMatchObject({ ok: true, balance: 900 });
+    // wrong league, and an NBA game outside the window
+    expect(await placeBetForUser(db, "alice", { stake: 100, legs: [leg(nfl[0]!, "home")] }, NOW, t.id)).toMatchObject({ ok: false, code: "ineligible_leg" });
+    const outside = (await upcoming(100)).find((e) => e.league === "NBA" && e.startsAt < T0);
+    if (outside) expect(await placeBetForUser(db, "alice", { stake: 100, legs: [leg(outside, "home")] }, NOW, t.id)).toMatchObject({ ok: false, code: "ineligible_leg" });
+    // more than the 1,000 contest bankroll
+    expect(await placeBetForUser(db, "alice", { stake: 901, legs: [leg(nba[1]!, "home")] }, NOW, t.id)).toMatchObject({ ok: false });
+    expect(await placeBetForUser(db, "alice", { stake: 100, legs: [leg(nba[0]!, "home")] }, NOW, "nope")).toMatchObject({ ok: false, code: "contest_not_found" });
+
+    expect(await balanceOf("alice")).toBe(seasonBefore);
+    expect((await getContestStandings(db, t.id))[0]).toMatchObject({ balance: 900, openStakes: 100, score: 1000 });
+    // the same slip can still be placed from the season wallet
+    expect((await placeBetForUser(db, "alice", { stake: 100, legs: [leg(nba[0]!, "home")] }, NOW)).ok).toBe(true);
+    expect(await balanceOf("alice")).toBe(seasonBefore - 100);
+    expect((await listBetsForUser(db, "alice", season)).length).toBe(1);
+  });
+
+  it("a closed contest refuses bets", async () => {
+    const t = await nbaTournament();
+    const { nba } = await nbaAndNfl();
+    await joinContest(db, t.id, "alice", NOW);
+    expect(await placeBetForUser(db, "alice", { stake: 100, legs: [leg(nba[0]!, "home")] }, new Date(T1.getTime() + 1), t.id)).toMatchObject({ ok: false, code: "contest_closed" });
+  });
+
+  it("tick creates NBA Night and NFL Sunday Open once, and drives a duel from accept to rated result", async () => {
+    await ensureSystemTournaments(db, NOW);
+    const keys = async () => (await db.select().from(schema.contests)).map((c) => c.systemKey).sort();
+    const first = await keys();
+    expect(first.some((k) => k?.startsWith("nba-night:"))).toBe(true);
+    expect(first.some((k) => k?.startsWith("nfl-sunday:"))).toBe(true);
+    await ensureSystemTournaments(db, NOW);
+    expect(await keys()).toEqual(first);
+    const nba = (await db.select().from(schema.contests)).find((c) => c.systemKey?.startsWith("nba-night:"))!;
+    expect(nba).toMatchObject({ name: "NBA Night", kind: "tournament", status: "open", bankroll: 1000, leagues: ["NBA"] });
+
+    await addUser("bob");
+    const { all } = await nbaAndNfl();
+    const duel = await createDuel(db, { challengerId: "alice", opponentId: "bob", name: "d", startsAt: T0, endsAt: T1, now: NOW });
+    await acceptDuel(db, duel.id, "bob", NOW);
+    expect((await placeBetForUser(db, "alice", { stake: 500, legs: [leg(all[0]!, "home")] }, NOW, duel.id)).ok).toBe(true);
+    expect((await placeBetForUser(db, "bob", { stake: 500, legs: [leg(all[0]!, "away")] }, NOW, duel.id)).ok).toBe(true);
+
+    const later = new Date(NOW.getTime() + 8 * DAY);
+    await tick(db, provider, later);
+    expect((await getContest(db, duel.id))?.status).toBe("final");
+    const [ra, rb] = [await getDuelRating(db, "alice"), await getDuelRating(db, "bob")];
+    // opposite sides of one game: exactly one wins (or both push), ratings are zero-sum
+    expect(ra.rating + rb.rating).toBe(2400);
+    expect(ra.wins + ra.losses + ra.draws).toBe(1);
+    // the tournament nobody entered finalized too; every season wallet still ties to its ledger
+    expect((await getContest(db, nba.id))?.status).toBe("final");
+    for (const w of await db.select().from(schema.wallets)) expect(await checkLedgerIntegrity(db, w.id)).toBe(true);
   });
 });

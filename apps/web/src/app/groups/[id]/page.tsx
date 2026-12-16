@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InviteLink } from "@/components/invite-link";
 import { LeaveGroupButton } from "@/components/group-forms";
+import { TournamentCard } from "@/components/contest-cards";
+import { GroupTournamentForm } from "@/components/contest-forms";
 import { LeaderboardTable } from "@/components/leaderboard-table";
 import { getGroupPage } from "@/lib/data";
 
@@ -41,6 +43,23 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
           <LeaderboardTable rows={lb.unranked} ranked={false} caption={`Unranked members of ${group.name}`} />
         </section>
       )}
+
+      <section aria-labelledby="tournaments">
+        <h2 id="tournaments" className="mb-2 text-sm font-semibold">Tournaments</h2>
+        {group.tournaments.length === 0 ? (
+          <p className="mb-3 text-sm text-muted">No tournaments yet. Members can enter for free with a separate 1,000-coin bankroll.</p>
+        ) : (
+          <ul className="mb-3 space-y-2">
+            {group.tournaments.map((t) => (
+              <TournamentCard key={t.id} c={t} signedIn />
+            ))}
+          </ul>
+        )}
+        <div className="rounded-lg border border-line bg-surface p-4">
+          <h3 className="mb-3 text-sm font-medium">Create a tournament</h3>
+          <GroupTournamentForm groupId={group.id} />
+        </div>
+      </section>
 
       <section aria-labelledby="members">
         <h2 id="members" className="mb-2 text-sm font-semibold">Members</h2>

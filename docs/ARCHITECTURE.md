@@ -40,6 +40,7 @@ Dependency direction: `web → db, odds, core`; `db → core` (types only); `odd
 - **Event** — a sporting fixture (league, home/away, start time, status, final score).
 - **Market** — a priced proposition on an event: `moneyline`, `spread`, `total` (MVP) and `player_prop` (over/under on a player's stat, ADR 0004). Has **selections** with American odds and (for spread/total/props) a line.
 - **Bet** — a slip of one or more **legs** (each leg = a selection at locked odds/line). Single = 1 leg, parlay = 2+ legs. Status: `open → won | lost | push | void`.
+- **Contest** (ADR 0005) — `duel` or `tournament` with its own window, league filter and bankroll (1,000). Each entrant has a **contest wallet** (`wallets.contestId` set; ledger kind `contest_grant`) plus a `contest_entries` row; contest bets carry `bets.contestId`. Season wallets/bets have `contestId = null` and **every season query (wallet lookup, leaderboards incl. weekly/league/group, My Bets, record, profile) filters on it**, so contest play never changes season standings. Duel results feed `duel_ratings` (Elo, start 1200, K=32; tier derived). Pure rules (status transitions, eligibility, ranking, Elo, window presets, system-tournament planning, pick visibility) live in `core/contests.ts`; repo functions in `db/repo/contests.ts`.
 - **Leaderboard** — computed per season from wallets + bets (see ADR 0002).
 
 All money amounts are **integer coins** (no fractions). Payouts round down.
@@ -49,7 +50,8 @@ All money amounts are **integer coins** (no fractions). Payouts round down.
 1. **Place bet** (server action): validate slip with `core` (odds still current, event not started, stake ≥ min and ≤ balance) → in one DB transaction: insert bet + legs, insert `bet_stake` ledger entry, decrement wallet with a `CHECK (balance >= 0)` guard.
 2. **Sync odds** (cron/route): provider → upsert events/markets/selections.
 3. **Settle** (cron/route): provider results → `core.gradeLeg` / `core.settleBet` → in one transaction per bet: update status, insert `bet_payout`/`bet_refund`, credit wallet. Idempotent (a bet settles once).
-4. **Leaderboard**: SQL aggregate + `core` ranking rules; season, weekly (Mon–Sun ET) and per-league views (ADR 0002 addendum).
+4. **Contest tick** (part of the tick job): create flagship tournaments idempotently by `systemKey` ("NBA Night" nightly from that NY day's 6 PM+ NBA games; "NFL Sunday Open" weekly from Sunday's NFL games), expire unaccepted duels at `startsAt`, move `open -> live`, finalize contests whose window closed with no open bets (rank, duel winner and Elo in one transaction; idempotent). Contest bets reuse the normal place/settle code; `placeBetForUser(..., contestId)` additionally requires an entry, an open/live contest and every leg's game inside the window/leagues. Other players' open contest picks are masked server-side until each game starts.
+5. **Leaderboard**: SQL aggregate + `core` ranking rules; season, weekly (Mon–Sun ET) and per-league views (ADR 0002 addendum).
 
 ## Guardrails in code
 

@@ -1,5 +1,5 @@
 import { SEASON_START_BANKROLL, seasonGrantedThrough } from "@alg/core";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { ledgerEntries, wallets } from "../schema";
 import { NotFoundError } from "./errors";
@@ -14,6 +14,7 @@ export type Wallet = typeof wallets.$inferSelect;
  *  - existing wallet whose lastTopUpDay !== dayId: credits the allowance owed since
  *    last time (missed days accrue) as a single 'daily_topup' ledger entry.
  * Idempotent and concurrency-safe (the wallet row is locked while crediting).
+ * Season wallets only (contestId is null); contest wallets are created by joinContest.
  */
 export async function getWalletForDay(
   db: Db,
@@ -26,7 +27,7 @@ export async function getWalletForDay(
     const inserted = await tx
       .insert(wallets)
       .values({ userId, seasonId, balance: target, granted: target, lastTopUpDay: dayId })
-      .onConflictDoNothing({ target: [wallets.userId, wallets.seasonId] })
+      .onConflictDoNothing({ target: [wallets.userId, wallets.seasonId], where: isNull(wallets.contestId) })
       .returning();
     const created = inserted[0];
     if (created) {
@@ -43,7 +44,7 @@ export async function getWalletForDay(
     const [existing] = await tx
       .select()
       .from(wallets)
-      .where(and(eq(wallets.userId, userId), eq(wallets.seasonId, seasonId)))
+      .where(and(eq(wallets.userId, userId), eq(wallets.seasonId, seasonId), isNull(wallets.contestId)))
       .for("update");
     if (!existing) throw new NotFoundError("wallet");
     if (existing.lastTopUpDay === dayId) return existing;
@@ -78,7 +79,7 @@ export async function getWalletWithOpenStakes(
   const [row] = await db
     .select({ wallet: wallets, openStakes: openStakesSql() })
     .from(wallets)
-    .where(and(eq(wallets.userId, userId), eq(wallets.seasonId, seasonId)));
+    .where(and(eq(wallets.userId, userId), eq(wallets.seasonId, seasonId), isNull(wallets.contestId)));
   return row ? { ...row.wallet, openStakes: row.openStakes } : null;
 }
 

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import type { PlayerStatLine, PropType } from "@alg/core";
+import type { League, PlayerStatLine, PropType } from "@alg/core";
 import {
   type AnyPgColumn,
   bigint,
@@ -16,7 +16,6 @@ import {
   real,
   text,
   timestamp,
-  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
@@ -94,6 +93,7 @@ export const ledgerKindEnum = pgEnum("ledger_kind", [
   "bet_payout",
   "bet_refund",
   "daily_topup",
+  "contest_grant",
 ]);
 export const eventStatusEnum = pgEnum("event_status", ["scheduled", "live", "final", "cancelled"]);
 export const leagueEnum = pgEnum("league", ["NFL", "NBA"]);
@@ -101,6 +101,9 @@ export const marketTypeEnum = pgEnum("market_type", ["moneyline", "spread", "tot
 export const marketStatusEnum = pgEnum("market_status", ["open", "suspended", "settled"]);
 export const sideEnum = pgEnum("selection_side", ["home", "away", "over", "under"]);
 export const betStatusEnum = pgEnum("bet_status", ["open", "won", "lost", "push", "void"]);
+export const contestKindEnum = pgEnum("contest_kind", ["duel", "tournament"]);
+export const contestVisibilityEnum = pgEnum("contest_visibility", ["public", "group", "invite"]);
+export const contestStatusEnum = pgEnum("contest_status", ["pending", "open", "live", "final", "cancelled"]);
 export const legResultEnum = pgEnum("leg_result", ["won", "lost", "push", "void"]);
 
 // ---------------------------------------------------------------------------
@@ -122,10 +125,13 @@ export const wallets = pgTable(
     granted: bigint("granted", { mode: "number" }).notNull(),
     /** 'YYYY-MM-DD' (book timezone) of the last day an allowance was credited. */
     lastTopUpDay: text("last_top_up_day"),
+    /** null = the season wallet; otherwise the contest this wallet belongs to (ADR 0005). */
+    contestId: text("contest_id").references((): AnyPgColumn => contests.id),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [
-    unique("wallets_user_season_uq").on(t.userId, t.seasonId),
+    uniqueIndex("wallets_user_season_uq").on(t.userId, t.seasonId).where(sql`${t.contestId} is null`),
+    uniqueIndex("wallets_user_contest_uq").on(t.userId, t.contestId).where(sql`${t.contestId} is not null`),
     check("wallets_balance_nonneg", sql`${t.balance} >= 0`),
     index("wallets_season_idx").on(t.seasonId),
   ],
@@ -221,6 +227,8 @@ export const bets = pgTable(
       .notNull()
       .references(() => wallets.id),
     seasonId: text("season_id").notNull(),
+    /** null = a season bet; otherwise placed from that contest's wallet. Season queries exclude these. */
+    contestId: text("contest_id").references((): AnyPgColumn => contests.id),
     stake: bigint("stake", { mode: "number" }).notNull(),
     potentialPayout: bigint("potential_payout", { mode: "number" }).notNull(),
     status: betStatusEnum("status").notNull().default("open"),
@@ -232,6 +240,7 @@ export const bets = pgTable(
     index("bets_user_season_idx").on(t.userId, t.seasonId),
     index("bets_status_idx").on(t.status),
     index("bets_wallet_idx").on(t.walletId),
+    index("bets_contest_idx").on(t.contestId),
     check("bets_stake_pos", sql`${t.stake} > 0`),
   ],
 );
@@ -290,3 +299,77 @@ export const groupMembers = pgTable(
   },
   (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index("group_members_user_idx").on(t.userId)],
 );
+
+// ---------------------------------------------------------------------------
+// Contests (duels, tournaments) — docs/adr/0005-contests.md
+// ---------------------------------------------------------------------------
+
+export const contests = pgTable(
+  "contests",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    kind: contestKindEnum("kind").notNull(),
+    name: text("name").notNull(),
+    /** null = system-scheduled */
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    groupId: text("group_id").references(() => groups.id, { onDelete: "set null" }),
+    visibility: contestVisibilityEnum("visibility").notNull(),
+    /** null = every league */
+    leagues: jsonb("leagues").$type<League[]>(),
+    bankroll: bigint("bankroll", { mode: "number" }).notNull().default(1000),
+    startsAt: ts("starts_at").notNull(),
+    endsAt: ts("ends_at").notNull(),
+    maxEntrants: integer("max_entrants"),
+    status: contestStatusEnum("status").notNull(),
+    /** Idempotency key for system tournaments, e.g. "nba-night:2026-12-16" */
+    systemKey: text("system_key").unique(),
+    /** Invite duels: the one player who may accept. null = open challenge. */
+    invitedUserId: text("invited_user_id").references(() => user.id, { onDelete: "set null" }),
+    /** Final duels: the winner; null with status final = draw. */
+    winnerUserId: text("winner_user_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    finalizedAt: ts("finalized_at"),
+  },
+  (t) => [
+    index("contests_status_idx").on(t.status),
+    index("contests_group_idx").on(t.groupId),
+    check("contests_window", sql`${t.endsAt} > ${t.startsAt}`),
+    check("contests_bankroll_pos", sql`${t.bankroll} > 0`),
+  ],
+);
+
+/** One row per entrant; the entrant's play-money lives in `walletId` (wallets.contestId = contestId). */
+export const contestEntries = pgTable(
+  "contest_entries",
+  {
+    contestId: text("contest_id")
+      .notNull()
+      .references(() => contests.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    walletId: text("wallet_id")
+      .notNull()
+      .references(() => wallets.id),
+    joinedAt: ts("joined_at").notNull().defaultNow(),
+    // Written once when the contest is finalized.
+    finalRank: integer("final_rank"),
+    finalScore: bigint("final_score", { mode: "number" }),
+    played: boolean("played"),
+    ratingBefore: integer("rating_before"),
+    ratingAfter: integer("rating_after"),
+  },
+  (t) => [primaryKey({ columns: [t.contestId, t.userId] }), index("contest_entries_user_idx").on(t.userId)],
+);
+
+/** Elo duel rating (start 1200, K = 32). Tier is derived from the rating, never stored. */
+export const duelRatings = pgTable("duel_ratings", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  rating: integer("rating").notNull().default(1200),
+  wins: integer("wins").notNull().default(0),
+  losses: integer("losses").notNull().default(0),
+  draws: integer("draws").notNull().default(0),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});

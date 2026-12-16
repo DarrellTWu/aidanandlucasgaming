@@ -86,6 +86,7 @@ export interface GroupPageView {
   ownerName: string;
   members: { userId: string; displayName: string; isOwner: boolean }[];
   leaderboard: LeaderboardView;
+  tournaments: ContestSummaryView[];
 }
 
 export interface JoinPreview {
@@ -113,6 +114,145 @@ export interface ProfileView {
   /** Only populated on your own profile */
   friendsBroughtIn: number | null;
   signedIn: boolean;
+  duel: { rating: number; tier: string; wins: number; losses: number; draws: number };
+  tournamentFinishes: { contestId: string; name: string; finalRank: number | null; entrants: number }[];
+}
+
+// --- Contests (ADR 0005) ---
+
+export type ContestStatusView = "pending" | "open" | "live" | "final" | "cancelled";
+
+export interface ContestSummaryView {
+  id: string;
+  kind: "duel" | "tournament";
+  name: string;
+  status: ContestStatusView;
+  /** "NBA", "All leagues" */
+  leaguesLabel: string;
+  /** "Tue 7:00 PM - Wed 6:00 AM ET" */
+  windowLabel: string;
+  /** "ends Sun 11:59 PM ET" */
+  endsLabel: string;
+  entrants: number;
+  joined: boolean;
+  /** System-scheduled flagship tournament */
+  featured: boolean;
+  groupName: string | null;
+}
+
+export interface ContestStandingView {
+  userId: string;
+  displayName: string;
+  rank: number | null;
+  /** balance + open stakes at cost */
+  score: number;
+  balance: number;
+  openStakes: number;
+  betCount: number;
+  isSelf: boolean;
+  ratingBefore: number | null;
+  ratingAfter: number | null;
+}
+
+export interface ContestBetLegView {
+  /** Hidden legs (event not started, viewer is not the bettor) carry no pick information at all. */
+  hidden: boolean;
+  eventLabel: string;
+  pickLabel: string;
+  marketLabel: string;
+  americanOdds: number | null;
+  result: "open" | "won" | "lost" | "push" | "void";
+}
+
+export interface ContestBetView {
+  id: string;
+  userId: string;
+  displayName: string;
+  isSelf: boolean;
+  placedAt: Date;
+  stake: number;
+  status: "open" | "won" | "lost" | "push" | "void";
+  payout: number | null;
+  /** Hidden for other players' open bets until their events start */
+  potentialPayout: number | null;
+  legs: ContestBetLegView[];
+}
+
+export interface ContestPageView extends ContestSummaryView {
+  bankroll: number;
+  visibilityLabel: string;
+  groupId: string | null;
+  createdByName: string | null;
+  invitedName: string | null;
+  standings: ContestStandingView[];
+  bets: ContestBetView[];
+  /** Final duel result */
+  result: { winnerName: string | null } | null;
+  viewer: {
+    signedIn: boolean;
+    entered: boolean;
+    canJoin: boolean;
+    canAccept: boolean;
+    canDecline: boolean;
+    canBet: boolean;
+  };
+}
+
+export interface ChallengeView {
+  id: string;
+  name: string;
+  challengerName: string;
+  challengerRating: number;
+  challengerTier: string;
+  windowLabel: string;
+  leaguesLabel: string;
+  /** "invite" challenges name an opponent; "open" ones can be accepted by anyone */
+  openChallenge: boolean;
+  invitedName: string | null;
+}
+
+export interface DuelCardView {
+  id: string;
+  name: string;
+  status: ContestStatusView;
+  windowLabel: string;
+  endsLabel: string;
+  leaguesLabel: string;
+  me: { displayName: string; score: number };
+  opponent: { displayName: string; score: number } | null;
+  /** final duels: "Won" | "Lost" | "Draw" */
+  outcome: "Won" | "Lost" | "Draw" | null;
+  ratingChange: number | null;
+}
+
+export interface DuelsHubView {
+  rating: number;
+  tier: string;
+  record: { wins: number; losses: number; draws: number };
+  active: DuelCardView[];
+  incoming: ChallengeView[];
+  /** Challenges I sent that nobody has accepted yet */
+  waiting: ChallengeView[];
+  open: ChallengeView[];
+  recent: DuelCardView[];
+}
+
+export interface TournamentLobbyView {
+  featured: ContestSummaryView[];
+  group: ContestSummaryView[];
+  mine: ContestSummaryView[];
+  signedIn: boolean;
+}
+
+/** A wallet the bet slip can bet from. The season wallet is implicit (id "season"). */
+export interface SlipWalletOption {
+  id: string;
+  label: string;
+  balance: number;
+  /** null = every league */
+  leagues: ("NFL" | "NBA")[] | null;
+  startsAtMs: number;
+  endsAtMs: number;
 }
 
 export interface SharedBetView {

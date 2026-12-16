@@ -6,26 +6,38 @@ import { useState, useTransition } from "react";
 import { placeBetAction } from "@/app/actions";
 import { MIN_STAKE, decimalToAmerican, parlayDecimalOdds, potentialPayout } from "@alg/core";
 import { formatOdds } from "@/lib/odds-math";
-import { useSlip } from "./slip-context";
+import { SEASON_WALLET, isEligibleIn, useSlip } from "./slip-context";
 
-export function BetSlip({ onClose, signedIn }: { onClose?: () => void; signedIn: boolean }) {
+export function BetSlip({
+  onClose,
+  signedIn,
+  seasonBalance,
+}: {
+  onClose?: () => void;
+  signedIn: boolean;
+  seasonBalance: number | null;
+}) {
   const router = useRouter();
-  const { selections, stake, setStake, remove, clear } = useSlip();
+  const { selections, stake, setStake, remove, clear, wallets, target, setTarget, activeContest } = useSlip();
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
   const odds = selections.map((s) => ({ americanOdds: s.americanOdds }));
   const isParlay = selections.length >= 2;
   const stakeNum = typeof stake === "number" ? stake : 0;
-  const stakeValid = Number.isInteger(stakeNum) && stakeNum >= MIN_STAKE;
+  const balance = activeContest ? activeContest.balance : seasonBalance;
+  const ineligible = selections.filter((s) => !isEligibleIn(activeContest, s));
+  const stakeValid = Number.isInteger(stakeNum) && stakeNum >= MIN_STAKE && ineligible.length === 0;
   const payout = stakeValid ? potentialPayout(stakeNum, odds) : null;
   const combinedAmerican = selections.length ? decimalToAmerican(parlayDecimalOdds(odds)) : null;
 
   function submit() {
     if (!stakeValid) return;
     setMessage(null);
+    const betTarget = activeContest?.id ?? null;
     startTransition(async () => {
       const res = await placeBetAction({
+        contestId: betTarget,
         stake: stakeNum,
         legs: selections.map((s) => ({
           selectionId: s.selectionId,
@@ -37,7 +49,10 @@ export function BetSlip({ onClose, signedIn }: { onClose?: () => void; signedIn:
       if (res.ok) {
         clear();
         setStake("");
-        setMessage({ kind: "ok", text: "Bet placed. Good luck! See it under My Bets." });
+        setMessage({
+          kind: "ok",
+          text: betTarget ? "Bet placed in the contest. See it on the contest page." : "Bet placed. Good luck! See it under My Bets.",
+        });
         router.refresh();
       } else {
         setMessage({ kind: "error", text: res.error });
@@ -71,6 +86,35 @@ export function BetSlip({ onClose, signedIn }: { onClose?: () => void; signedIn:
         </div>
       </div>
 
+
+      {signedIn && (
+        <div className="border-b border-line px-4 py-3">
+          <label htmlFor="slip-wallet" className="mb-1 block text-xs text-muted">
+            Betting from
+          </label>
+          <select
+            id="slip-wallet"
+            value={target}
+            onChange={(e) => {
+              setMessage(null);
+              setTarget(e.target.value);
+            }}
+            className="w-full rounded-md border border-line bg-bg px-3 py-2 text-sm"
+          >
+            <option value={SEASON_WALLET}>Season</option>
+            {wallets.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.label}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-muted tabular-nums" data-testid="slip-balance">
+            {activeContest ? `${activeContest.label} bankroll` : "Season balance"}:{" "}
+            {balance === null ? "-" : `${balance.toLocaleString("en-US")} coins`}
+          </p>
+        </div>
+      )}
+
       {selections.length === 0 ? (
         <div className="px-4 py-6 text-sm">
           <p className="text-muted">Your slip is empty. Tap any odds on the board to add a pick.</p>
@@ -88,6 +132,9 @@ export function BetSlip({ onClose, signedIn }: { onClose?: () => void; signedIn:
                   <div className="text-xs text-muted">
                     {s.marketLabel} &middot; {s.matchLabel}
                   </div>
+                  {!isEligibleIn(activeContest, s) && (
+                    <div className="mt-1 text-xs text-red-400">Not eligible in {activeContest?.label}. Remove it to continue.</div>
+                  )}
                 </div>
                 <div className="text-sm font-medium tabular-nums">{formatOdds(s.americanOdds)}</div>
                 <button
@@ -163,7 +210,7 @@ export function BetSlip({ onClose, signedIn }: { onClose?: () => void; signedIn:
 }
 
 /** Mobile: persistent summary bar + bottom sheet. Hidden on desktop. */
-export function MobileSlipBar({ signedIn }: { signedIn: boolean }) {
+export function MobileSlipBar({ signedIn, seasonBalance }: { signedIn: boolean; seasonBalance: number | null }) {
   const { selections, mobileOpen, setMobileOpen } = useSlip();
   if (selections.length === 0 && !mobileOpen) return null;
   return (
@@ -190,7 +237,7 @@ export function MobileSlipBar({ signedIn }: { signedIn: boolean }) {
             onClick={() => setMobileOpen(false)}
           />
           <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-xl bg-bg p-2">
-            <BetSlip signedIn={signedIn} onClose={() => setMobileOpen(false)} />
+            <BetSlip signedIn={signedIn} seasonBalance={seasonBalance} onClose={() => setMobileOpen(false)} />
           </div>
         </div>
       )}

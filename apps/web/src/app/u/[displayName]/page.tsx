@@ -33,6 +33,26 @@ export default async function ProfilePage({ params }: Props) {
         <Stat label="Settled this season" value={String(p.seasonSettledBets)} />
       </dl>
 
+      <section aria-labelledby="duels" className="space-y-3">
+        <h2 id="duels" className="text-sm font-semibold">Contests</h2>
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <Stat label="Duel rating" value={`${p.duel.rating} \u00b7 ${p.duel.tier}`} />
+          <Stat label="Duel record (W-L-D)" value={`${p.duel.wins}-${p.duel.losses}-${p.duel.draws}`} />
+        </dl>
+        {p.tournamentFinishes.length > 0 && (
+          <ul className="divide-y divide-line rounded-lg border border-line bg-surface text-sm">
+            {p.tournamentFinishes.map((f) => (
+              <li key={f.contestId} className="flex items-center justify-between px-4 py-2">
+                <Link href={`/contests/${f.contestId}`} className="hover:text-accent hover:underline">{f.name}</Link>
+                <span className="text-xs text-muted tabular-nums">
+                  {f.finalRank === null ? "Did not play" : `Finished #${f.finalRank} of ${f.entrants}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       {p.isSelf && p.friendsBroughtIn !== null && (
         <p className="rounded-lg border border-line bg-surface p-4 text-sm">
           Friends you&apos;ve brought in: <strong className="tabular-nums">{p.friendsBroughtIn}</strong>

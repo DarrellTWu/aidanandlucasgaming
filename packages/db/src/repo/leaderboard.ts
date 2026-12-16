@@ -32,7 +32,7 @@ export async function getLeaderboardRows(
     from wallets w
     join "user" u on u.id = w.user_id
     left join bets b on b.wallet_id = w.id
-    where w.season_id = ${seasonId}
+    where w.season_id = ${seasonId} and w.contest_id is null
     ${groupFilter}
     group by u.id, u.display_name, w.id, w.balance, w.granted
     order by u.display_name
@@ -84,7 +84,7 @@ export async function getPeriodLeaderboardRows(
       on b.wallet_id = w.id
       and b.status in ('won','lost','push')
       ${from} ${to} ${league}
-    where w.season_id = ${seasonId}
+    where w.season_id = ${seasonId} and w.contest_id is null
     ${groupFilter}
     group by u.id, u.display_name
     order by u.display_name
