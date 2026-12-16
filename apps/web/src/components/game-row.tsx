@@ -2,6 +2,7 @@ import type { Market, Selection } from "@alg/core";
 import type { BoardGame } from "@/lib/types";
 import { formatLine } from "@/lib/odds-math";
 import { OddsButton } from "./odds-button";
+import { PlayerProps } from "./player-props";
 import type { SlipSelection } from "./slip-context";
 
 const timeFmt = new Intl.DateTimeFormat("en-US", {
@@ -90,6 +91,7 @@ export function GameRow({ game }: { game: BoardGame }) {
           );
         })}
       </div>
+      <PlayerProps matchLabel={matchLabel} markets={markets.filter((m) => m.type === "player_prop")} />
     </article>
   );
 }

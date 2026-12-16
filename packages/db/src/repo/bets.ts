@@ -52,6 +52,8 @@ export async function placeBet(db: Db, input: PlaceBetInput): Promise<BetWithLeg
           side: l.side,
           americanOdds: l.americanOdds,
           line: l.line,
+          propType: l.propType ?? null,
+          playerName: l.playerName ?? null,
           impliedProbNoVig: l.impliedProbNoVig,
         })),
       )

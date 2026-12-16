@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gradeLeg, settleBet } from "./grading";
-import type { BetLegInput, SportEvent } from "./types";
+import type { BetLegInput, PlayerStatLine, SportEvent } from "./types";
 
 const ev = (h: number | null, a: number | null, status: SportEvent["status"] = "final"): SportEvent => ({
   id: "e", league: "NBA", homeTeam: "H", awayTeam: "A", startsAt: new Date(0), status, homeScore: h, awayScore: a,
@@ -69,5 +69,37 @@ describe("settleBet", () => {
     expect(() => settleBet(100, [r("won"), { americanOdds: 100 } as never])).toThrow();
     expect(() => settleBet(100, [undefined as never])).toThrow();
     expect(() => settleBet(100, [])).toThrow();
+  });
+});
+
+describe("gradeLeg: player props", () => {
+  const stats: PlayerStatLine[] = [
+    { playerName: "Rex Thunderfoot", team: "home", stats: { points: 28 } },
+    { playerName: "Pat Gridley", team: "away", stats: { pass_yds: 250 } },
+  ];
+  const final = (playerStats?: PlayerStatLine[] | null): SportEvent => ({ ...ev(100, 90), playerStats });
+  const prop = (side: "over" | "under", line: number, player = "Rex Thunderfoot", propType: BetLegInput["propType"] = "points"): BetLegInput => ({
+    ...leg("player_prop", side, line), propType, playerName: player,
+  });
+  it("over/under/push against the final stat", () => {
+    expect(gradeLeg(prop("over", 27.5), final(stats))).toBe("won");
+    expect(gradeLeg(prop("under", 27.5), final(stats))).toBe("lost");
+    expect(gradeLeg(prop("over", 28), final(stats))).toBe("push");
+    expect(gradeLeg(prop("under", 28), final(stats))).toBe("push");
+    expect(gradeLeg(prop("under", 28.5), final(stats))).toBe("won");
+    expect(gradeLeg(prop("over", 249.5, "Pat Gridley", "pass_yds"), final(stats))).toBe("won");
+  });
+  it("waits while the event is not final or stats are missing", () => {
+    expect(gradeLeg(prop("over", 27.5), { ...ev(null, null, "scheduled"), playerStats: stats })).toBeNull();
+    expect(gradeLeg(prop("over", 27.5), final(undefined))).toBeNull();
+    expect(gradeLeg(prop("over", 27.5), final(null))).toBeNull();
+  });
+  it("voids when the player or stat is absent, or the event is cancelled", () => {
+    expect(gradeLeg(prop("over", 10, "Nobody Here"), final(stats))).toBe("void");
+    expect(gradeLeg(prop("over", 10, "Rex Thunderfoot", "rush_yds"), final(stats))).toBe("void");
+    expect(gradeLeg(prop("over", 27.5), ev(null, null, "cancelled"))).toBe("void");
+  });
+  it("voids a malformed prop leg", () => {
+    expect(gradeLeg({ ...leg("player_prop", "over", 5) }, final(stats))).toBe("void");
   });
 });

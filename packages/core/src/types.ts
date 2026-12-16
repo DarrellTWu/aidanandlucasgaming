@@ -6,6 +6,16 @@ export type League = "NFL" | "NBA";
 
 export type EventStatus = "scheduled" | "live" | "final" | "cancelled";
 
+/** Player stat categories a prop can be written on. See docs/adr/0004-player-props.md. */
+export type PropType = "points" | "pass_yds" | "rush_yds";
+
+/** A player's final numbers for an event. A stat is absent when it is not tracked for that player. */
+export interface PlayerStatLine {
+  playerName: string;
+  team: "home" | "away";
+  stats: Partial<Record<PropType, number>>;
+}
+
 export interface SportEvent {
   id: string;
   league: League;
@@ -15,11 +25,17 @@ export interface SportEvent {
   status: EventStatus;
   homeScore: number | null; // set when final
   awayScore: number | null;
+  /**
+   * Final player stats, present only once the provider can supply them for a final event.
+   * `undefined`/`null` means "not available (yet)"; a final event whose list lacks a prop's player
+   * means that player did not play.
+   */
+  playerStats?: PlayerStatLine[] | null;
 }
 
-export type MarketType = "moneyline" | "spread" | "total";
+export type MarketType = "moneyline" | "spread" | "total" | "player_prop";
 
-/** home/away for moneyline & spread; over/under for total */
+/** home/away for moneyline & spread; over/under for total and player props */
 export type SelectionSide = "home" | "away" | "over" | "under";
 
 export interface Selection {
@@ -36,6 +52,9 @@ export interface Market {
   eventId: string;
   type: MarketType;
   selections: Selection[];
+  /** player_prop markets only: which stat and which player (one market per player per stat) */
+  propType?: PropType | null;
+  playerName?: string | null;
   /** suspended markets cannot be bet */
   status: "open" | "suspended" | "settled";
 }
@@ -48,6 +67,9 @@ export interface BetLegInput {
   side: SelectionSide;
   americanOdds: number;
   line: number | null;
+  /** player_prop legs only */
+  propType?: PropType | null;
+  playerName?: string | null;
 }
 
 export type LegResult = "won" | "lost" | "push" | "void";
@@ -68,3 +90,5 @@ export const BOOK_TIMEZONE = "America/New_York";
 export const MIN_STAKE = 10;
 export const MAX_PARLAY_LEGS = 10;
 export const LEADERBOARD_MIN_SETTLED_BETS = 10;
+/** A weekly board needs fewer settled bets than a season board (ADR 0002, weekly addendum). */
+export const WEEKLY_MIN_SETTLED_BETS = 5;

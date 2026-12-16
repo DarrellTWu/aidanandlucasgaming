@@ -35,24 +35,35 @@ export interface BetView {
   legs: BetLegView[];
 }
 
-export interface LeaderboardRow {
+/** What every board table needs. Season rows add the balance breakdown below. */
+export interface ScoreRow {
   userId: string;
   displayName: string;
-  balance: number;
-  openStakes: number;
-  /** Coins granted this season (start bankroll + daily allowances) */
-  granted: number;
-  /** balance + openStakes - granted */
+  /** Season board: balance + openStakes - granted. Weekly / league boards: realized profit (payouts - stakes). */
   profit: number;
   settledBets: number;
   /** Competition rank (ties share a rank); null when unranked */
   rank: number | null;
 }
 
+export interface LeaderboardRow extends ScoreRow {
+  balance: number;
+  openStakes: number;
+  /** Coins granted this season (start bankroll + daily allowances) */
+  granted: number;
+}
+
+export type LeaderboardPeriod = "season" | "week";
+export type LeaderboardLeague = "all" | "NBA" | "NFL";
+
 export interface LeaderboardView {
   seasonLabel: string;
-  ranked: LeaderboardRow[];
-  unranked: LeaderboardRow[];
+  period: LeaderboardPeriod;
+  league: LeaderboardLeague;
+  /** e.g. "Dec 14 – Dec 20" for the weekly board; null for the season board */
+  weekLabel: string | null;
+  ranked: ScoreRow[];
+  unranked: ScoreRow[];
   minSettledBets: number;
 }
 

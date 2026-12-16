@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysElapsedInSeason, dayIdFor, seasonBounds, seasonGrantedThrough, seasonIdFor } from "./season";
+import { daysElapsedInSeason, dayIdFor, seasonBounds, seasonGrantedThrough, seasonIdFor, weekBounds } from "./season";
 
 describe("seasonIdFor / dayIdFor (America/New_York)", () => {
   it("mid-month", () => {
@@ -85,5 +85,31 @@ describe("seasonGrantedThrough", () => {
     expect(() => seasonGrantedThrough("2026-12", "2027-01-01")).toThrow(RangeError);
     expect(() => seasonGrantedThrough("2026-02", "2026-02-30")).toThrow(RangeError);
     expect(() => seasonGrantedThrough("2026-12", "bad")).toThrow(RangeError);
+  });
+});
+
+describe("weekBounds (Monday-Sunday, America/New_York)", () => {
+  it("a Wednesday maps to its Monday", () => {
+    const w = weekBounds(new Date("2026-12-16T15:00:00Z"));
+    expect(w.id).toBe("2026-12-14");
+    expect(w.start.toISOString()).toBe("2026-12-14T05:00:00.000Z");
+    expect(w.end.toISOString()).toBe("2026-12-21T05:00:00.000Z");
+  });
+  it("Sunday night ET still belongs to the week; Monday 00:00 ET starts the next", () => {
+    expect(weekBounds(new Date("2026-12-21T04:59:59Z")).id).toBe("2026-12-14");
+    expect(weekBounds(new Date("2026-12-21T05:00:00Z")).id).toBe("2026-12-21");
+    expect(weekBounds(new Date("2026-12-14T04:59:59Z")).id).toBe("2026-12-07");
+  });
+  it("crosses month and year boundaries", () => {
+    expect(weekBounds(new Date("2027-01-01T17:00:00Z")).id).toBe("2026-12-28");
+    expect(weekBounds(new Date("2026-03-01T17:00:00Z")).id).toBe("2026-02-23");
+  });
+  it("handles DST: weeks are 7 calendar days, not 168 hours", () => {
+    const w = weekBounds(new Date("2026-03-10T12:00:00Z")); // DST starts Sun 2026-03-08
+    expect(w.id).toBe("2026-03-09");
+    expect(w.start.toISOString()).toBe("2026-03-09T04:00:00.000Z");
+    const prev = weekBounds(new Date("2026-03-05T12:00:00Z"));
+    expect(prev.end.getTime() - prev.start.getTime()).toBe(167 * 3_600_000);
+    expect(prev.end.toISOString()).toBe(w.start.toISOString());
   });
 });

@@ -63,11 +63,12 @@ beforeEach(async () => {
 });
 
 describe("syncOdds", () => {
-  it("creates events with three markets each and is idempotent", async () => {
+  it("creates events with three game lines plus player props each and is idempotent", async () => {
     const evs = await upcoming(100);
     expect(evs.length).toBeGreaterThan(5);
     for (const e of evs) {
-      expect(e.markets.map((m) => m.type).sort()).toEqual(["moneyline", "spread", "total"]);
+      expect(e.markets.filter((m) => m.type !== "player_prop").map((m) => m.type).sort()).toEqual(["moneyline", "spread", "total"]);
+      expect(e.markets.filter((m) => m.type === "player_prop").length).toBeGreaterThanOrEqual(4);
       expect(e.startsAt.getTime()).toBeGreaterThanOrEqual(NOW.getTime());
     }
     await syncOdds(db, provider, NOW);
@@ -227,6 +228,56 @@ describe("settleOpenBets", () => {
     const mid = new Date(early.startsAt.getTime() + 6 * HOUR);
     expect(await settleOpenBets(db, provider, mid)).toBe(0);
     expect(await settleOpenBets(db, provider, new Date(NOW.getTime() + 9 * DAY))).toBe(1);
+  });
+});
+
+describe("player props", () => {
+  type Ev = Awaited<ReturnType<typeof upcoming>>[number];
+  const propLeg = (ev: Ev, idx: number, side: "over" | "under") => {
+    const m = ev.markets.filter((x) => x.type === "player_prop")[idx]!;
+    const sel = m.selections.find((x) => x.side === side)!;
+    return { selectionId: sel.id, eventId: ev.id, americanOdds: sel.americanOdds, line: sel.line };
+  };
+
+  it("places a single prop bet and stores the prop on the leg", async () => {
+    const [a] = await upcoming(1);
+    const res = await placeBetForUser(db, "alice", { stake: 100, legs: [propLeg(a!, 0, "over")] }, NOW);
+    expect(res.ok).toBe(true);
+    const [bet] = await listBetsForUser(db, "alice", season);
+    const m = a!.markets.filter((x) => x.type === "player_prop")[0]!;
+    expect(bet!.legs[0]).toMatchObject({ marketType: "player_prop", side: "over", propType: m.propType, playerName: m.playerName });
+    expect(bet!.legs[0]!.impliedProbNoVig).toBeGreaterThan(0.45);
+    expect(bet!.legs[0]!.impliedProbNoVig).toBeLessThan(0.55);
+  });
+
+  it("allows prop parlays across events but not a prop plus a game line on one event", async () => {
+    const [a, b] = await upcoming(2);
+    expect((await placeBetForUser(db, "alice", { stake: 100, legs: [propLeg(a!, 0, "over"), propLeg(b!, 1, "under")] }, NOW)).ok).toBe(true);
+    expect((await placeBetForUser(db, "alice", { stake: 100, legs: [propLeg(a!, 0, "over"), leg(a!, "home")] }, NOW)).ok).toBe(false);
+    const two = await placeBetForUser(db, "alice", { stake: 100, legs: [propLeg(a!, 0, "over"), propLeg(a!, 1, "over")] }, NOW);
+    expect(!two.ok && two.errors.some((e) => e.code === "duplicate_event")).toBe(true);
+  });
+
+  it("settles prop bets from the stored final player stats", async () => {
+    const evs = (await upcoming(100)).slice(0, 12);
+    const fin = await finals(evs.map((e) => e.id));
+    const final = evs.filter((e) => fin.get(e.id)!.status === "final").slice(0, 8);
+    expect(final.length).toBeGreaterThanOrEqual(6);
+    const expected = new Map<string, "won" | "lost">();
+    for (const e of final) {
+      const m = e.markets.filter((x) => x.type === "player_prop")[0]!;
+      const stat = fin.get(e.id)!.playerStats!.find((p) => p.playerName === m.playerName)!.stats[m.propType!]!;
+      const over = stat > m.selections[0]!.line!;
+      const res = await placeBetForUser(db, "alice", { stake: 100, legs: [propLeg(e, 0, "over")] }, NOW);
+      expect(res.ok).toBe(true);
+      if (res.ok) expected.set(res.betId, over ? "won" : "lost");
+    }
+    const later = new Date(NOW.getTime() + 8 * DAY);
+    expect(await settleOpenBets(db, provider, later)).toBe(final.length);
+    for (const b of await listBetsForUser(db, "alice", season)) expect(b.status).toBe(expected.get(b.id));
+    expect(await settleOpenBets(db, provider, later)).toBe(0);
+    const [w] = await db.select().from(schema.wallets);
+    expect(await checkLedgerIntegrity(db, w!.id)).toBe(true);
   });
 });
 

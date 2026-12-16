@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Market, Selection, SportEvent } from "@alg/core";
+import { gradeLeg, type Market, type PlayerStatLine, type Selection, type SportEvent } from "@alg/core";
 import { SimulatedOddsProvider } from "./simulated";
 import type { ProviderSnapshot } from "./provider";
 
@@ -387,11 +387,12 @@ describe("fixtures", () => {
 
   it("market and selection ids follow the documented format", async () => {
     const { event, markets } = (await window())[0]!;
-    expect(markets.map((m) => m.id)).toEqual([
+    expect(markets.slice(0, 3).map((m) => m.id)).toEqual([
       `${event.id}-moneyline`,
       `${event.id}-spread`,
       `${event.id}-total`,
     ]);
+    for (const m of markets.slice(3)) expect(m.id.startsWith(`${event.id}-prop-`)).toBe(true);
     for (const m of markets) {
       for (const s of m.selections) {
         expect(s.id.startsWith(`${m.id}-`)).toBe(true);
@@ -403,9 +404,114 @@ describe("fixtures", () => {
   it("returned events are plain SportEvent shapes", async () => {
     const { event } = (await window())[0]!;
     const keys: (keyof SportEvent)[] = [
-      "id", "league", "homeTeam", "awayTeam", "startsAt", "status", "homeScore", "awayScore",
+      "id", "league", "homeTeam", "awayTeam", "startsAt", "status", "homeScore", "awayScore", "playerStats",
     ];
     expect(Object.keys(event).sort()).toEqual([...keys].sort());
     expect(event.startsAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("player props", () => {
+  const props = (markets: Market[]) => markets.filter((m) => m.type === "player_prop");
+
+  it("every event lists 2-3 fictional players per team with over/under markets", async () => {
+    const snaps = await window();
+    for (const { event, markets } of snaps) {
+      const ps = props(markets);
+      const perTeam = event.league === "NBA" ? 3 : 2;
+      expect(ps).toHaveLength(perTeam * 2);
+      const names = ps.map((m) => m.playerName!);
+      expect(new Set(names).size).toBe(names.length); // unique inside an event
+      expect(new Set(ps.map((m) => m.id)).size).toBe(ps.length);
+      for (const m of ps) {
+        expect(m.eventId).toBe(event.id);
+        expect(m.propType).toBe(event.league === "NBA" ? "points" : m.propType);
+        expect(["points", "pass_yds", "rush_yds"]).toContain(m.propType);
+        expect(m.selections.map((s) => s.side)).toEqual(["over", "under"]);
+        const [over, under] = m.selections;
+        expect(over!.line).toBe(under!.line);
+        expect(over!.line! % 1).toBe(0.5);
+        for (const s of m.selections) {
+          expect([-105, -110, -115]).toContain(s.americanOdds);
+          expect(s.id).toBe(`${m.id}-${s.side}`);
+        }
+      }
+    }
+  });
+
+  it("is deterministic and independent of now (apart from status)", async () => {
+    const a = await window(new SimulatedOddsProvider({ seed: "props" }));
+    const b = await window(new SimulatedOddsProvider({ seed: "props" }), new Date(NOW.getTime() - 3 * DAY));
+    expect(a.length).toBeGreaterThan(0);
+    for (let i = 0; i < a.length; i++) {
+      const strip = (ms: Market[]) => props(ms).map((m) => ({ ...m, status: "x" }));
+      expect(strip(a[i]!.markets)).toEqual(strip(b[i]!.markets));
+    }
+  });
+
+  it("a different seed gives different players or lines", async () => {
+    const a = await window(new SimulatedOddsProvider({ seed: "one" }));
+    const b = await window(new SimulatedOddsProvider({ seed: "two" }));
+    expect(props(a[0]!.markets).map((m) => m.id)).not.toEqual(props(b[0]!.markets).map((m) => m.id));
+  });
+
+  it("player stats appear only once the event is final, and agree with getEvents", async () => {
+    const late = new Date(TO.getTime() + 2 * DAY);
+    const finals = (await window(provider, late)).filter((s) => s.event.status === "final");
+    expect(finals.length).toBeGreaterThan(5);
+    for (const { event, markets } of finals) {
+      const stats = event.playerStats!;
+      expect(stats).toHaveLength(props(markets).length);
+      const [again] = await provider.getEvents([event.id], late);
+      expect(again!.playerStats).toEqual(stats);
+    }
+    for (const { event } of await window(provider, new Date(FROM.getTime() - 5 * DAY))) {
+      expect(event.playerStats).toBeNull();
+    }
+  });
+
+  it("final stats are valid, consistent with team scores, and every prop can be graded", async () => {
+    const late = new Date(TO.getTime() + 2 * DAY);
+    let graded = 0;
+    for (const { event, markets } of await window(provider, late)) {
+      if (event.status !== "final") continue;
+      const stats = event.playerStats as PlayerStatLine[];
+      for (const s of stats) for (const v of Object.values(s.stats)) {
+        expect(Number.isInteger(v)).toBe(true);
+        expect(v).toBeGreaterThanOrEqual(0);
+      }
+      if (event.league === "NBA") {
+        for (const team of ["home", "away"] as const) {
+          const sum = stats.filter((s) => s.team === team).reduce((t, s) => t + (s.stats.points ?? 0), 0);
+          expect(sum).toBeLessThanOrEqual(team === "home" ? event.homeScore! : event.awayScore!);
+        }
+      }
+      for (const m of props(markets)) {
+        const over = m.selections[0]!;
+        const result = gradeLeg(
+          { selectionId: over.id, eventId: event.id, marketType: "player_prop", side: "over", americanOdds: over.americanOdds, line: over.line, propType: m.propType, playerName: m.playerName },
+          event,
+        );
+        expect(result === "won" || result === "lost").toBe(true); // .5 lines never push
+        graded++;
+      }
+    }
+    expect(graded).toBeGreaterThan(30);
+  });
+
+  it("lines are centred: roughly half of overs hit", async () => {
+    const late = new Date(TO.getTime() + 2 * DAY);
+    let won = 0;
+    let total = 0;
+    for (const { event, markets } of await window(new SimulatedOddsProvider({ seed: "calib" }), late)) {
+      if (event.status !== "final") continue;
+      for (const m of props(markets)) {
+        const stat = event.playerStats!.find((p) => p.playerName === m.playerName)!.stats[m.propType!]!;
+        total++;
+        if (stat > m.selections[0]!.line!) won++;
+      }
+    }
+    expect(won / total).toBeGreaterThan(0.3);
+    expect(won / total).toBeLessThan(0.7);
   });
 });

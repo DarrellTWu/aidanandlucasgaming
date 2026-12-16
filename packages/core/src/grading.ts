@@ -10,6 +10,15 @@ export function gradeLeg(leg: BetLegInput, event: SportEvent): LegResult | null 
 
   const cmp = (diff: number): LegResult => (diff > 0 ? "won" : diff < 0 ? "lost" : "push");
 
+  if (leg.marketType === "player_prop") {
+    if (!leg.propType || !leg.playerName || leg.line === null) return "void"; // malformed leg: refund
+    if (!event.playerStats) return null; // final, but the player stats have not arrived yet
+    const statLine = event.playerStats.find((p) => p.playerName === leg.playerName);
+    const value = statLine?.stats[leg.propType];
+    if (value === undefined) return "void"; // did not play / stat not tracked: refund
+    return cmp(leg.side === "over" ? value - leg.line : leg.line - value);
+  }
+
   switch (leg.marketType) {
     case "moneyline":
       // Tie is a push for either side.

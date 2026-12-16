@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
+import type { PlayerStatLine, PropType } from "@alg/core";
 import {
   type AnyPgColumn,
   bigint,
@@ -7,6 +8,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -15,6 +17,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -94,7 +97,7 @@ export const ledgerKindEnum = pgEnum("ledger_kind", [
 ]);
 export const eventStatusEnum = pgEnum("event_status", ["scheduled", "live", "final", "cancelled"]);
 export const leagueEnum = pgEnum("league", ["NFL", "NBA"]);
-export const marketTypeEnum = pgEnum("market_type", ["moneyline", "spread", "total"]);
+export const marketTypeEnum = pgEnum("market_type", ["moneyline", "spread", "total", "player_prop"]);
 export const marketStatusEnum = pgEnum("market_status", ["open", "suspended", "settled"]);
 export const sideEnum = pgEnum("selection_side", ["home", "away", "over", "under"]);
 export const betStatusEnum = pgEnum("bet_status", ["open", "won", "lost", "push", "void"]);
@@ -160,6 +163,8 @@ export const events = pgTable(
     status: eventStatusEnum("status").notNull().default("scheduled"),
     homeScore: integer("home_score"),
     awayScore: integer("away_score"),
+    /** Final player stats (PlayerStatLine[]) once the provider has them; null until then. */
+    playerStats: jsonb("player_stats").$type<PlayerStatLine[]>(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [index("events_starts_at_idx").on(t.startsAt), index("events_status_idx").on(t.status)],
@@ -174,8 +179,16 @@ export const markets = pgTable(
       .references(() => events.id, { onDelete: "cascade" }),
     type: marketTypeEnum("type").notNull(),
     status: marketStatusEnum("status").notNull().default("open"),
+    /** player_prop markets only (see docs/adr/0004-player-props.md) */
+    propType: text("prop_type").$type<PropType>(),
+    playerName: text("player_name"),
   },
-  (t) => [unique("markets_event_type_uq").on(t.eventId, t.type)],
+  (t) => [
+    // One game-line market per type per event; many prop markets, one per (stat, player).
+    uniqueIndex("markets_event_type_uq").on(t.eventId, t.type).where(sql`${t.propType} is null`),
+    uniqueIndex("markets_event_prop_uq").on(t.eventId, t.propType, t.playerName).where(sql`${t.propType} is not null`),
+    check("markets_prop_fields", sql`(${t.propType} is null) = (${t.playerName} is null)`),
+  ],
 );
 
 export const selections = pgTable(
@@ -240,6 +253,9 @@ export const betLegs = pgTable(
     side: sideEnum("side").notNull(),
     americanOdds: integer("american_odds").notNull(),
     line: numeric("line", { precision: 6, scale: 2, mode: "number" }),
+    /** player_prop legs only: what was bet on, locked at placement (needed to grade and to display) */
+    propType: text("prop_type").$type<PropType>(),
+    playerName: text("player_name"),
     /** no-vig implied probability at placement, kept for future calibration scoring */
     impliedProbNoVig: real("implied_prob_no_vig").notNull(),
     result: legResultEnum("result"),

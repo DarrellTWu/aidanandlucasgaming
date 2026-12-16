@@ -15,6 +15,13 @@
       "when": 1797412622721,
       "tag": "0001_lumpy_nebula",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797413254011,
+      "tag": "0002_player_props",
+      "breakpoints": true
     }
   ]
 }

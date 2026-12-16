@@ -40,7 +40,12 @@ export function dayIdFor(date: Date): string {
 
 /** UTC instant at which the given wall-clock time (midnight of y-m-1) occurs in BOOK_TIMEZONE. */
 function zonedMonthStart(year: number, month: number): Date {
-  const wall = Date.UTC(year, month - 1, 1);
+  return zonedMidnight(year, month, 1);
+}
+
+/** UTC instant of 00:00 on y-m-d (day may overflow the month) in BOOK_TIMEZONE. */
+function zonedMidnight(year: number, month: number, day: number): Date {
+  const wall = Date.UTC(year, month - 1, day);
   // Offset can differ before/after a transition, so iterate until stable.
   let guess = wall;
   for (let i = 0; i < 3; i++) {
@@ -86,4 +91,23 @@ export function daysElapsedInSeason(seasonId: string, dayId: string): number {
  */
 export function seasonGrantedThrough(seasonId: string, dayId: string): number {
   return SEASON_START_BANKROLL + DAILY_ALLOWANCE * (daysElapsedInSeason(seasonId, dayId) - 1);
+}
+
+/**
+ * The Monday-to-Sunday week (BOOK_TIMEZONE) containing `date`, as [start, end) UTC instants.
+ * `id` is the Monday's day id, e.g. "2026-12-14". Weeks may straddle two seasons.
+ */
+export function weekBounds(date: Date): { id: string; start: Date; end: Date } {
+  const { year, month, day } = bookParts(date);
+  const dow = new Date(Date.UTC(year, month - 1, day)).getUTCDay(); // 0 = Sunday
+  const sinceMonday = (dow + 6) % 7;
+  const monday = new Date(Date.UTC(year, month - 1, day - sinceMonday));
+  const y = monday.getUTCFullYear();
+  const m = monday.getUTCMonth() + 1;
+  const d = monday.getUTCDate();
+  return {
+    id: `${pad(y, 4)}-${pad(m)}-${pad(d)}`,
+    start: zonedMidnight(y, m, d),
+    end: zonedMidnight(y, m, d + 7),
+  };
 }
