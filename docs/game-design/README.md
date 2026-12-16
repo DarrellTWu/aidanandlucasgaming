@@ -8,7 +8,7 @@ Binding guardrails live in [`../PRINCIPLES.md`](../PRINCIPLES.md): no real money
 |---|---|
 | [economy.md](economy.md) | Coins: sources, sinks, season start, daily allowance and backfill, contest bankrolls, ledger, rounding. Worked examples. |
 | [betting.md](betting.md) | Bet types, slip rules and error codes, grading, odds source and simulated pricing, what is not supported. |
-| [leaderboards-and-ranking.md](leaderboards-and-ranking.md) | Season / weekly / league / group boards: formulas, minimums, ties, exclusions, calibration data. |
+| [leaderboards-and-ranking.md](leaderboards-and-ranking.md) | Leaderboards hub (profit and skill x week / month / year x scope): formulas, minimums, ties, exclusions, calibration data. |
 | [contests.md](contests.md) | Duels (Elo, tiers, matchmaking) and tournaments (flagship and group). |
 | [pools.md](pools.md) | Survivor, pick'em, prop pick'em: rules, windows, scoring, finalization. |
 | [social-and-progression.md](social-and-progression.md) | Groups, referrals, profiles, shareable bets, follows, tail/fade, reactions, activity feed, the 12 achievements, season recap. |
@@ -29,7 +29,7 @@ Each layer reuses the one below it. Only the first two touch the **season wallet
 |---|---|---|---|---|---|
 | 1 | **Daily coins** | Nothing. 10,000 on day 1 of the month, then +1,000 per calendar day (New York), same for everyone, backfilled for late joiners | Season wallet | Monthly | Nothing; this is capacity, never score |
 | 2 | **Season betting** | Singles and parlays on NBA/NFL (moneyline, spread, total, player props) | Season wallet | Monthly | Profit = realized net winnings |
-| 3 | **Leaderboards** | Nothing extra; computed from layer 2 | None | Season board monthly; weekly board Mon-Sun | Season: profit (needs 10 settled bets). Week: realized profit (5 settled). League: profit on single-league bets (10). Group: season board restricted to members |
+| 3 | **Leaderboards** | Nothing extra; computed from layer 2 | None | Season board monthly; weekly board Mon-Sun | Season: profit (needs 10 settled bets). Week: realized profit (5 settled). League: profit on single-league bets (10). Group: season board restricted to members. Year: sum of monthly profits (50). Skill (Sharpness): z of beating the odds per graded leg (30 legs; 15 weekly) |
 | 4 | **Contests** | Duels (1v1) and tournaments (many) with an identical 1,000-coin contest bankroll in a fixed window | Separate contest wallet; never touches season | Per contest | Final balance. Duels also move an Elo rating and Bronze..Diamond tier. Tournaments give a finish on the profile |
 | 5 | **Pools** | Make picks (survivor, pick'em, prop pick'em); nothing staked | None | Per pool (a week, a month or the season-month) | Survival; correct picks (or confidence points); prop-entry points. Rank only, no coins |
 | 6 | **Social / progression** | Groups with private boards, invite links, public profiles, follows, tail/fade of shared picks, reactions, a settled-only activity feed, 12 badges, shareable season recap, duel ratings | None | Groups, follows, badges and ratings persist; recaps are per month | Recognition only (referral count, rating, finishes, badges). No coin rewards |

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CONTEST_BANKROLL } from "@alg/core";
+import { CONTEST_BANKROLL, GROUP_BOARD_PREVIEW_SIZE } from "@alg/core";
 import { formatCoins } from "@/lib/coins";
 import { notFound } from "next/navigation";
 import { InviteLink } from "@/components/invite-link";
@@ -9,6 +9,7 @@ import { GroupTournamentForm } from "@/components/contest-forms";
 import { LeaderboardTable } from "@/components/leaderboard-table";
 import { PoolCard } from "@/components/pool-cards";
 import { GroupPoolForm } from "@/components/pool-forms";
+import { leaderboardHref } from "@/lib/leaderboard-params";
 import { getGroupPools } from "@/lib/pool-data";
 import { SharedPicks } from "@/components/feed";
 import { getGroupPage, getGroupSharedPicks } from "@/lib/data";
@@ -28,7 +29,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">{group.name}</h1>
-          <p className="mt-1 text-sm text-muted">{lb.seasonLabel} season &middot; {group.members.length} {group.members.length === 1 ? "member" : "members"}</p>
+          <p className="mt-1 text-sm text-muted">{lb.periodLabel} season &middot; {group.members.length} {group.members.length === 1 ? "member" : "members"}</p>
         </div>
         <LeaveGroupButton groupId={group.id} />
       </header>
@@ -42,17 +43,27 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
       <SharedPicks picks={sharedPicks} signedIn heading="Open picks shared in this group" />
 
       <section aria-labelledby="ranked">
-        <h2 id="ranked" className="mb-2 text-sm font-semibold">Ranked</h2>
-        <LeaderboardTable rows={lb.ranked} ranked caption={`Ranked members of ${group.name}`} />
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h2 id="ranked" className="text-sm font-semibold">Top of the leaderboard</h2>
+          <Link
+            href={leaderboardHref({ scope: { kind: "group", groupId: group.id } })}
+            className="text-xs text-accent hover:underline"
+          >
+            Full leaderboards
+          </Link>
+        </div>
+        <LeaderboardTable
+          rows={lb.ranked.slice(0, GROUP_BOARD_PREVIEW_SIZE)}
+          ranked
+          caption={`Top ${GROUP_BOARD_PREVIEW_SIZE} members of ${group.name}`}
+          viewerId={group.viewerId}
+        />
+        {lb.unranked.length > 0 && (
+          <p className="mt-2 text-xs text-muted">
+            {lb.unranked.length} {lb.unranked.length === 1 ? "member is" : "members are"} unranked (fewer than {lb.minRequired} settled bets).
+          </p>
+        )}
       </section>
-      {lb.unranked.length > 0 && (
-        <section aria-labelledby="unranked">
-          <h2 id="unranked" className="mb-2 text-sm font-semibold">
-            Unranked (fewer than {lb.minSettledBets} settled bets)
-          </h2>
-          <LeaderboardTable rows={lb.unranked} ranked={false} caption={`Unranked members of ${group.name}`} />
-        </section>
-      )}
 
       <section aria-labelledby="tournaments">
         <h2 id="tournaments" className="mb-2 text-sm font-semibold">Tournaments</h2>

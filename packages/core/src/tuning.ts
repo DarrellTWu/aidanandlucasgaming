@@ -8,6 +8,17 @@
 /** League (NBA / NFL) boards use the same minimum as the season board, but it is its own knob. */
 export const LEAGUE_MIN_SETTLED_BETS = 10;
 
+/** Annual profit board: settled season bets needed in the calendar year to be ranked (ADR 0007). */
+export const YEAR_MIN_SETTLED_BETS = 50;
+/** Skill (Sharpness) board: graded legs needed to be ranked; the weekly board needs fewer (ADR 0007). */
+export const SKILL_MIN_LEGS = 30;
+export const SKILL_MIN_LEGS_WEEK = 15;
+/** Skill: each leg's no-vig probability is clamped to this range so extreme long shots cannot dominate. */
+export const SKILL_P_MIN = 0.05;
+export const SKILL_P_MAX = 0.95;
+/** Rows shown in a group page's compact leaderboard panel. */
+export const GROUP_BOARD_PREVIEW_SIZE = 5;
+
 // --- Contests: bankroll, Elo, tiers ----------------------------------------------------------
 /** Identical bankroll every contest entrant starts with. */
 export const CONTEST_BANKROLL = 1_000;

@@ -46,7 +46,7 @@ Dependency direction: `web → db, odds, core`; `db → core` (types only); `odd
 - **Pool** (ADR 0006) — `survivor`, `pickem` or `prop_pickem` over derived rounds (NFL week, NBA day) for one league. Tables `pools`, `pool_entries` (final rank, score, won), `pool_picks` (line locked at pick time, unique `slotKey`, cached `result`). No wallet or ledger involvement. Graded with `gradeLeg`; the tick grades picks and finalizes pools idempotently. Rules in `core/pools.ts`; storage in `db/repo/pools.ts`; system pools created by `ensureSystemPools`.
 - **Social** — `follows`, `activity` (settled-only feed items with unique idempotency keys), `reactions` (one per user per target), `user_achievements` (unique per user and badge), `user.share_open_picks` (default off), and `bets.tailedFromBetId` / `tailMode` for tail/fade attribution (server-verified in `social-services.ts`). Pure rules in `core/social.ts` and `core/achievements.ts`; queries in `db/repo/social.ts` and `db/repo/achievements.ts`. Feed items and badge grants are written as side effects of settlement, contest finalization, group joins and sign-up.
 - **Tunables** — numeric game parameters are centralized in `core/tuning.ts` (registry: `docs/game-design/tuning.md`).
-- **Leaderboard** — computed per season from wallets + bets (see ADR 0002).
+- **Leaderboard hub** — `/leaderboard?metric=&period=&scope=` (ADR 0007), computed live from wallets + bets: profit (month/week/year) and skill (Sharpness, from `bet_legs`), scoped to all / league / following / group. Pure scoring and ranking in `core/leaderboard.ts`; SQL aggregates in `db/repo/leaderboard.ts`; URL contract in `web/lib/leaderboard-params.ts`.
 
 All money amounts are **integer coins** (no fractions). Payouts round down.
 
@@ -57,7 +57,7 @@ All money amounts are **integer coins** (no fractions). Payouts round down.
 3. **Settle** (cron/route): provider results → `core.gradeLeg` / `core.settleBet` → in one transaction per bet: update status, insert `bet_payout`/`bet_refund`, credit wallet. Idempotent (a bet settles once).
 4. **Contest tick** (part of the tick job): create flagship tournaments idempotently by `systemKey` ("NBA Night" nightly from that NY day's 6 PM+ NBA games; "NFL Sunday Open" weekly from Sunday's NFL games), expire unaccepted duels at `startsAt`, move `open -> live`, finalize contests whose window closed (`endsAt`) with no open bets (rank, duel winner and Elo in one transaction; idempotent). Contest bets reuse the normal place/settle code; `placeBetForUser(..., contestId)` additionally requires an entry, an open/live contest and every leg's game inside the window/leagues. Other players' open contest picks are masked server-side until each game starts.
 5. **Pools and social tick**: after contests, create system pools, refresh stats of started events, grade pool picks, move pools `open -> live` and finalize decided ones. Finalized contests trigger feed items and achievement checks.
-6. **Leaderboard**: SQL aggregate + `core` ranking rules; season, weekly (Mon–Sun ET) and per-league views (ADR 0002 addendum).
+6. **Leaderboard**: SQL aggregate + `core` ranking rules; profit (month, weekly Mon–Sun ET, calendar year) and skill boards, each by league / following / group scope (ADR 0002 addendum, ADR 0007).
 
 ## Guardrails in code
 

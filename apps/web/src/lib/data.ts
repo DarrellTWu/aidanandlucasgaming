@@ -11,13 +11,19 @@ import {
   LEAGUE_MIN_SETTLED_BETS,
   SHARED_PICKS_LIMIT,
   WEEKLY_MIN_SETTLED_BETS,
+  YEAR_MIN_SETTLED_BETS,
+  bookYearFor,
   dayIdFor,
   decodeFeedCursor,
   encodeFeedCursor,
   isPickVisible,
   rankPeriodScores,
+  rankSkill,
   rankStandings,
+  rankYearProfit,
+  skillMinLegs,
   weekBounds,
+  yearBounds,
   seasonBounds,
   seasonIdFor,
   tierForRating,
@@ -62,6 +68,8 @@ import {
   getGroupLeaderboardRows,
   getLeaderboardRows,
   getPeriodLeaderboardRows,
+  getSkillRows,
+  getYearProfitRows,
   getUserByDisplayName,
   getWalletForDay,
   isGroupMember,
@@ -74,6 +82,7 @@ import {
   type BetWithLegs,
   type Db,
   type EventWithMarkets,
+  type BoardPlayers,
   type LeaderboardRow as DbLeaderboardRow,
 } from "@alg/db";
 import { getAuth } from "@/server/auth";
@@ -81,6 +90,7 @@ import { getReadyDb } from "@/server/db";
 import { getDbAfterTick } from "@/server/runtime";
 import { POLICIES, limitByIp } from "@/server/rate-limit";
 import { marketLabelFor, pickLabelFor } from "./labels";
+import type { LbParams, LbPeriod } from "./leaderboard-params";
 import { feedCursorSchema, idSchema, inviteCodeSchema, seasonIdSchema } from "./schemas";
 import { canTailBet } from "@/server/social-services";
 import { DISPLAY_NAME_RE } from "./validation";
@@ -99,9 +109,9 @@ import type {
   GroupPageView,
   GroupSummaryView,
   JoinPreview,
-  LeaderboardLeague,
-  LeaderboardPeriod,
+  LeaderboardHubView,
   LeaderboardView,
+  SkillRowView,
   AchievementView,
   FeedItemView,
   FeedView,
@@ -250,53 +260,13 @@ export async function getMyBets(): Promise<BetView[]> {
   return toBetViews(db, await listBetsForUser(db, viewer.id, seasonIdFor(new Date())));
 }
 
-function buildLeaderboard(dbRows: DbLeaderboardRow[], now: Date): LeaderboardView {
-  const rows = rankStandings(dbRows);
-  const view = (r: (typeof rows)[number]) => ({
-    userId: r.userId,
-    displayName: r.displayName,
-    balance: r.balance,
-    openStakes: r.openStakes,
-    granted: r.granted,
-    profit: r.profit,
-    settledBets: r.settledBets,
-    rank: r.rank,
-  });
-  return {
-    seasonLabel: seasonLabel(now),
-    period: "season",
-    league: "all",
-    weekLabel: null,
-    ranked: rows.filter((r) => r.eligible).map(view),
-    unranked: rows.filter((r) => !r.eligible).map(view),
-    minSettledBets: LEADERBOARD_MIN_SETTLED_BETS,
-  };
-}
+type ProfitView = Extract<LeaderboardView, { metric: "profit" }>;
 
-const weekFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
-
-/**
- * Season board (default), or a weekly (Mon-Sun, New York) and/or per-league view of it.
- * Weekly and league views rank realized profit on settled bets; see ADR 0002, addendum.
- */
-export async function getLeaderboard(
-  opts: { period?: LeaderboardPeriod; league?: LeaderboardLeague } = {},
-): Promise<LeaderboardView> {
-  const period = opts.period ?? "season";
-  const league = opts.league ?? "all";
-  const db = await getDbAfterTick();
-  const now = new Date();
-  const seasonId = seasonIdFor(now);
-  if (period === "season" && league === "all") return buildLeaderboard(await getLeaderboardRows(db, seasonId), now);
-
-  const week = period === "week" ? weekBounds(now) : null;
-  const rows = await getPeriodLeaderboardRows(db, seasonId, {
-    settledFrom: week?.start,
-    settledTo: week?.end,
-    league: league === "all" ? undefined : league,
-  });
-  const minSettledBets = week ? WEEKLY_MIN_SETTLED_BETS : LEAGUE_MIN_SETTLED_BETS;
-  const standings = rankPeriodScores(rows, minSettledBets);
+function profitView(
+  standings: { userId: string; displayName: string; profit: number; settledBets: number; rank: number | null; eligible: boolean }[],
+  periodLabel: string,
+  minRequired: number,
+): ProfitView {
   const view = (r: (typeof standings)[number]) => ({
     userId: r.userId,
     displayName: r.displayName,
@@ -305,14 +275,99 @@ export async function getLeaderboard(
     rank: r.rank,
   });
   return {
-    seasonLabel: seasonLabel(now),
-    period,
-    league,
-    weekLabel: week ? `${weekFmt.format(week.start)} \u2013 ${weekFmt.format(new Date(week.end.getTime() - 1))}` : null,
+    metric: "profit",
+    periodLabel,
+    minRequired,
     ranked: standings.filter((r) => r.eligible).map(view),
     unranked: standings.filter((r) => !r.eligible).map(view),
-    minSettledBets,
   };
+}
+
+/** The group page's compact panel: this month's profit board among the members. */
+function buildMonthProfitView(dbRows: DbLeaderboardRow[], now: Date): ProfitView {
+  return profitView(rankStandings(dbRows), seasonLabel(now), LEADERBOARD_MIN_SETTLED_BETS);
+}
+
+const weekFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+
+function periodWindow(period: LbPeriod, now: Date): { start: Date; end: Date; label: string } {
+  if (period === "week") {
+    const w = weekBounds(now);
+    return { start: w.start, end: w.end, label: `Week of ${weekFmt.format(w.start)} \u2013 ${weekFmt.format(new Date(w.end.getTime() - 1))} (Mon\u2013Sun, ET)` };
+  }
+  if (period === "year") {
+    const year = bookYearFor(now);
+    return { ...yearBounds(year), label: String(year) };
+  }
+  return { ...seasonBounds(seasonIdFor(now)), label: seasonLabel(now) };
+}
+
+/**
+ * One board of the Leaderboards hub (ADR 0007): metric x period x scope. Bad scopes degrade to
+ * "all" (following when signed out, a group the viewer is not in). Returns the resolved params.
+ */
+export async function getLeaderboardHub(requested: LbParams): Promise<LeaderboardHubView> {
+  const viewer = await getViewer();
+  const db = await getDbAfterTick();
+  const now = new Date();
+  const groups = viewer ? (await listGroupsForUser(db, viewer.id)).map((g) => ({ id: g.id, name: g.name })) : [];
+
+  let scope = requested.scope;
+  if (scope.kind === "following" && !viewer) scope = { kind: "all" };
+  if (scope.kind === "group" && !groups.some((g) => g.id === (scope as { groupId: string }).groupId)) scope = { kind: "all" };
+  const params: LbParams = { ...requested, scope };
+
+  const players: BoardPlayers =
+    scope.kind === "following" && viewer
+      ? { kind: "following", viewerId: viewer.id }
+      : scope.kind === "group"
+        ? { kind: "group", groupId: scope.groupId }
+        : { kind: "all" };
+  const league: League | undefined = scope.kind === "league" ? scope.league : undefined;
+  const { period } = params;
+  const win = periodWindow(period, now);
+  const seasonId = seasonIdFor(now);
+
+  if (params.metric === "skill") {
+    const rows = await getSkillRows(db, { from: win.start, to: win.end, league, players });
+    const minRequired = skillMinLegs(period);
+    const standings = rankSkill(rows, minRequired);
+    const view = (r: (typeof standings)[number]): SkillRowView => ({
+      userId: r.userId, displayName: r.displayName, z: r.z, hitRate: r.hitRate, marketRate: r.marketRate, n: r.n, rank: r.rank,
+    });
+    return {
+      params,
+      viewerId: viewer?.id ?? null,
+      groups,
+      board: {
+        metric: "skill",
+        periodLabel: win.label,
+        minRequired,
+        ranked: standings.filter((r) => r.eligible).map(view),
+        unranked: standings.filter((r) => !r.eligible).map(view),
+      },
+    };
+  }
+
+  let board: ProfitView;
+  if (period === "month" && !league) {
+    const rows = await getLeaderboardRows(db, seasonId, { players });
+    board = profitView(rankStandings(rows), win.label, LEADERBOARD_MIN_SETTLED_BETS);
+  } else if (period === "year") {
+    const rows = await getYearProfitRows(db, bookYearFor(now), { settledFrom: win.start, settledTo: win.end, league, players });
+    board = profitView(rankYearProfit(rows), win.label, YEAR_MIN_SETTLED_BETS);
+  } else {
+    // week, or month within one league: realized profit on settled bets
+    const rows = await getPeriodLeaderboardRows(db, seasonId, {
+      settledFrom: period === "week" ? win.start : undefined,
+      settledTo: period === "week" ? win.end : undefined,
+      league,
+      players,
+    });
+    const min = period === "week" ? WEEKLY_MIN_SETTLED_BETS : LEAGUE_MIN_SETTLED_BETS;
+    board = profitView(rankPeriodScores(rows, min), win.label, min);
+  }
+  return { params, viewerId: viewer?.id ?? null, groups, board };
 }
 
 // ---------------------------------------------------------------------------
@@ -337,12 +392,13 @@ export async function getGroupPage(groupId: string): Promise<GroupPageView | nul
   const now = new Date();
   return {
     id: group.id,
+    viewerId: viewer.id,
     name: group.name,
     inviteCode: group.inviteCode,
     isOwner: group.ownerId === viewer.id,
     ownerName: group.members.find((m) => m.userId === group.ownerId)?.displayName ?? "",
     members: group.members.map((m) => ({ userId: m.userId, displayName: m.displayName, isOwner: m.userId === group.ownerId })),
-    leaderboard: buildLeaderboard(await getGroupLeaderboardRows(db, group.id, seasonIdFor(now)), now),
+    leaderboard: buildMonthProfitView(await getGroupLeaderboardRows(db, group.id, seasonIdFor(now)), now),
     tournaments: (await listGroupTournaments(db, group.id)).map((i) => toSummary(i, viewer.id, group.name)),
   };
 }

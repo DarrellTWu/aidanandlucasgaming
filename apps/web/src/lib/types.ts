@@ -1,3 +1,4 @@
+import type { LbParams } from "./leaderboard-params";
 import type { AchievementTier, ActivityKind, Market, ReactionKind, SportEvent } from "@alg/core";
 
 export interface BoardGame {
@@ -65,18 +66,40 @@ export interface LeaderboardRow extends ScoreRow {
   granted: number;
 }
 
-export type LeaderboardPeriod = "season" | "week";
-export type LeaderboardLeague = "all" | "NBA" | "NFL";
+/** A row of the skill (Sharpness) board. */
+export interface SkillRowView {
+  userId: string;
+  displayName: string;
+  /** Sharpness: z-score of beating the market */
+  z: number;
+  /** 0-1 */
+  hitRate: number;
+  /** 0-1: the hit rate the market's prices implied */
+  marketRate: number;
+  /** graded legs */
+  n: number;
+  rank: number | null;
+}
 
-export interface LeaderboardView {
-  seasonLabel: string;
-  period: LeaderboardPeriod;
-  league: LeaderboardLeague;
-  /** e.g. "Dec 14 – Dec 20" for the weekly board; null for the season board */
-  weekLabel: string | null;
-  ranked: ScoreRow[];
-  unranked: ScoreRow[];
-  minSettledBets: number;
+interface LeaderboardCommon {
+  /** e.g. "December 2026", "Dec 14 \u2013 Dec 20 (Mon\u2013Sun, ET)", "2026" */
+  periodLabel: string;
+  /** Minimum settled bets (profit) or graded legs (skill) to be ranked */
+  minRequired: number;
+}
+
+export type LeaderboardView = LeaderboardCommon &
+  (
+    | { metric: "profit"; ranked: ScoreRow[]; unranked: ScoreRow[] }
+    | { metric: "skill"; ranked: SkillRowView[]; unranked: SkillRowView[] }
+  );
+
+/** What the hub page needs around the board: who is looking, which groups they can scope to. */
+export interface LeaderboardHubView {
+  params: LbParams;
+  viewerId: string | null;
+  groups: { id: string; name: string }[];
+  board: LeaderboardView;
 }
 
 export interface WalletView {
@@ -92,12 +115,14 @@ export interface GroupSummaryView {
 
 export interface GroupPageView {
   id: string;
+  viewerId: string;
   name: string;
   inviteCode: string;
   isOwner: boolean;
   ownerName: string;
   members: { userId: string; displayName: string; isOwner: boolean }[];
-  leaderboard: LeaderboardView;
+  /** This month's profit board among members */
+  leaderboard: Extract<LeaderboardView, { metric: "profit" }>;
   tournaments: ContestSummaryView[];
 }
 

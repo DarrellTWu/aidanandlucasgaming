@@ -70,6 +70,17 @@ export function seasonBounds(seasonId: string): { start: Date; end: Date } {
   };
 }
 
+/** [start, end) UTC instants of the calendar year in BOOK_TIMEZONE. */
+export function yearBounds(year: number): { start: Date; end: Date } {
+  if (!Number.isInteger(year) || year < 1000 || year > 9999) throw new RangeError(`Invalid year: ${year}`);
+  return { start: zonedMonthStart(year, 1), end: zonedMonthStart(year + 1, 1) };
+}
+
+/** Calendar year of `date` in BOOK_TIMEZONE. */
+export function bookYearFor(date: Date): number {
+  return bookParts(date).year;
+}
+
 /**
  * 1-based index of `dayId` within the season (first day of the month = 1).
  * Throws RangeError if dayId is malformed or not a day of that season.

@@ -1,20 +1,30 @@
 # Leaderboards and ranking
 
-Source of truth: `packages/core/src/leaderboard.ts`, `packages/core/src/season.ts`, `packages/db/src/repo/leaderboard.ts`, `apps/web/src/lib/data.ts` (`getLeaderboard`), ADR 0002 (and its weekly/league addendum).
+Source of truth: `packages/core/src/leaderboard.ts`, `packages/core/src/season.ts`, `packages/db/src/repo/leaderboard.ts`, `apps/web/src/lib/data.ts` (`getLeaderboardHub`), `apps/web/src/lib/leaderboard-params.ts`,Everything lives on one page, `/leaderboard` (ADR 0007), chosen by three URL params. Every combination works; nothing is stored, boards are computed live from wallets and bets. **Profit** boards ignore contest bets (`wallets.contest_id is null`); the **Skill** board counts contest bets too (it measures judgment, not coins).
 
-All boards ignore **contest bets** (`wallets.contest_id is null` in every query). Season, weekly, league and group boards are computed live from wallets and bets; nothing is stored.
+## The hub: metric x period x scope
 
-## Boards at a glance
+| Param | Values | Default |
+|---|---|---|
+| `metric` (sub-tab) | `profit`, `skill` | `profit` |
+| `period` | `week` (Mon-Sun ET), `month` (the season), `year` (calendar year ET) | `month` |
+| `scope` | `all`, `NBA`, `NFL`, `following`, `group:<id>` | `all` |
 
-| Board | Scope | Score | Eligibility (settled bets) | Resets |
+Invalid values fall back to the default per field. Old links still work: `period=season` means `month`, `?league=NBA|NFL` means `scope=NBA|NFL` (an explicit `scope` wins). `following` is shown (and honoured) only when signed in and lists **you plus everyone you follow**; `group:<id>` is honoured only for groups you belong to (otherwise `all`). League scope is not a player filter but narrows which bets count; following/group scopes narrow the players. Group pages show a compact top 5 (`GROUP_BOARD_PREVIEW_SIZE`) of the month's profit board and link to `/leaderboard?scope=group:<id>`.
+
+## Profit boards at a glance
+
+| Period | Scope | Score | Eligibility (settled bets) | Resets |
 |---|---|---|---|---|
-| **Season** (default) | All season bets | Net profit incl. open stakes at cost | 10 | 1st of month, 00:00 New York |
-| **Weekly** ("This week") | Bets of the current season that **settled** this Mon-Sun week | Realized profit | 5 | Monday 00:00 New York |
-| **League** (NBA or NFL) | Season bets whose legs are **all** in that league | Realized profit | 10 (the season minimum) | Monthly |
-| **Weekly + league** | Both filters | Realized profit | 5 | Weekly |
-| **Group** | The season board restricted to the group's members | Same as season | 10 | Monthly |
+| **Month** | all / following / group | Net profit incl. open stakes at cost | 10 | 1st of month, 00:00 New York |
+| **Month** | NBA or NFL | Realized profit on season bets whose legs are **all** in that league | 10 | Monthly |
+| **Week** | any | Realized profit on bets of the current season that **settled** this Mon-Sun week (league: all legs in the league) | 5 | Monday 00:00 New York |
+| **Year** | all / following / group | Sum over the year's months of each season wallet's profit | 50 | 1 January, 00:00 New York |
+| **Year** | NBA or NFL | Realized profit on season bets settled in the year, all legs in the league | 50 | Yearly |
 
-Group boards have **no weekly or league view** (season view only). There is no all-time board today.
+There is no all-time board today.
+
+eague view** (season view only). There is no all-time board today.
 
 ## Formulas
 
@@ -28,6 +38,16 @@ profit = balance + openStakes - granted
 - Algebraically `profit = sum(payout - stake)` over settled bets, i.e. realized net winnings. Open bets contribute 0. The daily allowance cancels out (it raises balance and granted equally), so crediting delays do not change anyone's profit.
 - A player appears on a season board only if they have a wallet that season (any activity).
 
+### Year (profit)
+
+```
+yearProfit = sum over the year's months of (balance + openStakes - granted) of that month's season wallet
+```
+
+- Season wallets only (contest wallets never count). Closed months use their final wallet, the current month is live. A month with no wallet contributes 0 (not negative), so late joiners and skipped months are not penalized: the equal daily allowance cancels within each month.
+- `settledBets` for eligibility counts won/lost/push season bets placed from those wallets. Ranked with `rankYearProfit` (`rankPeriodScores` with `YEAR_MIN_SETTLED_BETS`).
+- With a league scope the year board falls back to realized profit (as the weekly/league boards) because open stakes cannot be attributed to a league.
+
 ### Weekly and league (period boards)
 
 ```
@@ -40,12 +60,28 @@ profit = sum(coalesce(payout, 0) - stake)  over bets with status in (won, lost, 
 - League scope: every leg of the bet is in the chosen league. A mixed NBA + NFL parlay is on neither league board.
 - Void bets are excluded from both profit and the eligibility count.
 
+## Skill ("Sharpness"), ADR 0007
+
+Rewards being right **relative to the price**, independent of stake size, bet volume or one lottery ticket.
+
+- Unit: the **leg** (a single is one leg, each parlay leg separately) with its stored no-vig probability `p` (`bet_legs.implied_prob_no_vig`) and result `won` (1) / `lost` (0). Push and void legs, and legs of open bets, are excluded.
+- **Dedupe:** per (player, selection) only the **earliest placement** counts, so re-betting a pick (even later, at a different price or in a later period) cannot inflate the score. Dedupe happens before the period filter.
+- **Clamp** `p` to [`SKILL_P_MIN`, `SKILL_P_MAX`] = [0.05, 0.95] so extreme long shots cannot dominate.
+- **Score** `z = sum(o - p) / sqrt(sum p(1 - p))` over the period's graded, deduped legs (`o` = 1 if won). Shown as **Sharpness** (z to one decimal, e.g. +1.4) with "Hit rate X% vs market Y%" (X = legs won / legs, Y = mean clamped `p`) and the graded leg count. z needs more evidence before ranking someone high: 3-for-3 on even money scores +1.7, a 72-48 record over 120 even-money legs +2.2.
+- **Period** = the bet's `settled_at` in the week / month / year window (same windows as profit boards). **Scope**: league = legs on that league's events (a mixed parlay's legs each count in their own league); following / group list every member of the set, with zero legs shown as unranked.
+- **Eligibility** (graded legs): `SKILL_MIN_LEGS` = 30 (month, year), `SKILL_MIN_LEGS_WEEK` = 15.
+- **Ordering:** eligible first; z descending, **compared at the displayed one-decimal precision** (so equal-looking Sharpness shares a rank); legs descending; user id. Competition ranking (1,2,2,4). Implemented by `sharpness` / `rankSkill` in `leaderboard.ts`; SQL aggregation (`getSkillRows`) returns n, wins, sum p, sum p(1-p) per player.
+- Contest and season bets both count. Pool picks do not (no legs).
+- The simulated feed has little exploitable edge, so scores cluster near 0 until real odds arrive. Expected.
+
 ## Eligibility and "unranked"
 
 | Fact | Detail |
 |---|---|
 | Counted | `won`, `lost`, `push` settled bets. `void` and `open` do not count |
 | Season / league / group minimum | `LEADERBOARD_MIN_SETTLED_BETS` = 10 |
+| Year profit minimum | `YEAR_MIN_SETTLED_BETS` = 50 |
+| Skill minimum | Graded legs, not bets: `SKILL_MIN_LEGS` = 30, `SKILL_MIN_LEGS_WEEK` = 15 |
 | Weekly minimum | `WEEKLY_MIN_SETTLED_BETS` = 5 (applies whenever the week filter is on, with or without a league) |
 | Below the minimum | Listed under "unranked" (rank `null`), not hidden |
 | Bet size | Irrelevant. Ten 10-coin bets qualify |
@@ -55,13 +91,13 @@ profit = sum(coalesce(payout, 0) - stake)  over bets with status in (won, lost, 
 
 Sort keys, in order: eligible first; profit descending; settled bets descending; user id ascending (deterministic only). Rank is **competition ranking** (1, 2, 2, 4): players share a rank when profit is equal, regardless of settled-bet count. The settled-bets key only orders players already sharing a rank; it does not break the tie. Ineligible rows get no rank.
 
-Same logic (`rankStandings`, `rankPeriodScores`) is used for all four boards.
+Same logic (`rankStandings`, `rankPeriodScores`, `rankYearProfit`) is used for every profit board; the skill board uses `rankSkill` (see above).
 
 ## What is excluded
 
 | Excluded | Why |
 |---|---|
-| Contest bets and contest wallets | Separate economy (ADR 0005) |
+| Contest bets and contest wallets (profit boards only; Skill counts them) | Separate economy (ADR 0005) |
 | Void bets | Refunds are not results |
 | Open bets on period boards | Realized profit only |
 | Pool picks | No coins involved (ADR 0006) |
@@ -71,7 +107,7 @@ The season profile shows the same season profit and rank, the all-time won/lost/
 
 ## Calibration data collected for later
 
-Stored today so a Brier / log-score "sharpness" board (Phase 4, ADR 0002) needs no migration:
+Stored so the Skill board (ADR 0007; z-score rather than Brier / log score) needs no migration:
 
 | Data | Where |
 |---|---|
