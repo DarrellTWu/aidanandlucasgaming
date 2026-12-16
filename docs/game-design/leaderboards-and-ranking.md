@@ -64,7 +64,7 @@ Same logic (`rankStandings`, `rankPeriodScores`) is used for all four boards.
 | Contest bets and contest wallets | Separate economy (ADR 0005) |
 | Void bets | Refunds are not results |
 | Open bets on period boards | Realized profit only |
-| Pool picks | No coins involved (ADR 0006, in progress) |
+| Pool picks | No coins involved (ADR 0006) |
 | The daily allowance | Never part of a bet; cancels in `profit` |
 
 The season profile shows the same season profit and rank, the all-time won/lost/push record (season bets only, void excluded), and the last 20 settled season bets.

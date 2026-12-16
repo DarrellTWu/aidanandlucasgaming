@@ -4,12 +4,13 @@ _Last updated: 2026-12-16 by the project-lead agent._
 
 ## Where we are
 - Phase 0: stack chosen (ADR 0001), bankroll/ranking model (ADR 0002, revised per owner: no caps, fixed +1,000/day), odds strategy (ADR 0003).
+- Everything below works locally; nothing is deployed yet.
 - **Phase 1 (MVP) working locally:** sign up (18+ attestation), simulated NBA/NFL board, singles + parlays, automatic settlement, My Bets, monthly leaderboard. ~100 tests (unit + PGlite integration) and a Playwright click-through.
 - **Contests (ADR 0005) implemented:** 1v1 duels (invite or open challenge, window presets, Elo rating + Bronze..Diamond tiers), tournaments (flagship "NBA Night" / "NFL Sunday Open" created by the tick job, plus group tournaments), contest wallets isolated from the season game, hidden opponent picks until games start, bet-slip wallet selector, `/contests` pages, profile rating + finishes.
 - **Pools (ADR 0006) implemented:** survivor, pick'em (optional confidence, spread locked per pick) and prop pick'em (2-6 picks, fixed points table); system "NFL Survivor" (monthly) and weekly "NBA Pick'em" created by the tick job, group pools from group pages, `/pools` lobby + `/pools/[id]` with per-game lock state, standings and hidden-until-kickoff pick history. No coins at stake.
 - **Phase 2 so far:** player props (ADR 0004), weekly and per-league leaderboard views (ADR 0002 addendum); groups/private leagues with invite links + referral tracking, public profiles, shareable bet pages; mobile tab bar; dev seed data.
 
-- **Social loops implemented:** tail / fade (opt-in "share my open picks with group members", default off; server-verified legs, current prices, `N tailed · M faded`), settled-only activity feed `/feed` + board panel (`activity` table, idempotent keys, cursor pagination), reactions (fire/clap/laugh/ice SVG icons, one per user per item), follows, 12 skill/variety achievements (`user_achievements`, granted idempotently on settlement / contest finalize / tail / sign-up) shown as profile badges and feed items, shareable season recap `/u/[name]/recap/[season]`. Migration 0004 (`social_loops`; renumber at merge if pools also add one).
+- **Social loops implemented:** tail / fade (opt-in "share my open picks with group members", default off; server-verified legs, current prices, `N tailed · M faded`), settled-only activity feed `/feed` + board panel (`activity` table, idempotent keys, cursor pagination), reactions (fire/clap/laugh/ice SVG icons, one per user per item), follows, 12 skill/variety achievements (`user_achievements`, granted idempotently on settlement / contest finalize / tail / sign-up) shown as profile badges and feed items, shareable season recap `/u/[name]/recap/[season]`. Migration 0005 (`social_loops`).
 
 ## Known gaps
 - Social: tail/fade only applies to bets whose games have not started, so in practice only shared open bets; no notifications; feed items are written at settlement/finalize time (a crash between the two loses that item, achievements self-heal on the next evaluation). Podium requires 4+ entrants.
@@ -17,8 +18,8 @@ _Last updated: 2026-12-16 by the project-lead agent._
 - Lazy in-request odds sync/settlement; production should hit `/api/cron/tick` every minute or two (Vercel cron).
 - Migrations folder path assumes the web app runs with cwd `apps/web` (override with `MIGRATIONS_DIR`) — verify on first deploy.
 
-- Contests gaps: no knockout brackets / weekly-matchup leagues yet; no notifications for challenges; duel/contest names are auto-generated; flagship tournament prizes await the Phase 3 prize program; a contest only finalizes once its bets settle (it never waits on games nobody bet on).
-- Pools gaps: no survivor re-buy/second-chance, no pool invites outside groups, no notifications, prop entries are one per round and freeze at the first game, no pool-based badges yet. Migration `0004_pools` may need renumbering when merged with other branches.
+- Contests gaps: no knockout brackets / weekly-matchup leagues yet; no notifications for challenges; duel/contest names are auto-generated; flagship tournament prizes await the Phase 3 prize program; a contest finalizes at `endsAt` once its bets settle (it never waits on games nobody bet on; ADR 0005).
+- Pools gaps: no survivor re-buy/second-chance, no pool invites outside groups, no notifications, prop entries are one per round and freeze at the first game, no pool-based badges yet. Migration 0004 (`pools`).
 
 ## Design
 - Mockup canvas (private to the owner): https://claude.ai/artifact/V7fDTU4415q4xrTZai3gTB — three visual directions (A Night Game, B Arcade League, C Sports Section) + Competitions page. **Awaiting owner pick/comments**; the built app uses direction A until then.

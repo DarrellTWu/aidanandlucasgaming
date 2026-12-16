@@ -1,6 +1,6 @@
 # Game design
 
-How the game works, in one place, so the owners can review and tune it. Everything here is derived from the code as of 2026-12-16 (commit `ee9d5ed` plus the docs); where code and ADRs disagree, the code wins and the gap is listed in [tuning.md](tuning.md#discrepancies-found).
+How the game works, in one place, so the owners can review and tune it. Everything here is derived from the code as of 2026-12-16 (after pools and social loops merged); where code and ADRs disagree, the code wins and the gap is listed in [tuning.md](tuning.md#discrepancies-found).
 
 Binding guardrails live in [`../PRINCIPLES.md`](../PRINCIPLES.md): no real money, no cash-out, no pay-to-win, no dark patterns. Rule decisions are logged in [CHANGELOG.md](CHANGELOG.md).
 
@@ -10,8 +10,8 @@ Binding guardrails live in [`../PRINCIPLES.md`](../PRINCIPLES.md): no real money
 | [betting.md](betting.md) | Bet types, slip rules and error codes, grading, odds source and simulated pricing, what is not supported. |
 | [leaderboards-and-ranking.md](leaderboards-and-ranking.md) | Season / weekly / league / group boards: formulas, minimums, ties, exclusions, calibration data. |
 | [contests.md](contests.md) | Duels (Elo, tiers, matchmaking) and tournaments (flagship and group). |
-| [pools.md](pools.md) | Survivor, pick'em, prop pick'em. **IN PROGRESS.** |
-| [social-and-progression.md](social-and-progression.md) | Groups, referrals, profiles, shareable bets (built); activity, achievements, recap (planned). |
+| [pools.md](pools.md) | Survivor, pick'em, prop pick'em: rules, windows, scoring, finalization. |
+| [social-and-progression.md](social-and-progression.md) | Groups, referrals, profiles, shareable bets, follows, tail/fade, reactions, activity feed, the 12 achievements, season recap. |
 | [tuning.md](tuning.md) | **Knob registry**: every tunable value, where it lives, what to watch. Metrics to watch. Discrepancies found. |
 | [CHANGELOG.md](CHANGELOG.md) | Dated log of game-rule decisions. |
 
@@ -31,10 +31,10 @@ Each layer reuses the one below it. Only the first two touch the **season wallet
 | 2 | **Season betting** | Singles and parlays on NBA/NFL (moneyline, spread, total, player props) | Season wallet | Monthly | Profit = realized net winnings |
 | 3 | **Leaderboards** | Nothing extra; computed from layer 2 | None | Season board monthly; weekly board Mon-Sun | Season: profit (needs 10 settled bets). Week: realized profit (5 settled). League: profit on single-league bets (10). Group: season board restricted to members |
 | 4 | **Contests** | Duels (1v1) and tournaments (many) with an identical 1,000-coin contest bankroll in a fixed window | Separate contest wallet; never touches season | Per contest | Final balance. Duels also move an Elo rating and Bronze..Diamond tier. Tournaments give a finish on the profile |
-| 5 | **Pools** *(in progress)* | Make picks (survivor, pick'em, prop pick'em); nothing staked | None | Per pool | Correct picks / survival |
-| 6 | **Social / progression** | Groups with private boards, invite links, public profiles, shareable settled bets, duel ratings | None | Groups persist; ratings persist | Recognition only (referral count, rating, finishes). No coin rewards |
+| 5 | **Pools** | Make picks (survivor, pick'em, prop pick'em); nothing staked | None | Per pool (a week, a month or the season-month) | Survival; correct picks (or confidence points); prop-entry points. Rank only, no coins |
+| 6 | **Social / progression** | Groups with private boards, invite links, public profiles, follows, tail/fade of shared picks, reactions, a settled-only activity feed, 12 badges, shareable season recap, duel ratings | None | Groups, follows, badges and ratings persist; recaps are per month | Recognition only (referral count, rating, finishes, badges). No coin rewards |
 
-Planned but not built: tail/fade, activity feed, reactions, achievements, season recap, cosmetics (see [social-and-progression.md](social-and-progression.md)).
+Planned but not built: cosmetics, notifications, missions, squares, brackets (see [social-and-progression.md](social-and-progression.md)).
 
 ### What each layer rewards
 
@@ -65,10 +65,14 @@ flowchart TD
     B -.->|no coins flow| D
     D[Contests<br/>duels and tournaments<br/>own 1,000 bankroll] -->|duel result| E[Duel rating + tier]
     D -->|tournament finish| F[Profile history]
-    G[Pools<br/>picks only, IN PROGRESS] --> F
+    G[Pools<br/>picks only, no coins<br/>own standings, not on profiles yet]
+    G -.->|group pools| H
     C --> H[Social layer<br/>groups, profiles, share links]
     E --> H
     F --> H
+    H -->|follow, tail / fade, share open picks| B
+    B -->|settled bets, duel results| J[Activity feed + badges<br/>settled info only]
+    J --> H
     H -->|invite link / sign-up| I[Referrals<br/>group owner credited]
     I -->|new players| A
     H -->|challenges, group tournaments| D

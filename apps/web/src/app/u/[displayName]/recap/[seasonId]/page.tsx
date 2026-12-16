@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LEADERBOARD_MIN_SETTLED_BETS } from "@alg/core";
 import { notFound } from "next/navigation";
 import { AchievementIcon } from "@/components/icons";
 import { profitText } from "@/components/leaderboard-table";
@@ -59,7 +60,7 @@ export default async function RecapPage({ params }: Props) {
 
       <section aria-label="Headline" className="grid grid-cols-2 gap-3 text-sm">
         <Big label="Profit" value={r.profit === null ? "-" : `${profitText(r.profit)}`} sub="coins" tone={r.profit !== null && r.profit > 0 ? "good" : undefined} />
-        <Big label="Rank" value={r.rank === null ? "Unranked" : `#${r.rank}`} sub={r.rank === null ? "needs 10 settled bets" : `of ${r.rankedOf} ranked`} />
+        <Big label="Rank" value={r.rank === null ? "Unranked" : `#${r.rank}`} sub={r.rank === null ? `needs ${LEADERBOARD_MIN_SETTLED_BETS} settled bets` : `of ${r.rankedOf} ranked`} />
         <Big label="Record (W-L-P)" value={`${won}-${lost}-${push}`} />
         <Big label="Duels (W-L-D)" value={duelTotal === 0 ? "None" : `${r.duels.won}-${r.duels.lost}-${r.duels.draw}`} />
       </section>

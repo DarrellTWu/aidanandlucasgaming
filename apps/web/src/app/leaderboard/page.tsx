@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { DAILY_ALLOWANCE, SEASON_START_BANKROLL } from "@alg/core";
+import { formatCoins } from "@/lib/coins";
 import { getLeaderboard } from "@/lib/data";
 import type { LeaderboardLeague, LeaderboardPeriod } from "@/lib/types";
 import { LeaderboardTable as Table } from "@/components/leaderboard-table";
@@ -79,8 +81,8 @@ export default async function LeaderboardPage({
       </div>
       {period === "season" && league === "all" ? (
         <p className="rounded-lg border border-line bg-surface p-4 text-sm text-muted">
-          Profit = balance + open stakes &minus; coins granted. Coins granted include the 10,000 you start the month with
-          and the 1,000 added each day, so everyone is measured against the same allowance and daily coins never count as
+          Profit = balance + open stakes &minus; coins granted. Coins granted include the {formatCoins(SEASON_START_BANKROLL)} you start the month with
+          and the {formatCoins(DAILY_ALLOWANCE)} added each day, so everyone is measured against the same allowance and daily coins never count as
           winnings. You need at least {lb.minSettledBets} settled bets to be ranked. Every month is a fresh start.
         </p>
       ) : (

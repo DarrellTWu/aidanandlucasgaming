@@ -5,7 +5,11 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import {
   ACHIEVEMENTS,
+  FEED_PAGE_SIZE,
+  FEED_PREVIEW_SIZE,
   LEADERBOARD_MIN_SETTLED_BETS,
+  LEAGUE_MIN_SETTLED_BETS,
+  SHARED_PICKS_LIMIT,
   WEEKLY_MIN_SETTLED_BETS,
   dayIdFor,
   decodeFeedCursor,
@@ -291,7 +295,7 @@ export async function getLeaderboard(
     settledTo: week?.end,
     league: league === "all" ? undefined : league,
   });
-  const minSettledBets = week ? WEEKLY_MIN_SETTLED_BETS : LEADERBOARD_MIN_SETTLED_BETS;
+  const minSettledBets = week ? WEEKLY_MIN_SETTLED_BETS : LEAGUE_MIN_SETTLED_BETS;
   const standings = rankPeriodScores(rows, minSettledBets);
   const view = (r: (typeof standings)[number]) => ({
     userId: r.userId,
@@ -410,7 +414,7 @@ export async function getProfile(displayName: string): Promise<ProfileView | nul
     listUserAchievements(db, u.id),
     listSeasonsForUser(db, u.id),
     isSelf ? getShareOpenPicks(db, u.id) : Promise.resolve(null),
-    viewer && !isSelf ? listSharedOpenBets(db, viewer.id, { authorId: u.id, limit: 10 }) : Promise.resolve([]),
+    viewer && !isSelf ? listSharedOpenBets(db, viewer.id, { authorId: u.id, limit: SHARED_PICKS_LIMIT }) : Promise.resolve([]),
   ]);
   return {
     displayName: u.displayName,
@@ -508,8 +512,8 @@ export async function getFeed(rawCursor?: string): Promise<FeedView | null> {
   const db = await getDbAfterTick();
   const parsedCursor = feedCursorSchema.safeParse(rawCursor);
   const cursor = parsedCursor.success && parsedCursor.data ? decodeFeedCursor(parsedCursor.data) : null;
-  const page = await getFeedPage(db, viewer.id, { cursor, limit: 20 });
-  const shared = cursor ? [] : await listSharedOpenBets(db, viewer.id, { limit: 10 });
+  const page = await getFeedPage(db, viewer.id, { cursor, limit: FEED_PAGE_SIZE });
+  const shared = cursor ? [] : await listSharedOpenBets(db, viewer.id, { limit: SHARED_PICKS_LIMIT });
   return {
     signedIn: true,
     items: await toFeedItems(db, page.items, viewer.id),
@@ -520,7 +524,7 @@ export async function getFeed(rawCursor?: string): Promise<FeedView | null> {
 }
 
 /** The latest few feed items for the board's compact panel (null when signed out). */
-export async function getFeedPreview(limit = 5): Promise<FeedItemView[] | null> {
+export async function getFeedPreview(limit = FEED_PREVIEW_SIZE): Promise<FeedItemView[] | null> {
   const viewer = await getViewer();
   if (!viewer) return null;
   const db = await getReadyDb();
@@ -534,7 +538,7 @@ export async function getGroupSharedPicks(groupId: string): Promise<SharedPickVi
   if (!viewer || !idSchema.safeParse(groupId).success) return [];
   const db = await getReadyDb();
   if (!(await isGroupMember(db, groupId, viewer.id))) return [];
-  return toSharedPicks(db, viewer.id, await listSharedOpenBets(db, viewer.id, { groupId, limit: 10 }));
+  return toSharedPicks(db, viewer.id, await listSharedOpenBets(db, viewer.id, { groupId, limit: SHARED_PICKS_LIMIT }));
 }
 
 // ---------------------------------------------------------------------------

@@ -18,9 +18,9 @@ The mission is to **maximize engagement** (users, time on platform, referrals in
 - **Brand:** the current name is a placeholder; a brand built to maximize engagement comes later.
 
 ## Open questions
-- Bankroll model: periodic allowance vs. season reset vs. earn-based? How to prevent bankroll inflation/grinding?
-- Ranking metric: ROI, profit, Brier/log score, or a blend? How to handle volume and parlay variance fairly?
-- Odds source: licensed odds-data providers vs. an in-house market-maker vs. peer-to-peer pricing.
+- Bankroll model: periodic allowance vs. season reset vs. earn-based? How to prevent bankroll inflation/grinding? **Resolved for the MVP by ADR 0002** (monthly seasons, 10,000 start, fixed +1,000/day for everyone, profit subtracts coins granted; revised by owner to remove caps). Contest and pool play use separate isolated state (ADR 0005, ADR 0006).
+- Ranking metric: ROI, profit, Brier/log score, or a blend? How to handle volume and parlay variance fairly? **Resolved for the MVP by ADR 0002** (season profit with a settled-bet minimum; calibration stored for later). Variance fairness is still an open tension (see `docs/game-design/README.md`); contests rank on final balance (ADR 0005) and pools on picks (ADR 0006).
+- Odds source: licensed odds-data providers vs. an in-house market-maker vs. peer-to-peer pricing. **Partly resolved by ADR 0003** (provider interface with a simulated provider now; real provider and licence still awaiting the owner). Player props: ADR 0004.
 - Prize logistics and legal structure (sweepstakes/contest law varies by state) — needs legal review.
 - Free tier philosophy: what does it include, and what makes the subscription compelling without being pay-to-win (cosmetics, social features, analytics, early access, extra prize eligibility?)
 - How do we measure engagement (DAU/MAU, session time, referrals) and how do we do it without dark patterns?

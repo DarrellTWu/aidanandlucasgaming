@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { CONTEST_BANKROLL } from "@alg/core";
+import { formatCoins } from "@/lib/coins";
 import { notFound } from "next/navigation";
 import { InviteLink } from "@/components/invite-link";
 import { LeaveGroupButton } from "@/components/group-forms";
@@ -55,7 +57,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
       <section aria-labelledby="tournaments">
         <h2 id="tournaments" className="mb-2 text-sm font-semibold">Tournaments</h2>
         {group.tournaments.length === 0 ? (
-          <p className="mb-3 text-sm text-muted">No tournaments yet. Members can enter for free with a separate 1,000-coin bankroll.</p>
+          <p className="mb-3 text-sm text-muted">No tournaments yet. Members can enter for free with a separate {formatCoins(CONTEST_BANKROLL)}-coin bankroll.</p>
         ) : (
           <ul className="mb-3 space-y-2">
             {group.tournaments.map((t) => (

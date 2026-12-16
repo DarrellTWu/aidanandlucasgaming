@@ -5,7 +5,7 @@ import { GameRow } from "@/components/game-row";
 export const dynamic = "force-dynamic";
 
 export default async function BoardPage() {
-  const [board, feed] = await Promise.all([getUpcomingBoard(), getFeedPreview(5)]);
+  const [board, feed] = await Promise.all([getUpcomingBoard(), getFeedPreview()]);
   return (
     <div className="space-y-10">
       <header>

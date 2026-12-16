@@ -2,6 +2,16 @@
 // variety based; no volume grinds, no streak maintenance (docs/PRINCIPLES.md). Granting is the
 // caller's job (idempotent via unique(userId, achievementId)).
 import { weekBounds } from "./season";
+import {
+  CALIBRATED_MIN_SINGLES,
+  CALIBRATED_TOLERANCE,
+  GIANT_RATING_GAP,
+  LONG_SHOT_ODDS,
+  PODIUM_MIN_ENTRANTS,
+  PROP_STAR_LEGS,
+  TASTEMAKER_TAILERS,
+  THREE_LEG_CLUB_LEGS,
+} from "./tuning";
 import type { League, LegResult, MarketType } from "./types";
 import type { TailMode } from "./social";
 
@@ -16,21 +26,21 @@ export interface AchievementDef {
 
 export const ACHIEVEMENTS = [
   { id: "first_win", name: "First Win", description: "Win a bet.", tier: "bronze" },
-  { id: "three_leg_club", name: "Three-Leg Club", description: "Hit a parlay with 3 or more legs.", tier: "silver" },
-  { id: "long_shot", name: "Long Shot", description: "Win a single bet at +500 or longer.", tier: "silver" },
+  { id: "three_leg_club", name: "Three-Leg Club", description: `Hit a parlay with ${THREE_LEG_CLUB_LEGS} or more legs.`, tier: "silver" },
+  { id: "long_shot", name: "Long Shot", description: `Win a single bet at +${LONG_SHOT_ODDS} or longer.`, tier: "silver" },
   {
     id: "calibrated",
     name: "Calibrated",
-    description: "Over 20+ settled singles, win about as often as the market said you would (within 5%).",
+    description: `Over ${CALIBRATED_MIN_SINGLES}+ settled singles, win about as often as the market said you would (within ${Math.round(CALIBRATED_TOLERANCE * 100)}%).`,
     tier: "gold",
   },
   { id: "duelist", name: "Duelist", description: "Win your first duel.", tier: "bronze" },
-  { id: "giant_slayer", name: "Giant Slayer", description: "Beat a duel opponent rated 100 or more above you.", tier: "gold" },
-  { id: "podium", name: "Podium", description: "Finish top 3 in a tournament of 4 or more players.", tier: "silver" },
+  { id: "giant_slayer", name: "Giant Slayer", description: `Beat a duel opponent rated ${GIANT_RATING_GAP} or more above you.`, tier: "gold" },
+  { id: "podium", name: "Podium", description: `Finish top 3 in a tournament of ${PODIUM_MIN_ENTRANTS} or more players.`, tier: "silver" },
   { id: "two_sport", name: "Two-Sport", description: "Win bets in both the NBA and the NFL in the same week.", tier: "silver" },
   { id: "contrarian", name: "Contrarian", description: "Win a bet you made by fading someone else.", tier: "silver" },
-  { id: "tastemaker", name: "Tastemaker", description: "Get 5 different people to tail one of your bets.", tier: "gold" },
-  { id: "prop_star", name: "Prop Star", description: "Hit a parlay of 3 or more player props.", tier: "gold" },
+  { id: "tastemaker", name: "Tastemaker", description: `Get ${TASTEMAKER_TAILERS} different people to tail one of your bets.`, tier: "gold" },
+  { id: "prop_star", name: "Prop Star", description: `Hit a parlay of ${PROP_STAR_LEGS} or more player props.`, tier: "gold" },
   { id: "recruiter", name: "Recruiter", description: "Bring a friend in through your group invite. Recognition only.", tier: "bronze" },
 ] as const satisfies readonly AchievementDef[];
 
@@ -38,13 +48,6 @@ export type AchievementId = (typeof ACHIEVEMENTS)[number]["id"];
 
 const BY_ID = new Map<string, AchievementDef>(ACHIEVEMENTS.map((a) => [a.id, a]));
 export const achievementById = (id: string): AchievementDef | undefined => BY_ID.get(id);
-
-export const CALIBRATED_MIN_SINGLES = 20;
-export const CALIBRATED_TOLERANCE = 0.05;
-export const LONG_SHOT_ODDS = 500;
-export const GIANT_RATING_GAP = 100;
-export const TASTEMAKER_TAILERS = 5;
-export const PODIUM_MIN_ENTRANTS = 4;
 
 // --- Facts (what the db layer gathers; evaluators read nothing else) ---------
 
@@ -93,7 +96,7 @@ type Check = (f: AchievementFacts) => boolean;
 
 export const ACHIEVEMENT_CHECKS: Record<AchievementId, Check> = {
   first_win: (f) => f.bets.some(won),
-  three_leg_club: (f) => f.bets.some((b) => won(b) && b.legs.length >= 3),
+  three_leg_club: (f) => f.bets.some((b) => won(b) && b.legs.length >= THREE_LEG_CLUB_LEGS),
   long_shot: (f) => f.bets.some((b) => won(b) && b.legs.length === 1 && b.legs[0]!.americanOdds >= LONG_SHOT_ODDS),
   calibrated: (f) => {
     const singles = f.bets.filter((b) => b.legs.length === 1 && (b.status === "won" || b.status === "lost"));
@@ -125,7 +128,7 @@ export const ACHIEVEMENT_CHECKS: Record<AchievementId, Check> = {
   },
   contrarian: (f) => f.bets.some((b) => won(b) && b.tailMode === "fade"),
   tastemaker: (f) => f.maxTailers >= TASTEMAKER_TAILERS,
-  prop_star: (f) => f.bets.some((b) => won(b) && b.legs.length >= 3 && b.legs.every((l) => l.marketType === "player_prop")),
+  prop_star: (f) => f.bets.some((b) => won(b) && b.legs.length >= PROP_STAR_LEGS && b.legs.every((l) => l.marketType === "player_prop")),
   recruiter: (f) => f.referrals >= 1,
 };
 

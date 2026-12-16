@@ -2,7 +2,10 @@
 // season queries elsewhere exclude those wallets and the bets placed from them.
 import {
   CONTEST_BANKROLL,
+  CONTEST_NAME_MAX,
   ELO_START,
+  MAX_ACTIVE_GROUP_TOURNAMENTS_PER_USER,
+  MAX_PENDING_DUELS_PER_USER,
   duelOutcome,
   eloUpdate,
   isEventEligible,
@@ -24,9 +27,6 @@ export type Contest = typeof contests.$inferSelect;
 export type ContestEntry = typeof contestEntries.$inferSelect;
 export type DuelRating = { userId: string; rating: number; wins: number; losses: number; draws: number };
 
-export const CONTEST_NAME_MAX = 60;
-export const MAX_PENDING_DUELS_PER_USER = 10;
-export const MAX_ACTIVE_GROUP_TOURNAMENTS_PER_USER = 5;
 
 export type ContestErrorCode = "not_found" | "invalid" | "forbidden" | "closed" | "full" | "limit";
 
@@ -303,12 +303,12 @@ export async function acceptDuel(db: Db, contestId: string, userId: string, now:
 }
 
 /** The invited player declines, or the challenger withdraws, a pending duel. Returns false if nothing changed. */
-export async function declineDuel(db: Db, contestId: string, userId: string): Promise<boolean> {
+export async function declineDuel(db: Db, contestId: string, userId: string, now: Date = new Date()): Promise<boolean> {
   return db.transaction(async (tx) => {
     const c = await lockContest(tx, contestId);
     if (c.kind !== "duel" || c.status !== "pending") return false;
     if (c.invitedUserId !== userId && c.createdBy !== userId) throw new ContestError("forbidden", "Not your challenge.");
-    await tx.update(contests).set({ status: "cancelled" }).where(eq(contests.id, c.id));
+    await tx.update(contests).set({ status: "cancelled", finalizedAt: now }).where(eq(contests.id, c.id));
     return true;
   });
 }

@@ -1,13 +1,11 @@
 import { randomInt } from "node:crypto";
+import { GROUP_NAME_MAX, MAX_GROUPS_PER_USER, MAX_MEMBERS_PER_GROUP } from "@alg/core";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { groupMembers, groups, user } from "../schema";
 import { NotFoundError } from "./errors";
 import { getLeaderboardRows, type LeaderboardRow } from "./leaderboard";
 
-export const MAX_GROUPS_PER_USER = 50;
-export const MAX_MEMBERS_PER_GROUP = 500;
-export const GROUP_NAME_MAX = 40;
 export const INVITE_CODE_LENGTH = 10;
 // No 0/O/1/l/I lookalikes.
 const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";

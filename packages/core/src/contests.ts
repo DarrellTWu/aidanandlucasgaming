@@ -1,15 +1,11 @@
 // Pure contest logic (ADR 0005): status transitions, bet eligibility, ranking, duel outcome, Elo, tiers,
 // window presets and system-tournament planning. No I/O.
 import { addDaysToDayId, bookHourFor, bookWeekdayFor, dayBounds, dayIdFor, weekBounds } from "./season";
+import { ELO_K, TIER_THRESHOLDS } from "./tuning";
 import type { League } from "./types";
 
 export type ContestKind = "duel" | "tournament";
 export type ContestStatus = "pending" | "open" | "live" | "final" | "cancelled";
-
-/** Coins every entrant of a contest starts with (separate from the season wallet). */
-export const CONTEST_BANKROLL = 1_000;
-export const ELO_START = 1_200;
-export const ELO_K = 32;
 
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
@@ -137,10 +133,10 @@ export function eloUpdate(ratingA: number, ratingB: number, outcome: DuelOutcome
 export type DuelTier = "Bronze" | "Silver" | "Gold" | "Platinum" | "Diamond";
 
 export function tierForRating(rating: number): DuelTier {
-  if (rating < 1150) return "Bronze";
-  if (rating < 1250) return "Silver";
-  if (rating < 1350) return "Gold";
-  if (rating < 1500) return "Platinum";
+  if (rating < TIER_THRESHOLDS.bronze) return "Bronze";
+  if (rating < TIER_THRESHOLDS.silver) return "Silver";
+  if (rating < TIER_THRESHOLDS.gold) return "Gold";
+  if (rating < TIER_THRESHOLDS.platinum) return "Platinum";
   return "Diamond";
 }
 

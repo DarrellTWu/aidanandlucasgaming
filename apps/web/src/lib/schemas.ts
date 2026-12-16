@@ -1,7 +1,7 @@
 // Input schemas shared by server actions, route handlers and services. Never trust client input:
 // everything entering the server is parsed here first.
 import { z } from "zod";
-import { MAX_PARLAY_LEGS, POOL_NAME_MAX, PROP_ENTRY_MAX, REACTION_KINDS, REACTION_TARGETS, TAIL_MODES } from "@alg/core";
+import { CONTEST_NAME_MAX, GROUP_NAME_MAX, MAX_PARLAY_LEGS, POOL_NAME_MAX, PROP_ENTRY_MAX, REACTION_KINDS, REACTION_TARGETS, TAIL_MODES } from "@alg/core";
 import { DISPLAY_NAME_HELP, DISPLAY_NAME_RE } from "./validation";
 
 /** Opaque ids (events, markets, selections, bets, groups). Provider ids are not always UUIDs. */
@@ -66,7 +66,7 @@ export const challengeSchema = z.object({
   league: leagueFilterSchema,
 });
 
-export const contestNameSchema = z.string().trim().min(1, "Enter a tournament name.").max(60, "Names are at most 60 characters.");
+export const contestNameSchema = z.string().trim().min(1, "Enter a tournament name.").max(CONTEST_NAME_MAX, `Names are at most ${CONTEST_NAME_MAX} characters.`);
 
 export const groupTournamentSchema = z.object({
   groupId: idSchema,
@@ -90,7 +90,7 @@ export const signInSchema = z.object({
   password: z.string().min(1).max(128),
 });
 
-export const groupNameSchema = z.string().trim().min(1, "Enter a group name.").max(40, "Group names are at most 40 characters.");
+export const groupNameSchema = z.string().trim().min(1, "Enter a group name.").max(GROUP_NAME_MAX, `Group names are at most ${GROUP_NAME_MAX} characters.`);
 
 export const formString = (fd: FormData, key: string): string | undefined => {
   const v = fd.get(key);

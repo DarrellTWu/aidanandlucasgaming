@@ -30,7 +30,7 @@ Total granted to a player by day `d` of the month: `10,000 + 1,000 x (d - 1)`.
 |---|---|---|
 | **Season wallet** | `season_grant` (+10,000 on wallet creation); `daily_topup` (+1,000 per day, accrued); `bet_payout` (won bets); `bet_refund` (push or void bets: stake returned) | `bet_stake` (every bet). A lost bet's stake is simply never returned. The vig built into the prices is the only systematic sink. The month ending abandons the wallet (no carryover) |
 | **Contest wallet** | `contest_grant` (+1,000 at entry) and payouts/refunds of contest bets | Contest stakes. Wallet is abandoned when the contest ends; nothing flows back to the season |
-| **Pools** *(in progress)* | None: picks only (ADR 0006) | None |
+| **Pools** | None: picks only (ADR 0006) | None |
 
 There is no inflation control needed beyond the monthly reset: wallets are per season, so a stack never compounds across months. Within a month, winners are not capped and keep their stack.
 

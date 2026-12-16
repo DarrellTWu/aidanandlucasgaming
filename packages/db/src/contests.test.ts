@@ -144,6 +144,7 @@ describe("duels", () => {
     await expect(declineDuel(db, c.id, "c")).rejects.toMatchObject({ code: "forbidden" });
     expect(await declineDuel(db, c.id, "b")).toBe(true);
     expect((await getContest(db, c.id))?.status).toBe("cancelled");
+    expect((await getContest(db, c.id))?.finalizedAt).toBeInstanceOf(Date); // same as expiry
     expect(await declineDuel(db, c.id, "b")).toBe(false);
     const c2 = await duel({ opponent: null });
     expect(await declineDuel(db, c2.id, "a")).toBe(true);

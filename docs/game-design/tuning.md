@@ -1,9 +1,9 @@
 # Tuning: the knob registry
 
-Every tunable value in the game, as of 2026-12-16 (commit `ee9d5ed`). **Rule:** changing any value here, or adding a new one, means updating this file and [CHANGELOG.md](CHANGELOG.md) in the same change.
+Every tunable value in the game, as of 2026-12-16 (after pools, social loops and the tunables centralization). **Rule:** changing any value here, or adding a new one, means updating this file and [CHANGELOG.md](CHANGELOG.md) in the same change.
 
 How to read it:
-- **Location** is a file path plus the constant or function. Rows marked **NOT CENTRALIZED** are literals buried in logic, duplicated, or only in UI copy; candidates to move into named constants (ideally `packages/core/src/types.ts` for shared game rules).
+- **Location** is a file path plus the constant or function. Rows marked **NOT CENTRALIZED** are literals buried in logic, duplicated, or only in UI copy; candidates to move into named constants. Centralized numeric game parameters live in `packages/core/src/tuning.ts` (exported from `@alg/core`); economy/betting constants are in `packages/core/src/types.ts`.
 - **Mid-season risk** says what happens if the value changes while a month is in progress. "Month boundary" means: change on the 1st (New York) or players will be measured under mixed rules.
 - "Signal to change" values are suggestions for what to watch; the code contains no targets.
 
@@ -20,8 +20,8 @@ How to read it:
 | Payout rounding | Round down to whole coin | `potentialPayout` (`Math.floor`) in `packages/core/src/slip.ts` | Every payout | Integers only | Never | Low |
 | Stake input sanity cap | 1,000,000,000 | `MAX_STAKE_INPUT` in `apps/web/src/lib/schemas.ts` — **NOT CENTRALIZED** | Only guards malformed input (real limit is balance) | Prevent absurd numbers | Balances approach this | Low |
 | Odds / line input caps | odds +/-100,000; line +/-1,000 | `slipLegSchema` in `schemas.ts` — **NOT CENTRALIZED** | Input validation only | Hardening | n/a | Low |
-| Contest bankroll | 1,000 | `CONTEST_BANKROLL` in `packages/core/src/contests.ts`; duplicate literal `default(1000)` on `contests.bankroll` in `packages/db/src/schema.ts`; UI copy "1,000-coin bankroll" in `apps/web/src/app/groups/[id]/page.tsx` — **NOT CENTRALIZED** | Contest scale vs `MIN_STAKE`; how swingy contests are | Small, equal, disposable | Contests decided by one all-in parlay; bet counts per entrant tiny | Low for new contests (stored per contest); existing contests keep theirs |
-| Leaderboard page copy | "10,000", "1,000 added each day" | `apps/web/src/app/leaderboard/page.tsx` — **NOT CENTRALIZED** (UI string, not derived from constants) | Player-facing explanation only | | Whenever the two economy constants change | Low, but the page lies if not updated |
+| Contest bankroll | 1,000 | `CONTEST_BANKROLL` in `packages/core/src/tuning.ts`; the `contests.bankroll` column default and the UI copy (contests page, group page, challenge form) are derived from it | Contest scale vs `MIN_STAKE`; how swingy contests are | Small, equal, disposable | Contests decided by one all-in parlay; bet counts per entrant tiny | Low for new contests (stored per contest); existing contests keep theirs |
+| Leaderboard page copy | Start bankroll and daily allowance in the explainer | `apps/web/src/app/leaderboard/page.tsx`, formatted from `SEASON_START_BANKROLL` and `DAILY_ALLOWANCE` (no longer hardcoded) | Player-facing explanation only | | | Low |
 
 ## 2. Ranking and boards
 
@@ -29,7 +29,7 @@ How to read it:
 |---|---|---|---|---|---|---|
 | Season/league/group eligibility | 10 settled bets | `LEADERBOARD_MIN_SETTLED_BETS` in `types.ts` | Who is ranked on season, league and group boards | Stops one lucky parlay topping the board | Lottery players qualify with one big ticket; or too few players ranked | **High**: players move between ranked and unranked instantly |
 | Weekly eligibility | 5 settled bets (that settled in the week) | `WEEKLY_MIN_SETTLED_BETS` in `types.ts` | Weekly board | Shorter window, fewer bets | Weekly board mostly empty or mostly lottery winners | Medium (weekly board only) |
-| League board minimum | 10 (reuses the season constant implicitly) | `getLeaderboard` in `apps/web/src/lib/data.ts` — **NOT CENTRALIZED** (no separate constant) | NBA/NFL boards | Same as season, though league-only bets are a subset | League boards nearly empty | Medium |
+| League board minimum | 10 | `LEAGUE_MIN_SETTLED_BETS` in `tuning.ts` (used by `getLeaderboard` in `apps/web/src/lib/data.ts`; weekly league views use the weekly minimum) | NBA/NFL boards | Same as season, though league-only bets are a subset | League boards nearly empty | Medium |
 | Season score | `balance + openStakes - granted` | `seasonProfit` in `packages/core/src/leaderboard.ts` | Headline rank | ADR 0002: profit, not ROI/Brier | See README tensions (luck, variance) | **High** (alters everyone's rank) |
 | Period score | `sum(payout - stake)` over won/lost/push bets | `getPeriodLeaderboardRows` in `packages/db/src/repo/leaderboard.ts` | Weekly and league boards | Realized only | Same | High |
 | Week definition | Monday-Sunday New York; bet counts in the week it **settled** | `weekBounds` in `season.ts`; `settled_at` filter in `repo/leaderboard.ts` — **NOT CENTRALIZED** | Weekly board | ADR 0002 addendum | Weekends feel unfair vs weekday play | Medium |
@@ -82,9 +82,9 @@ All of these are literals or fields of `LEAGUE_CONFIG` in one file; there is no 
 
 | Knob | Current value | Location | Affects | Rationale | Signal to change | Mid-season risk |
 |---|---|---|---|---|---|---|
-| Elo start | 1,200 | `ELO_START` in `contests.ts`; duplicate literal `default(1200)` on `duel_ratings.rating` in `schema.ts` — **NOT CENTRALIZED** | Starting rating, tier of newcomers | ADR 0005 | | **High** if changed (stored ratings assume it) |
-| Elo K | 32 | `ELO_K` in `contests.ts` | Rating volatility (+/-16 for equals) | ADR 0005 | Ratings oscillate wildly or barely move after 10 duels | Medium; affects future duels only |
-| Tier thresholds | Bronze < 1150; Silver < 1250; Gold < 1350; Platinum < 1500; Diamond >= 1500 | `tierForRating` in `contests.ts` — **NOT CENTRALIZED** (literals inside the function) | Display tiers only | Tuned so newcomers start Silver | Tier distribution skewed (e.g. 80% in one tier) | Low; display only |
+| Elo start | 1,200 | `ELO_START` in `tuning.ts`; the `duel_ratings.rating` column default uses it | Starting rating, tier of newcomers | ADR 0005 | | **High** if changed (stored ratings assume it) |
+| Elo K | 32 | `ELO_K` in `tuning.ts` | Rating volatility (+/-16 for equals) | ADR 0005 | Ratings oscillate wildly or barely move after 10 duels | Medium; affects future duels only |
+| Tier thresholds | Bronze < 1150; Silver < 1250; Gold < 1350; Platinum < 1500; Diamond >= 1500 | `TIER_THRESHOLDS` in `tuning.ts`, used by `tierForRating` in `contests.ts` | Display tiers only | Tuned so newcomers start Silver | Tier distribution skewed (e.g. 80% in one tier) | Low; display only |
 | Duel outcome rules | Higher final score wins; played beats not-played; equal = draw | `duelOutcome` in `contests.ts` | Duel results, Elo | ADR 0005 | Turtle strategy (bet 10, sit) too dominant | Medium |
 | Contest scoring | `balance + openStakes`; must bet at least once | `rankContestEntries` in `contests.ts` | Tournament and duel ranking | ADR 0005 | Variance dominates results | Medium |
 | Window presets | Tonight 6 PM-6 AM; weekend Sat 12 AM-Mon 12 AM; week now+30 min for 7 days | `contestWindowFor` in `contests.ts` — **NOT CENTRALIZED** (literals) | Contest windows | Match sports rhythm | Duels with no eligible games | Low |
@@ -92,9 +92,9 @@ All of these are literals or fields of `LEAGUE_CONFIG` in one file; there is no 
 | NBA Night | Games from 6 PM NY; ends last start + 3 h | `planSystemTournaments` — **NOT CENTRALIZED** (18, 3 * HOUR) | Flagship schedule | ADR 0005 | | Low |
 | NFL Sunday Open | All Sunday NFL games; ends last start + 3.5 h | `planSystemTournaments` — **NOT CENTRALIZED** (3.5 * HOUR) | Flagship schedule | ADR 0005 | | Low |
 | Duel entrants | Exactly 2 | `createDuel` in `packages/db/src/repo/contests.ts` — **NOT CENTRALIZED** | | | | Low |
-| Pending duels per creator | 10 | `MAX_PENDING_DUELS_PER_USER` in `repo/contests.ts` | Spam control | | Challenge spam | Low |
-| Active tournaments per creator | 5 | `MAX_ACTIVE_GROUP_TOURNAMENTS_PER_USER` in `repo/contests.ts` | Group tournament spam | | | Low |
-| Contest name length | 60 | `CONTEST_NAME_MAX` in `repo/contests.ts`; duplicate `max(60)` in `schemas.ts` — **NOT CENTRALIZED** | | | | Low |
+| Pending duels per creator | 10 | `MAX_PENDING_DUELS_PER_USER` in `tuning.ts` (enforced in `repo/contests.ts`) | Spam control | | Challenge spam | Low |
+| Active tournaments per creator | 5 | `MAX_ACTIVE_GROUP_TOURNAMENTS_PER_USER` in `tuning.ts` | Group tournament spam | | | Low |
+| Contest name length | 60 | `CONTEST_NAME_MAX` in `tuning.ts` (also used by `schemas.ts`) | | | | Low |
 | Entry rule | Tournaments enterable until first eligible game starts | `joinContest`, `eligibleEventStarted` in `repo/contests.ts` | Late entry | ADR 0005 | | Medium |
 | Pick visibility | Hidden until game starts or bet settles | `isPickVisible` in `contests.ts` | Information leakage | | | Low |
 | Open-challenge sort | By rating proximity | `listOpenChallenges` in `repo/contests.ts` — **NOT CENTRALIZED** (no rating gate on acceptance) | Matchmaking | ADR 0005 | Mismatches | Low |
@@ -104,9 +104,9 @@ All of these are literals or fields of `LEAGUE_CONFIG` in one file; there is no 
 
 | Knob | Current value | Location | Affects | Rationale | Signal to change | Mid-season risk |
 |---|---|---|---|---|---|---|
-| Groups per user | 50 | `MAX_GROUPS_PER_USER` in `packages/db/src/repo/groups.ts` | Abuse control | | Power users hit it | Low |
-| Members per group | 500 | `MAX_MEMBERS_PER_GROUP` | Group size | | Big communities hit it | Low |
-| Group name length | 40 | `GROUP_NAME_MAX`; duplicate `max(40)` in `schemas.ts` — **NOT CENTRALIZED** | | | | Low |
+| Groups per user | 50 | `MAX_GROUPS_PER_USER` in `tuning.ts` | Abuse control | | Power users hit it | Low |
+| Members per group | 500 | `MAX_MEMBERS_PER_GROUP` in `tuning.ts` | Group size | | Big communities hit it | Low |
+| Group name length | 40 | `GROUP_NAME_MAX` in `tuning.ts` (also used by `schemas.ts`) | | | | Low |
 | Invite code | 10 chars from 31 symbols | `INVITE_CODE_LENGTH`, `CODE_ALPHABET` | Guessability | Rate-limited preview | Guessing attempts | Low |
 | Referral rule | Group owner credited on new sign-up via invite; no reward | `recordInviteSignup` in `groups.ts` | Referral metric | Recognition only | Want to credit sharer | Low |
 | Display name | `^[A-Za-z0-9_]{3,20}$` | `DISPLAY_NAME_RE` in `apps/web/src/lib/validation.ts` | Identity | | | Medium (existing names) |
@@ -128,11 +128,55 @@ Defined in `POLICIES` in `apps/web/src/server/rate-limit.ts` (centralized). `cap
 | `contestCreate` | 10 | 10 per hour | user | create duel / group tournament |
 | `contestAccept` | 20 | 20 per 10 min | user | accept / decline duel |
 | `contestJoin` | 30 | 30 per 10 min | user | join tournament |
+| `poolCreate` | 10 | 10 per hour | user | create group pool |
+| `poolJoin` | 30 | 30 per 10 min | user | join pool |
+| `poolPick` | 60 | 1 per second | user | save survivor / pick'em / prop picks |
+| `tailPrepare` | 30 | 30 per 10 min | user | tail / fade preparation |
+| `react` | 60 | 1 per second | user | reactions |
+| `follow` | 30 | 30 per 10 min | user | follow / unfollow |
+| `settings` | 10 | 10 per 5 min | user | share-open-picks toggle |
 | `joinPreview` | 30 | 30 per 10 min | IP | invite preview |
 | `authApi` | 30 | 30 per minute | IP | auth route handler |
 | Better Auth built-in | 60 per 60 s global; sign-in 5 per 60 s; sign-up 5 per hour | `rateLimit` in `apps/web/src/server/auth.ts` — **NOT CENTRALIZED** (second layer, separate numbers) | | |
 
 Mid-season risk for all rate limits: Low.
+
+## 10. Pools (see [pools.md](pools.md))
+
+| Knob | Current value | Location | Affects | Rationale | Signal to change | Mid-season risk |
+|---|---|---|---|---|---|---|
+| Prop pick'em entry size | 2 to 6 picks | `PROP_ENTRY_MIN`, `PROP_ENTRY_MAX` in `tuning.ts` (also in `schemas.ts`) | Variance of entries | ADR 0006 | Everyone plays 6 | Medium (open entries) |
+| Prop pick'em points | 2 = 3, 3 = 5, 4 = 10, 5 = 20, 6 = 40 | `PROP_PAYOUT_POINTS` in `tuning.ts` | Ranking of prop pools | ADR 0006; doubles per pick from 3 while the hit chance halves | Large entries dominate or are never used | Medium |
+| Active pools per creator | 5 (open or live; system pools exempt) | `MAX_ACTIVE_POOLS_PER_USER` in `tuning.ts` | Spam control | | | Low |
+| Pool name length | 60 | `POOL_NAME_MAX` in `tuning.ts` | | | | Low |
+| Survivor elimination rules | Loss or tie out; cancelled survives; no pick by first kickoff = out; no team reuse; entry closes at first kickoff | `computeSurvivor`, `joinPoolError`, `survivorOutcome` in `packages/core/src/pools.ts` | Survivor pacing | ADR 0006 | Pools end in round 1 or never | High for live pools |
+| Pick'em scoring | 1 per correct pick, or confidence points (unique 1..N); push/void 0; tie-break by correct count | `pickemPickScore`, `assignRanks` in `pools.ts` | Pick'em ranking | ADR 0006 | | Medium |
+| Round definition | NFL: Mon-Sun NY week; NBA: NY day | `roundKeyFor` in `pools.ts` — **NOT CENTRALIZED** | Slate size, survivor pace | ADR 0006 | | High |
+| System pool plan | "NFL Survivor" per season-month; weekly "NBA Pick'em" for this and next week | `planSystemPools` in `pools.ts` — **NOT CENTRALIZED** | Which pools exist | ADR 0006 | | Low |
+| System pool event scan | 1 day back to 9 days ahead | `ensureSystemPools` in `services.ts` (literal `9 * DAY_MS`) — **NOT CENTRALIZED** | When pools appear | | | Low |
+| Group pool window presets | week = 7 days from today; month = to month end | `poolWindowFor` in `pools.ts` — **NOT CENTRALIZED** | Group pool length | | | Low |
+| Lobby / list sizes | Lobby sections 50; group page 30 | `listPoolLobby`, `listGroupPools` in `repo/pools.ts` — **NOT CENTRALIZED** | UI only | | | Low |
+| Confidence value cap in input | 64 | `pickemSaveSchema` in `schemas.ts` — **NOT CENTRALIZED** | Input validation only | | | Low |
+
+## 11. Social loops and achievements (see [social-and-progression.md](social-and-progression.md))
+
+| Knob | Current value | Location | Affects | Rationale | Signal to change | Mid-season risk |
+|---|---|---|---|---|---|---|
+| Feed: notable win | Profit >= 1,000, parlay of 3+ legs, or single at +500 or longer | `NOTABLE_WIN_PROFIT`, `NOTABLE_PARLAY_LEGS`, `NOTABLE_SINGLE_ODDS` in `tuning.ts` | Feed volume | Only news is shown | Feed too busy or empty | Low (new items only) |
+| Feed: notable loss | Stake >= 500 | `NOTABLE_LOSS_STAKE` in `tuning.ts` | Feed volume | | Loss items feel like shaming | Low |
+| Feed: tournament finishes | Top 3, tournaments of 4+ entrants | `FEED_TOURNAMENT_TOP`, `FEED_MIN_TOURNEY_ENTRANTS` in `tuning.ts` | Feed volume | | | Low |
+| Feed page sizes | Feed 20, board panel 5, shared open picks 10 | `FEED_PAGE_SIZE`, `FEED_PREVIEW_SIZE`, `SHARED_PICKS_LIMIT` in `tuning.ts` | UI only | | | Low |
+| Feed page size clamp | 1 to 100 | `getFeedPage` in `repo/social.ts` — **NOT CENTRALIZED** | Technical guard | | | Low |
+| Reaction set | fire, clap, laugh, ice; one per user per item | `REACTION_KINDS` in `social.ts` | Expression | Emoji-free, lightweight | | Low |
+| Three-Leg Club | 3 legs | `THREE_LEG_CLUB_LEGS` in `tuning.ts` | Badge | | | Low |
+| Long Shot | +500 | `LONG_SHOT_ODDS` in `tuning.ts` | Badge | | | Low |
+| Calibrated | 20 singles, within 0.05 | `CALIBRATED_MIN_SINGLES`, `CALIBRATED_TOLERANCE` in `tuning.ts` | Badge | Rewards honest pricing sense | Trivially earned or never | Low |
+| Giant Slayer | Rating gap 100 | `GIANT_RATING_GAP` in `tuning.ts` | Badge | | | Low |
+| Tastemaker | 5 tailers | `TASTEMAKER_TAILERS` in `tuning.ts` | Badge | | | Low |
+| Podium | 4+ entrants | `PODIUM_MIN_ENTRANTS` in `tuning.ts` | Badge | | | Low |
+| Prop Star | 3 prop legs | `PROP_STAR_LEGS` in `tuning.ts` | Badge | | | Low |
+| Badge definitions (ids, names, tiers) | 12 badges | `ACHIEVEMENTS` in `achievements.ts` | Recognition | | | Low |
+| Share open picks | Default off, opt-in | `user.share_open_picks` default in `schema.ts` | Privacy | PRINCIPLES | | n/a |
 
 ## 9. Not tunable today (hardcoded rules, listed for completeness)
 
@@ -164,7 +208,7 @@ Mission metrics (README): engaged users, time on platform, referrals. Health met
 | Settled bets per player per season, % ranked | Is the 10-bet minimum right? | **Yes** | `settledBets` from leaderboard query |
 | Weekly board participation | Is 5 right? | **Yes** | `getPeriodLeaderboardRows` over time |
 | Stake size distribution | Is no cap causing all-ins? | **Yes** | `bets.stake / wallet balance at placement` (balance at placement needs ledger reconstruction) or stake vs `granted` |
-| Duel acceptance rate | Is matchmaking working? | **Yes** | Duels with 2 `contest_entries` / duels created. Declined duels are `cancelled` with `finalized_at` null; expired ones are `cancelled` with `finalized_at` set (quirk of `declineDuel` vs `tickContests`) |
+| Duel acceptance rate | Is matchmaking working? | **Yes** | Duels with 2 `contest_entries` / duels created. Declined and expired duels are both `cancelled` with `finalized_at` set (declines were fixed to match expiry on 2026-12-16); neither has a second entry, so they cannot be told apart from the schema alone |
 | Open-challenge time to accept | Matchmaking | **Partly** | `contests.created_at` to accepted entry `joined_at` |
 | Duel rating distribution, tier mix | Elo tuning | **Yes** | `duel_ratings` |
 | Rating volatility | K factor | **Yes** | `contest_entries.rating_before/after` |
@@ -180,19 +224,12 @@ Mission metrics (README): engaged users, time on platform, referrals. Health met
 
 ## Discrepancies found
 
-Code vs ADR/docs. The code is documented as truth in this folder. Items marked *doc fix* only need the prose updated; items marked *decide* may be bugs or deliberate.
+Code vs ADR/docs. The code is documented as truth in this folder. Resolved items were fixed on 2026-12-16 (see CHANGELOG) and removed from this list.
 
 | # | Where | Docs say | Code does | Action |
 |---|---|---|---|---|
-| 1 | ADR 0005 (Scoring) | A contest becomes `final` "once every eligible event is final and no entry has open bets" | `tickContests` finalizes when `now >= endsAt` and no open bets; it never passes `pendingEvents` (the helper `nextContestStatus` supports it but is not fed). A contest does not wait on games nobody bet on. STATUS.md already notes this | *doc fix* (ADR) or *decide* whether to wire `pendingEvents` |
-| 2 | ADR 0005 (status flow) | `pending -> open -> live -> final` for contests | Only duels use `pending`; tournaments are created `open` (start in the future) or `live` (already started) | *doc fix* |
-| 3 | `docs/ARCHITECTURE.md` (Wallet) | Ledger kinds: `season_grant`, `bet_stake`, `bet_payout`, `bet_refund`, `daily_topup` | Also `contest_grant` | *doc fix* |
-| 4 | `docs/FEATURES.md` | "Player props: In progress" | Built and merged (ADR 0004, STATUS.md) | *doc fix* |
-| 5 | `README.md` Status; CLAUDE.md in older checkouts | "Pre-development" / no stack chosen | App, DB, simulated odds, contests are built | *doc fix* |
-| 6 | `README.md` pillars; `docs/ROADMAP.md` | Leaderboards "all-time"; Phase 1 "seasonal allowance"; parlays/props as Phase 2 future | No all-time board exists; allowance is daily; parlays and props shipped | *doc fix* |
-| 7 | `docs/PRINCIPLES.md` open questions | Bankroll model and ranking metric still open | Resolved for the MVP in ADR 0002 | *doc fix* |
-| 8 | `docs/adr/0002` ("no maximum stake other than your balance") | No cap | zod adds a 1,000,000,000 input sanity cap in `schemas.ts`. Not reachable by balance today; noted for completeness | none |
-| 9 | ADR 0002 (declare allowance) vs implementation | "Credits are automatic" | Credits happen on the player's next activity, not at midnight; ranking is unaffected because profit subtracts `granted` | none (clarified in economy.md) |
-| 10 | Duel decline vs expiry | ADR silent | `declineDuel` sets `cancelled` without `finalized_at`; the tick's expiry sets `finalized_at`. Harmless but inconsistent; affects the acceptance-rate metric | *decide* |
-| 11 | UI copy | Leaderboard text "10,000" and "1,000 added each day"; group page "1,000-coin bankroll" | Hardcoded strings, not derived from constants | Consolidate with the economy constants |
-| 12 | `docs/adr/0006-pools.md` | Draft pools ADR | Not in this branch; pools not reviewed | Re-verify [pools.md](pools.md) after merge |
+| 1 | `docs/adr/0002` ("no maximum stake other than your balance") | No cap | zod adds a 1,000,000,000 input sanity cap in `schemas.ts`. Not reachable by balance today; noted for completeness | none |
+| 2 | ADR 0002 (declare allowance) vs implementation | "Credits are automatic" | Credits happen on the player's next activity, not at midnight; ranking is unaffected because profit subtracts `granted` | none (clarified in economy.md) |
+| 3 | `docs/adr/0006-pools.md` | `status` includes `cancelled` | No code path sets `cancelled`; it is only treated as terminal | *decide*: keep reserved or implement (for example empty pools) |
+| 4 | ADR 0006 (Prop pick'em, Pick'em) | Ranked "over the pool"; pick'em entry implied from the start | Pick'em and prop pools accept entrants until `endsAt` (late joiners score 0 for earlier rounds); only survivor entry closes at first kickoff | *doc fix* in ADR if intended |
+| 5 | `docs/adr/0006-pools.md` / STATUS | Migration `0004_pools` | Social loops merged as migration 0005; STATUS notes about renumbering are stale | *doc fix* (STATUS updated) |
