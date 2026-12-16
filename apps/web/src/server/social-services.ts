@@ -173,6 +173,7 @@ async function loadTailableBet(db: Db, viewerId: string, betId: string, now: Dat
   if (!bet) return { ok: false, message: "That bet no longer exists." };
   if (bet.userId === viewerId) return { ok: false, message: "You can't tail or fade your own bet." };
   if (bet.contestId) return { ok: false, message: "Contest picks can't be tailed or faded." };
+  if (bet.kind !== "standard" || bet.isLive) return { ok: false, message: "Only regular singles and parlays can be tailed or faded." };
   if (!(await canViewBet(db, viewerId, bet))) return { ok: false, message: NOT_SHARED };
   const events = await getEventsByIds(db, [...new Set(bet.legs.map((l) => l.eventId))]);
   if (bet.status !== "open" || !allEventsUpcoming(events, now)) {

@@ -44,6 +44,8 @@ export async function upsertEventsWithMarkets(
             status: m.status,
             propType: m.propType ?? null,
             playerName: m.playerName ?? null,
+            live: m.live ?? false,
+            playerTeam: m.playerTeam ?? null,
           })
           .onConflictDoUpdate({
             target: markets.id,
@@ -53,6 +55,8 @@ export async function upsertEventsWithMarkets(
               status: m.status,
               propType: m.propType ?? null,
               playerName: m.playerName ?? null,
+              live: m.live ?? false,
+              playerTeam: m.playerTeam ?? null,
             },
           });
         for (const s of m.selections) {

@@ -16,6 +16,18 @@ export interface PlayerStatLine {
   stats: Partial<Record<PropType, number>>;
 }
 
+/** In-play state of a live event (derived from the provider at request time, never stored). */
+export interface LiveState {
+  homeScore: number;
+  awayScore: number;
+  /** fraction of the game played, in [0, 1) while live */
+  elapsed: number;
+  /** e.g. "Q3" / "H2" style label */
+  period: string;
+  /** game clock remaining in the period, "mm:ss" */
+  clock: string;
+}
+
 export interface SportEvent {
   id: string;
   league: League;
@@ -31,6 +43,8 @@ export interface SportEvent {
    * means that player did not play.
    */
   playerStats?: PlayerStatLine[] | null;
+  /** Present only while the event is live (docs/adr/0008-advanced-bet-types.md). */
+  live?: LiveState | null;
 }
 
 export type MarketType = "moneyline" | "spread" | "total" | "player_prop";
@@ -57,6 +71,10 @@ export interface Market {
   playerName?: string | null;
   /** suspended markets cannot be bet */
   status: "open" | "suspended" | "settled";
+  /** In-play market: priced from the live score and clock; bets on it are re-priced server-side (ADR 0008). */
+  live?: boolean;
+  /** player_prop markets only: which side the player is on (needed for same-game-parlay correlation) */
+  playerTeam?: "home" | "away" | null;
 }
 
 /** A leg as locked at placement time. */
@@ -73,7 +91,13 @@ export interface BetLegInput {
 }
 
 export type LegResult = "won" | "lost" | "push" | "void";
-export type BetStatus = "open" | "won" | "lost" | "push" | "void";
+/** `closed` = settled early by the player at a fair value minus a margin ("Close bet", ADR 0008). */
+export type BetStatus = "open" | "won" | "lost" | "push" | "void" | "closed";
+/**
+ * standard = single or parlay; sgp = same-game parlay; teaser = moved lines, fixed payout table;
+ * future = futures market bet (no legs). Round robins are groups of `standard` parlays.
+ */
+export type BetKind = "standard" | "sgp" | "teaser" | "future";
 
 export interface FinalScore {
   homeScore: number;

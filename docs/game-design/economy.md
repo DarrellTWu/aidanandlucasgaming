@@ -53,7 +53,8 @@ Append-only (`ledger_entries`); signed `amount`; `bet_id` set for bet-related ki
 | `daily_topup` | + | First activity on a new day (or wallet created after day 1) | `target - granted`, can span many days |
 | `bet_stake` | - | Bet placed | Per bet, linked to `bet_id` |
 | `bet_payout` | + | Bet settles `won` | Full return incl. stake |
-| `bet_refund` | + | Bet settles `push` or `void` | Returns the stake. (Written whenever payout > 0 and status is not `won`) |
+| `bet_refund` | + | Bet settles `push` or `void` | Returns the stake. (Written whenever payout > 0 and status is not `won`). SGPs with a pushed/void leg and teasers with fewer than two winners left also refund |
+| `bet_close` | + | Bet closed early ("Close bet") | The close value (stake included, 5% margin off fair value). The bet becomes `closed` with that payout; counts for profit |
 | `contest_grant` | + | Contest entered | The contest bankroll (1,000 by default) |
 
 A lost bet writes no ledger entry at settlement (payout is 0); its stake was already debited when placed.

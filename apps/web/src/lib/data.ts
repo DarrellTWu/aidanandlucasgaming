@@ -844,7 +844,8 @@ export async function getContestPage(contestId: string): Promise<ContestPageView
       isSelf,
       placedAt: b.placedAt,
       stake: b.stake,
-      status: b.status,
+      // Contest pages have no "closed" label yet: show an early close by its result (UI TODO, ADR 0008).
+      status: b.status === "closed" ? ((b.payout ?? 0) > b.stake ? "won" : (b.payout ?? 0) < b.stake ? "lost" : "push") : b.status,
       payout: b.payout,
       potentialPayout: anyHidden ? null : b.potentialPayout,
       legs,

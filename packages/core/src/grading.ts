@@ -1,5 +1,6 @@
 import { potentialPayout } from "./slip";
-import type { BetLegInput, BetStatus, LegResult, SportEvent } from "./types";
+import { settleTeaser } from "./teaser";
+import type { BetKind, BetLegInput, BetStatus, League, LegResult, SportEvent } from "./types";
 
 /** Grades a leg against the event; null while the event is not final/cancelled. */
 export function gradeLeg(leg: BetLegInput, event: SportEvent): LegResult | null {
@@ -55,4 +56,36 @@ export function settleBet(
     return { status: anyPush ? "push" : "void", payout: stake };
   }
   return { status: "won", payout: potentialPayout(stake, won) };
+}
+
+export interface KindSettleInput {
+  kind: BetKind;
+  stake: number;
+  /** price locked at placement (used by SGPs, whose price is not a product of the leg odds) */
+  potentialPayout: number;
+  results: LegSettlement[];
+  /** teasers: the league the bet's legs are in */
+  league?: League;
+}
+
+/**
+ * Settles any leg-based bet by kind. standard: see settleBet. sgp: all legs won pays the locked price; any
+ * lost leg loses; a pushed/void leg (and no loss) refunds the stake (the combined price no longer applies).
+ * teaser: see settleTeaser.
+ */
+export function settleBetOfKind(input: KindSettleInput): { status: Exclude<BetStatus, "open" | "closed">; payout: number } {
+  const { kind, stake, results } = input;
+  if (results.length === 0) throw new Error("Cannot settle bet with no legs");
+  for (const r of results) if (!r || !r.result) throw new Error("Cannot settle bet: missing leg result");
+  if (kind === "sgp") {
+    if (results.some((r) => r.result === "lost")) return { status: "lost", payout: 0 };
+    if (results.every((r) => r.result === "won")) return { status: "won", payout: input.potentialPayout };
+    return { status: results.some((r) => r.result === "push") ? "push" : "void", payout: stake };
+  }
+  if (kind === "teaser") {
+    if (!input.league) throw new Error("Teaser settlement needs the league");
+    return settleTeaser(stake, results.map((r) => r.result), input.league);
+  }
+  if (kind === "future") throw new Error("Futures settle through their market");
+  return settleBet(stake, results) as { status: Exclude<BetStatus, "open" | "closed">; payout: number };
 }

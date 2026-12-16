@@ -188,7 +188,13 @@ describe("status transitions", () => {
 
     const kickoff = await at(start);
     expect(kickoff.event.status).toBe("live");
-    expect(kickoff.markets.every((m) => m.status === "suspended")).toBe(true);
+    // In play only the moneyline and total are offered (flagged live); spread and props stay suspended.
+    for (const m of kickoff.markets) {
+      const liveOpen = m.type === "moneyline" || m.type === "total";
+      expect(m.status).toBe(liveOpen ? "open" : "suspended");
+      expect(Boolean(m.live)).toBe(liveOpen);
+    }
+    expect(kickoff.event.live?.elapsed).toBe(0);
 
     const mid = await at(start + duration - 1);
     expect(mid.event.status).toBe("live");
@@ -208,7 +214,7 @@ describe("status transitions", () => {
     expect(done!.status).toBe("final");
   });
 
-  it("moneyline prices freeze at kickoff", async () => {
+  it("pregame moneyline drift is frozen from kickoff: kickoff-1ms and any earlier time in its 6h bucket agree", async () => {
     const snaps = await window();
     const s = snaps.find((x) => x.event.league === "NBA")!;
     const start = s.event.startsAt;
@@ -216,7 +222,9 @@ describe("status transitions", () => {
       provider
         .listEvents({ from: start, to: new Date(start.getTime() + 1), now: t })
         .then((r) => r[0]!.markets[0]!.selections.map((x) => x.americanOdds));
-    expect(await odds(new Date(start.getTime() + 1 * HOUR))).toEqual(await odds(new Date(start.getTime() + 2 * HOUR)));
+    const bucket = 6 * HOUR;
+    const bucketStart = Math.floor((start.getTime() - 1) / bucket) * bucket;
+    expect(await odds(new Date(bucketStart))).toEqual(await odds(new Date(start.getTime() - 1)));
   });
 });
 
@@ -296,6 +304,7 @@ describe("pricing", () => {
     for (const now of nowSamples()) {
       for (const { markets } of await window(provider, now)) {
         const ml = markets.find((m) => m.type === "moneyline")!;
+        if (ml.live) continue; // in-play prices are covered in live.test.ts
         const overround = ml.selections.reduce((sum, s) => sum + impliedProb(s.americanOdds), 0);
         expect(overround).toBeGreaterThanOrEqual(1.02);
         expect(overround).toBeLessThanOrEqual(1.07);
@@ -313,6 +322,7 @@ describe("pricing", () => {
     for (const now of nowSamples()) {
       for (const { markets } of await window(provider, now)) {
         const ml = markets.find((m) => m.type === "moneyline")!;
+        if (ml.live) continue;
         const spread = markets.find((m) => m.type === "spread")!;
         const homeLine = spread.selections.find((s) => s.side === "home")!.line!;
         if (Math.abs(homeLine) < 1) continue;

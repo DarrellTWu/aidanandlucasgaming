@@ -25,11 +25,11 @@ Owner direction (2026-12-16): include every compelling structure these platforms
 |---|---|---|
 | Moneyline / spread / total / parlays | Done | |
 | Player props | Done (ADR 0004) | |
-| **Same-game parlays / bet builder** | **Adopt** | Needs correlation-aware pricing; otherwise correlated legs are mispriced (exploit). |
-| **Live / in-play betting** | **Adopt** | Needs live simulated state + a short bet delay. |
-| **Futures** (champion, MVP, win totals) | **Adopt** | Long-horizon; good for calibration track. |
-| **Teasers, round robins, if-bets** | **Adopt** | Cheap to add once parlays are solid. |
-| **Cash out (early settlement)** | **Adapt** | Play-money only: close a position at fair value minus a margin. No real cash, ever — call it "Close bet" to avoid the word cash. |
+| **Same-game parlays / bet builder** | **Adopt (engine done, ADR 0008)** | Correlation-aware closed-form pricing + margin; contradictory combos refused. UI pending. |
+| **Live / in-play betting** | **Adopt (engine done, ADR 0008)** | Live moneyline/total from simulated score + clock; server re-derives price at placement. UI pending. |
+| **Futures** (champion, MVP, win totals) | **Adopt (engine done: monthly most wins, ADR 0008)** | Long-horizon; good for calibration track. UI pending. |
+| **Teasers, round robins, if-bets** | **Adopt (teasers + round robins engine done, ADR 0008; if-bets later)** | Cheap to add once parlays are solid. |
+| **Cash out (early settlement)** | **Adapt (engine done, ADR 0008)** | Play-money only: close a position at fair value minus a margin. No real cash, ever — call it "Close bet" to avoid the word cash. |
 | **Odds boosts / "price boosts"** | **Adapt** | Same boost for everyone, free, never purchasable. Daily "boosted pick". |
 | Parlay insurance / bet credits / deposit matches | **Reject** | Exist to bait loss-chasing; no deposits here anyway. |
 | "Bet again" prompts after losses, loss-chasing nudges | **Reject** | Dark pattern. |
@@ -68,7 +68,7 @@ Owner direction (2026-12-16): include every compelling structure these platforms
 
 ## Build order (see ROADMAP.md)
 
-Steps 1-4 are built (2026-12-16); 5-6 are not.
+Steps 1-4 are built (2026-12-16); step 5 has its engine built (UI pending, ADR 0008); 6 is not.
 
 1. **Contests engine** (ADR 0005) → **Duels** → **Tournaments** (incl. group tournaments).
 2. Tail/fade + activity feed + reactions.
