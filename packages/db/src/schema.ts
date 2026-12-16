@@ -628,3 +628,42 @@ export const userAchievements = pgTable(
   },
   (t) => [uniqueIndex("user_achievements_uq").on(t.userId, t.achievementId)],
 );
+
+// ---------------------------------------------------------------------------
+// Healthy play (ADR 0010)
+// ---------------------------------------------------------------------------
+
+/** Self-set limits and break. One row per user, created on first save. All columns are the player's own choices. */
+export const userPlaySettings = pgTable("user_play_settings", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** Max bet placements per New York day; null = none. */
+  dailyBetLimit: integer("daily_bet_limit"),
+  /** Show a calm reminder once the day's time on site reaches this many minutes; null = off. */
+  reminderMinutes: integer("reminder_minutes"),
+  /** Betting, contest entries and pool picks are refused until this instant. Never moved earlier. */
+  breakUntil: ts("break_until"),
+  /** 'YYYY-MM-DD' (New York) on which the reminder was last dismissed: shown at most once per day. */
+  reminderDismissedDay: text("reminder_dismissed_day"),
+  /** 'YYYY-MM-DD' on which the reality-check card was last dismissed. */
+  realityCheckDay: text("reality_check_day"),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/** Own-data time-on-site estimate: one row per user per New York day, written by throttled request pings. */
+export const userActivityDays = pgTable(
+  "user_activity_days",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** 'YYYY-MM-DD' (book timezone) */
+    dayId: text("day_id").notNull(),
+    firstSeenAt: ts("first_seen_at").notNull(),
+    lastSeenAt: ts("last_seen_at").notNull(),
+    /** Estimated active seconds (see core activityCredit). Displayed as minutes. */
+    activeSeconds: integer("active_seconds").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.dayId] })],
+);

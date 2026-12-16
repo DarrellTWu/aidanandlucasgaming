@@ -255,7 +255,7 @@ export function BetSlip({
           </select>
           <p className="text-xs font-bold text-muted tabular-nums" data-testid="slip-balance">
             {activeContest ? `${activeContest.label} bankroll` : "Season balance"}:{" "}
-            {balance === null ? "-" : `${balance.toLocaleString("en-US")} coins`}
+            {balance === null ? "loading..." : `${balance.toLocaleString("en-US")} coins`}
           </p>
         </div>
       )}
@@ -427,7 +427,11 @@ export function BetSlip({
             <div className="rounded-panel border-3 border-line bg-bg px-4 py-3.5 text-ink" data-testid="rr-summary">
               <div className="text-xs font-extrabold uppercase text-muted">Round robin</div>
               <div className="font-display text-2xl font-bold tabular-nums" data-testid="rr-total">
-                {rrCount} &times; {stakeNum > 0 ? coins(stakeNum) : "-"} = {stakeNum > 0 ? coins(rrTotal) : "-"} coins
+                {stakeNum > 0 ? (
+                  <>{rrCount} &times; {coins(stakeNum)} = {coins(rrTotal)} coins</>
+                ) : (
+                  <>{rrCount} {rrCount === 1 ? "parlay" : "parlays"} &times; stake</>
+                )}
               </div>
               <div className="text-xs font-bold text-muted tabular-nums">
                 {rrCount} parlay{rrCount === 1 ? "" : "s"} &times; stake per parlay = total staked
@@ -444,19 +448,21 @@ export function BetSlip({
                   {mode === "sgp" ? "Same-game multiplier" : mode === "teaser" ? "Teaser multiplier" : isParlay ? "Parlay multiplier" : "Payout multiplier"}
                 </div>
                 <div className="font-display text-[34px] font-bold leading-none tabular-nums" data-testid="slip-multiplier">
-                  {pricing ? "..." : <>&times;{combinedDecimal !== null ? combinedDecimal.toFixed(2) : "-"}</>}
+                  {pricing ? "..." : combinedDecimal !== null ? <>&times;{combinedDecimal.toFixed(2)}</> : <span className="text-lg text-muted">Add picks to price</span>}
                 </div>
                 <div className="text-xs font-bold text-muted tabular-nums">
-                  {mode === "teaser" ? "Fixed price" : isParlay ? "Combined odds" : "Odds"} {combinedAmerican !== null ? formatOdds(combinedAmerican) : "-"}
+                  {combinedAmerican !== null
+                    ? `${mode === "teaser" ? "Fixed price" : isParlay ? "Combined odds" : "Odds"} ${formatOdds(combinedAmerican)}`
+                    : "Odds show once priced"}
                 </div>
               </div>
               <div className="text-right">
                 <div className="text-xs font-extrabold uppercase text-muted">Win up to</div>
                 <div className="font-display text-[26px] font-bold leading-tight tabular-nums">
-                  {payout !== null ? `+${(payout - stakeNum).toLocaleString("en-US")}` : "-"}
+                  {payout !== null ? `+${(payout - stakeNum).toLocaleString("en-US")}` : <span className="text-lg text-muted">Enter a stake</span>}
                 </div>
                 <div className="text-xs font-bold text-muted tabular-nums">
-                  {payout !== null ? `${payout.toLocaleString("en-US")} coins back` : "Enter a stake"}
+                  {payout !== null ? `${payout.toLocaleString("en-US")} coins back` : "to see what you could win"}
                 </div>
               </div>
             </div>

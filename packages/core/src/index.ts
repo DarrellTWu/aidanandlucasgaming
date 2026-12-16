@@ -17,3 +17,4 @@ export * from "./roundrobin";
 export * from "./close";
 export * from "./futures";
 export * from "./live";
+export * from "./health";

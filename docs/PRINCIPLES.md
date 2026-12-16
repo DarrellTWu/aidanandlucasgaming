@@ -23,5 +23,5 @@ The mission is to **maximize engagement** (users, time on platform, referrals in
 - Odds source: licensed odds-data providers vs. an in-house market-maker vs. peer-to-peer pricing. **Partly resolved by ADR 0003** (provider interface with a simulated provider now; real provider and licence still awaiting the owner). Player props: ADR 0004.
 - Prize logistics and legal structure (sweepstakes/contest law varies by state) — needs legal review.
 - Free tier philosophy: what does it include, and what makes the subscription compelling without being pay-to-win (cosmetics, social features, analytics, early access, extra prize eligibility?)
-- How do we measure engagement (DAU/MAU, session time, referrals) and how do we do it without dark patterns?
+- How do we measure engagement (DAU/MAU, session time, referrals) and how do we do it without dark patterns? **Partly resolved by ADR 0010:** we measure time on site and bets with first-party, throttled pings into our own database (no third-party trackers) and show the numbers to the player first. Still open: aggregate product metrics (DAU/MAU, referrals) and what we do with them.
 - Brand/name: research and testing for maximum engagement.

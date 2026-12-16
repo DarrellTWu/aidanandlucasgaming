@@ -32,7 +32,7 @@
 ## Phase 3 — Business & prizes
 - Free tier + flat subscription billing
 - Prize program for leaderboard leaders (experiences, player meetups)
-- Healthy-play tooling (limits, summaries, breaks)
+- Healthy-play tooling (limits, summaries, breaks) — **built early (ADR 0010)**; still to decide: coin/loss-based limits, notification opt-ins
 
 ## Phase 4 — Expansion
 - More sports/leagues, calibration-based ranking, track-record profiles

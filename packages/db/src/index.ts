@@ -11,3 +11,4 @@ export * from "./repo/pools";
 export * from "./repo/social";
 export * from "./repo/achievements";
 export * from "./repo/futures";
+export * from "./repo/health";

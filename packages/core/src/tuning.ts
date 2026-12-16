@@ -141,3 +141,22 @@ export const LIVE_MAX_QUOTE_AGE_MS = 5_000;
 export const CLOSE_MARGIN = 0.05;
 export const CLOSE_PROB_MIN = 0.01;
 export const CLOSE_PROB_MAX = 0.99;
+
+// --- Healthy play (ADR 0010; see docs/game-design/healthy-play.md) ---------------------------
+/** Daily bet-count limit a player may set for themselves: allowed range (placements per New York day). */
+export const DAILY_BET_LIMIT_MIN = 1;
+export const DAILY_BET_LIMIT_MAX = 500;
+/** Daily time reminder a player may set: allowed range in minutes, and the choices the settings form offers. */
+export const REMINDER_MINUTES_MIN = 10;
+export const REMINDER_MINUTES_MAX = 720;
+export const REMINDER_MINUTES_CHOICES: readonly number[] = [30, 45, 60, 90, 120, 180, 240];
+/** "Take a break" lengths, in hours. A break can be extended but never shortened or lifted early. */
+export const BREAK_OPTIONS_HOURS = { "24h": 24, "7d": 168, "30d": 720 } as const;
+/** The client pings at most this often while the page is visible; the server ignores pings closer together. */
+export const ACTIVITY_PING_INTERVAL_SECONDS = 60;
+/** A gap between accepted pings longer than this starts a new visit (the gap itself is not counted as time played). */
+export const ACTIVITY_IDLE_GAP_SECONDS = 300;
+/** Time credited for the first ping of a visit (after an idle gap or at the start of a day). */
+export const ACTIVITY_VISIT_CREDIT_SECONDS = 60;
+/** Reality check: net loss in one New York day, as a fraction of SEASON_START_BANKROLL, that shows the calm card once. */
+export const REALITY_CHECK_LOSS_FRACTION = 0.5;

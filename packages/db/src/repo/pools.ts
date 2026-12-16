@@ -34,6 +34,7 @@ import type { Db } from "../client";
 import { events, groupMembers, markets, poolEntries, poolPicks, pools, selections, user } from "../schema";
 import { getSelectionsWithContext, type EventRow } from "./events";
 import { NotFoundError } from "./errors";
+import { assertNotOnBreak } from "./health";
 
 export type Pool = typeof pools.$inferSelect;
 export type PoolPickRow = typeof poolPicks.$inferSelect;
@@ -203,6 +204,7 @@ export async function joinPool(db: Db, poolId: string, userId: string, now: Date
   const pool = await getPool(db, poolId);
   if (!pool || !(await canViewPool(db, pool, userId))) throw new NotFoundError("Pool");
   if (await isEntered(db, poolId, userId)) return false;
+  await assertNotOnBreak(db, userId, now); // self-set break (ADR 0010)
   const rounds = await listPoolRounds(db, pool);
   const err = joinPoolError({ kind: pool.kind, status: pool.status, endsAt: pool.endsAt, rounds, now });
   if (err) throw new PoolError("closed", err);
@@ -414,6 +416,7 @@ export async function saveSurvivorPick(
 ): Promise<void> {
   if (i.side !== "home" && i.side !== "away") throw new PoolError("invalid", "Pick a team to win.");
   await db.transaction(async (tx) => {
+    await assertNotOnBreak(tx, i.userId, i.now); // self-set break (ADR 0010)
     const pool = await requireEntrant(tx, await getPoolIn(tx, i.poolId), "survivor", i.userId);
     const { rounds, entrants, pickRows, eventsById } = await loadPoolData(tx, pool);
     const state = computeSurvivor({
@@ -483,6 +486,7 @@ export async function savePickemPicks(
   i: { poolId: string; userId: string; roundKey: string; picks: PickemSubmission[]; now: Date },
 ): Promise<void> {
   await db.transaction(async (tx) => {
+    await assertNotOnBreak(tx, i.userId, i.now); // self-set break (ADR 0010)
     const pool = await requireEntrant(tx, await getPoolIn(tx, i.poolId), "pickem", i.userId);
     const { rounds, pickRows } = await loadPoolData(tx, pool);
     const round = rounds.find((r) => r.key === i.roundKey);
@@ -561,6 +565,7 @@ export async function savePropPicks(
   const ids = [...new Set(i.selectionIds)];
   if (ids.length > PROP_ENTRY_MAX) throw new PoolError("invalid", `An entry can have at most ${PROP_ENTRY_MAX} picks.`);
   await db.transaction(async (tx) => {
+    await assertNotOnBreak(tx, i.userId, i.now); // self-set break (ADR 0010)
     const pool = await requireEntrant(tx, await getPoolIn(tx, i.poolId), "prop_pickem", i.userId);
     const { rounds, pickRows, eventsById } = await loadPoolData(tx, pool);
     const round = rounds.find((r) => r.key === i.roundKey);

@@ -41,6 +41,7 @@ import {
 import type { OddsProvider } from "@alg/odds";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { settleFutures, syncFutures } from "./futures-services";
+import { betPlacementRefusal } from "./health-services";
 import { slipSchema } from "../lib/schemas";
 import {
   grantAchievementsFor,
@@ -336,6 +337,9 @@ export async function placeBetForUser(
   const parsed = slipSchema.safeParse(slip);
   if (!parsed.success) return fail(slipIssues(slip));
   slip = parsed.data;
+
+  const refusal = await betPlacementRefusal(db, userId, now);
+  if (refusal) return failContest(refusal.code, refusal.message);
 
   const seasonId = seasonIdFor(now);
   const dayId = dayIdFor(now);

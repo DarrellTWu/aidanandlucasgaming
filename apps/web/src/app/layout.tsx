@@ -10,6 +10,8 @@ import { getSlipWallets, getViewer, getWallet } from "@/lib/data";
 import { SlipProvider } from "@/components/slip-context";
 import { MobileTabBar, NavBar } from "@/components/nav-bar";
 import { BetSlip, MobileSlipBar } from "@/components/bet-slip";
+import { ActivityPing } from "@/components/activity-ping";
+import { ReminderBanner } from "@/components/health-panels";
 
 export const metadata: Metadata = {
   title: "Aidan & Lucas Gaming",
@@ -27,7 +29,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <SlipProvider wallets={slipWallets}>
           <NavBar viewer={viewer} balance={wallet?.balance ?? null} />
           <div className="mx-auto flex w-full max-w-[1380px] flex-1 items-start gap-7 px-4 pb-44 pt-6 sm:px-8 lg:pb-0">
-            <main className="min-w-0 flex-1 lg:pb-12">{children}</main>
+            <main className="min-w-0 flex-1 lg:pb-12">
+              <ReminderBanner />
+              {children}
+            </main>
             <aside className="hidden w-[380px] shrink-0 self-stretch lg:block" aria-label="Bet slip">
               {/* Sticky below the header. The max height leaves room for the footer, so the slip never rides up under the header at the end of the page. */}
               <div className="sticky top-24 flex max-h-[calc(100dvh-10.5rem)] flex-col pb-2">
@@ -37,6 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
           <MobileSlipBar signedIn={viewer !== null} seasonBalance={wallet?.balance ?? null} />
           <MobileTabBar viewer={viewer} />
+          {viewer && <ActivityPing />}
           <footer className="border-t-3 border-line bg-surface-2 px-4 py-4 pb-24 text-center text-xs font-bold text-muted lg:pb-4">
             Play money only. Coins have no cash value and can&apos;t be bought or withdrawn.
           </footer>

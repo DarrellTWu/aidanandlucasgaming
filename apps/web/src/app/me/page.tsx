@@ -5,6 +5,10 @@ import { profitText } from "@/components/leaderboard-table";
 import { SharePicksToggle } from "@/components/share-picks-toggle";
 import { ButtonLink } from "@/components/ui";
 import { getProfile, getViewer } from "@/lib/data";
+import { getPlayPanel } from "@/lib/health-data";
+import { BreakForm, LimitsForm } from "@/components/health-forms";
+import { PlaySummary } from "@/components/health-panels";
+import { isOnBreak } from "@alg/core";
 
 export const metadata = { title: "Me" };
 export const dynamic = "force-dynamic";
@@ -27,6 +31,11 @@ export default async function MePage() {
   const latestRecap = p.recapSeasons[0];
   const profileHref = `/u/${encodeURIComponent(p.displayName)}`;
   const earned = p.achievements.filter((a) => a.earned).length;
+  const play = await getPlayPanel(viewer.id);
+  const now = new Date();
+  const breakUntilLabel = isOnBreak(play.settings.breakUntil, now)
+    ? play.settings.breakUntil!.toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+    : null;
   return (
     <div className="space-y-7">
       <header className="card flex flex-wrap items-center gap-4 p-4">
@@ -75,9 +84,23 @@ export default async function MePage() {
         </ul>
       </nav>
 
+      <section aria-labelledby="your-play" className="space-y-3">
+        <h2 id="your-play" className="text-xl">Your play</h2>
+        <PlaySummary summary={play.summary} />
+      </section>
+
       <section aria-labelledby="badges" className="space-y-3">
         <h2 id="badges" className="text-xl">Badges ({earned} of {p.achievements.length})</h2>
         <BadgeGrid achievements={p.achievements} />
+      </section>
+
+      <section aria-labelledby="limits-heading" id="limits" className="scroll-mt-24 space-y-3">
+        <h2 id="limits-heading" className="text-xl">Limits and breaks</h2>
+        <p className="text-sm font-bold text-muted">
+          All optional and all yours. Limits apply to every way of placing a bet, and nobody else sees them.
+        </p>
+        <LimitsForm initial={{ dailyBetLimit: play.settings.dailyBetLimit, reminderMinutes: play.settings.reminderMinutes }} />
+        <BreakForm breakUntilLabel={breakUntilLabel} />
       </section>
 
       <section aria-labelledby="settings" className="space-y-3">
