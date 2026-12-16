@@ -75,7 +75,7 @@ export type ReactionTarget = (typeof REACTION_TARGETS)[number];
 
 // --- Activity ----------------------------------------------------------------
 
-export const ACTIVITY_KINDS = ["bet_win", "bet_loss", "duel_result", "tournament_finish", "achievement", "group_join"] as const;
+export const ACTIVITY_KINDS = ["bet_win", "bet_loss", "duel_result", "tournament_finish", "achievement", "group_join", "bracket_champion", "league_champion"] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
 export interface SettledBetSummary {

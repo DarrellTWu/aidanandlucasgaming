@@ -182,3 +182,26 @@ export const closeBetSchema = z.object({
   betId: idSchema,
   expectedValue: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullish(),
 });
+
+// --- Brackets and leagues (ADR 0009) ---------------------------------------------------------
+const competitionNameSchema = z.string().trim().min(1, "Enter a name.").max(CONTEST_NAME_MAX, `Names are at most ${CONTEST_NAME_MAX} characters.`);
+
+export const bracketCreateSchema = z.object({
+  /** Blank = invite-link bracket. */
+  groupId: z
+    .string()
+    .trim()
+    .transform((s) => (s === "" ? undefined : s))
+    .pipe(idSchema.optional()),
+  name: competitionNameSchema,
+  league: z.enum(["NBA", "NFL"], { error: "Pick a league." }),
+  size: z.coerce.number().pipe(z.union([z.literal(4), z.literal(8), z.literal(16)], { error: "Pick 4, 8 or 16 players." })),
+  start: z.string().max(40).pipe(z.coerce.date({ error: "Pick a start date." })),
+});
+
+export const leagueCreateSchema = z.object({
+  groupId: idSchema,
+  name: competitionNameSchema,
+  month: seasonIdSchema,
+  league: leagueFilterSchema,
+});

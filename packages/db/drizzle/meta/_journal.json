@@ -50,6 +50,13 @@
       "when": 1797429448456,
       "tag": "0006_advanced_bet_types",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797432557465,
+      "tag": "0007_brackets_and_leagues",
+      "breakpoints": true
     }
   ]
 }

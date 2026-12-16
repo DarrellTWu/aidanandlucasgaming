@@ -7,6 +7,8 @@ export * from "./repo/events";
 export * from "./repo/leaderboard";
 export * from "./repo/groups";
 export * from "./repo/contests";
+export * from "./repo/brackets";
+export * from "./repo/leagues";
 export * from "./repo/pools";
 export * from "./repo/social";
 export * from "./repo/achievements";

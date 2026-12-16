@@ -40,7 +40,7 @@ export class ContestError extends Error {
   }
 }
 
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Q = Tx | Db;
 
 const rowsOf = <T>(res: unknown): T[] => (Array.isArray(res) ? res : (res as { rows: T[] }).rows) as T[];
@@ -63,6 +63,9 @@ export interface CreateContestInput {
   systemKey?: string | null;
   invitedUserId?: string | null;
   status?: ContestStatus;
+  /** Set for bracket matches / league matchups (ADR 0009). */
+  bracketId?: string | null;
+  leagueId?: string | null;
   now?: Date;
 }
 
@@ -94,9 +97,50 @@ async function insertContest(tx: Q, input: CreateContestInput): Promise<Contest>
       status,
       systemKey: input.systemKey ?? null,
       invitedUserId: input.invitedUserId ?? null,
+      bracketId: input.bracketId ?? null,
+      leagueId: input.leagueId ?? null,
     })
     .returning();
   return c!;
+}
+
+export interface LinkedDuelInput {
+  name: string;
+  /** Exactly one of these is set. */
+  bracketId?: string | null;
+  leagueId?: string | null;
+  groupId: string | null;
+  leagues: League[] | null;
+  startsAt: Date;
+  endsAt: Date;
+  userAId: string;
+  userBId: string;
+  now: Date;
+}
+
+/**
+ * A bracket match or league matchup: an ordinary duel contest with both players already entered, so
+ * no acceptance step. `open` before its window, `live` once it has begun. Runs inside the caller's
+ * transaction (ADR 0009).
+ */
+export async function createLinkedDuel(tx: Tx, input: LinkedDuelInput): Promise<Contest> {
+  const c = await insertContest(tx, {
+    kind: "duel",
+    name: input.name,
+    createdBy: null,
+    groupId: input.groupId,
+    visibility: input.groupId ? "group" : "invite",
+    leagues: input.leagues,
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
+    maxEntrants: 2,
+    bracketId: input.bracketId ?? null,
+    leagueId: input.leagueId ?? null,
+    now: input.now,
+  });
+  await enter(tx, c, input.userAId);
+  await enter(tx, c, input.userBId);
+  return c;
 }
 
 /**

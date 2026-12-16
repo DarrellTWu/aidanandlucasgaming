@@ -6,6 +6,9 @@ import { InviteLink } from "@/components/invite-link";
 import { LeaveGroupButton } from "@/components/group-forms";
 import { TournamentCard } from "@/components/contest-cards";
 import { GroupTournamentForm } from "@/components/contest-forms";
+import { CompetitionCard } from "@/components/competition-cards";
+import { BracketForm, LeagueForm } from "@/components/competition-forms";
+import { getBracketFormOptions, getGroupCompetitions, getLeagueFormOptions } from "@/lib/bracket-data";
 import { LeaderboardTable } from "@/components/leaderboard-table";
 import { PoolCard } from "@/components/pool-cards";
 import { GroupPoolForm } from "@/components/pool-forms";
@@ -24,6 +27,9 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
   const lb = group.leaderboard;
   const pools = await getGroupPools(group.id);
   const sharedPicks = await getGroupSharedPicks(group.id);
+  const competitions = await getGroupCompetitions(group.id, group.viewerId);
+  const bracketOptions = getBracketFormOptions();
+  const leagueMonths = getLeagueFormOptions();
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-2">
@@ -80,6 +86,40 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
         <div className="card p-4">
           <h3 className="mb-3 text-lg">Create a tournament</h3>
           <GroupTournamentForm groupId={group.id} />
+        </div>
+      </section>
+
+      <section aria-labelledby="brackets">
+        <h2 id="brackets" className="mb-3 text-xl">Knockout brackets</h2>
+        {competitions.brackets.length === 0 ? (
+          <p className="mb-3 text-sm font-bold text-muted">No brackets yet. Four to sixteen members face off in daily (NBA) or weekly (NFL) duels; winners advance to a champion.</p>
+        ) : (
+          <ul className="mb-3 space-y-2">
+            {competitions.brackets.map((c) => (
+              <CompetitionCard key={c.id} c={c} />
+            ))}
+          </ul>
+        )}
+        <div className="card p-4">
+          <h3 className="mb-3 text-lg">Create a bracket</h3>
+          <BracketForm groupId={group.id} options={bracketOptions} idPrefix="gb" />
+        </div>
+      </section>
+
+      <section aria-labelledby="leagues">
+        <h2 id="leagues" className="mb-3 text-xl">Leagues</h2>
+        {competitions.leagues.length === 0 ? (
+          <p className="mb-3 text-sm font-bold text-muted">No leagues yet. A league runs a month of weekly duels between members, with standings and playoffs.</p>
+        ) : (
+          <ul className="mb-3 space-y-2">
+            {competitions.leagues.map((c) => (
+              <CompetitionCard key={c.id} c={c} />
+            ))}
+          </ul>
+        )}
+        <div className="card p-4">
+          <h3 className="mb-3 text-lg">Start a league</h3>
+          <LeagueForm groupId={group.id} months={leagueMonths} />
         </div>
       </section>
 

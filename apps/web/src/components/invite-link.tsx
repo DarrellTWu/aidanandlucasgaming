@@ -5,9 +5,9 @@ import { useState, useSyncExternalStore } from "react";
 const origin = () => window.location.origin;
 const subscribe = () => () => {};
 
-export function InviteLink({ code }: { code: string }) {
+export function InviteLink({ code, path }: { code?: string; path?: string }) {
   const base = useSyncExternalStore(subscribe, origin, () => "");
-  const url = `${base}/join/${code}`;
+  const url = `${base}${path ?? `/join/${code}`}`;
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   async function copy() {
     try {

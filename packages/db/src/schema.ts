@@ -108,6 +108,8 @@ export const betStatusEnum = pgEnum("bet_status", ["open", "won", "lost", "push"
 export const contestKindEnum = pgEnum("contest_kind", ["duel", "tournament"]);
 export const contestVisibilityEnum = pgEnum("contest_visibility", ["public", "group", "invite"]);
 export const contestStatusEnum = pgEnum("contest_status", ["pending", "open", "live", "final", "cancelled"]);
+export const bracketStatusEnum = pgEnum("bracket_status", ["open", "live", "final", "cancelled"]);
+export const leagueStatusEnum = pgEnum("league_status", ["open", "live", "final", "cancelled"]);
 export const poolKindEnum = pgEnum("pool_kind", ["survivor", "pickem", "prop_pickem"]);
 export const poolVisibilityEnum = pgEnum("pool_visibility", ["public", "group"]);
 export const poolStatusEnum = pgEnum("pool_status", ["open", "live", "final", "cancelled"]);
@@ -424,11 +426,16 @@ export const contests = pgTable(
     invitedUserId: text("invited_user_id").references(() => user.id, { onDelete: "set null" }),
     /** Final duels: the winner; null with status final = draw. */
     winnerUserId: text("winner_user_id").references(() => user.id, { onDelete: "set null" }),
+    /** Set when this duel is a bracket match or a league matchup (ADR 0009). */
+    bracketId: text("bracket_id").references((): AnyPgColumn => brackets.id, { onDelete: "set null" }),
+    leagueId: text("league_id").references((): AnyPgColumn => leagues.id, { onDelete: "set null" }),
     createdAt: ts("created_at").notNull().defaultNow(),
     finalizedAt: ts("finalized_at"),
   },
   (t) => [
     index("contests_status_idx").on(t.status),
+    index("contests_bracket_idx").on(t.bracketId),
+    index("contests_league_idx").on(t.leagueId),
     index("contests_group_idx").on(t.groupId),
     check("contests_window", sql`${t.endsAt} > ${t.startsAt}`),
     check("contests_bankroll_pos", sql`${t.bankroll} > 0`),
@@ -457,6 +464,151 @@ export const contestEntries = pgTable(
     ratingAfter: integer("rating_after"),
   },
   (t) => [primaryKey({ columns: [t.contestId, t.userId] }), index("contest_entries_user_idx").on(t.userId)],
+);
+
+// ---------------------------------------------------------------------------
+// Brackets and group leagues (matches are duel contests) — docs/adr/0009-brackets-and-leagues.md
+// ---------------------------------------------------------------------------
+
+export const brackets = pgTable(
+  "brackets",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    name: text("name").notNull(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    /** Set for group-only brackets; invite-link brackets may also belong to nobody. */
+    groupId: text("group_id").references(() => groups.id, { onDelete: "set null" }),
+    visibility: text("visibility").$type<"group" | "invite">().notNull(),
+    /** Token for ?invite= links. */
+    inviteCode: text("invite_code").notNull().unique(),
+    league: text("league").$type<League>().notNull(),
+    cadence: text("cadence").$type<"daily" | "weekly">().notNull(),
+    maxEntrants: integer("max_entrants").notNull(),
+    firstRoundStartsAt: ts("first_round_starts_at").notNull(),
+    status: bracketStatusEnum("status").notNull().default("open"),
+    /** Set at start. */
+    rounds: integer("rounds"),
+    championUserId: text("champion_user_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    startedAt: ts("started_at"),
+    finalizedAt: ts("finalized_at"),
+  },
+  (t) => [index("brackets_status_idx").on(t.status), index("brackets_group_idx").on(t.groupId)],
+);
+
+export const bracketEntries = pgTable(
+  "bracket_entries",
+  {
+    bracketId: text("bracket_id")
+      .notNull()
+      .references(() => brackets.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    joinedAt: ts("joined_at").notNull().defaultNow(),
+    /** Written at start. */
+    seed: integer("seed"),
+    ratingAtSeed: integer("rating_at_seed"),
+  },
+  (t) => [primaryKey({ columns: [t.bracketId, t.userId] }), index("bracket_entries_user_idx").on(t.userId)],
+);
+
+/** One row per slot of the whole tree (created at start). Users fill in as winners advance. */
+export const bracketMatches = pgTable(
+  "bracket_matches",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    bracketId: text("bracket_id")
+      .notNull()
+      .references(() => brackets.id, { onDelete: "cascade" }),
+    round: integer("round").notNull(),
+    slot: integer("slot").notNull(),
+    userAId: text("user_a_id").references(() => user.id, { onDelete: "set null" }),
+    userBId: text("user_b_id").references(() => user.id, { onDelete: "set null" }),
+    seedA: integer("seed_a"),
+    seedB: integer("seed_b"),
+    /** Which period (day or week) after the first the match's duel window uses; may shift later when play runs late. */
+    periodIndex: integer("period_index").notNull(),
+    windowStartsAt: ts("window_starts_at").notNull(),
+    windowEndsAt: ts("window_ends_at").notNull(),
+    contestId: text("contest_id").references(() => contests.id, { onDelete: "set null" }),
+    winnerUserId: text("winner_user_id").references(() => user.id, { onDelete: "set null" }),
+    decidedBy: text("decided_by").$type<"score" | "seed" | "bye">(),
+    resolvedAt: ts("resolved_at"),
+  },
+  (t) => [uniqueIndex("bracket_matches_slot_uq").on(t.bracketId, t.round, t.slot), index("bracket_matches_contest_idx").on(t.contestId)],
+);
+
+export const leagues = pgTable(
+  "leagues",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    name: text("name").notNull(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    /** null = every league */
+    leagueFilter: text("league_filter").$type<League>(),
+    /** Calendar month "YYYY-MM" (New York) the schedule's Mondays come from. */
+    monthId: text("month_id").notNull(),
+    /** Monday 00:00 New York of the first week; the roster locks then. */
+    startsAt: ts("starts_at").notNull(),
+    /** Mondays in the schedule. */
+    weeks: integer("weeks").notNull(),
+    status: leagueStatusEnum("status").notNull().default("open"),
+    /** Set at lock: whether the last week is a playoff week. */
+    playoffs: boolean("playoffs"),
+    championUserId: text("champion_user_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    lockedAt: ts("locked_at"),
+    finalizedAt: ts("finalized_at"),
+  },
+  (t) => [index("leagues_status_idx").on(t.status), index("leagues_group_idx").on(t.groupId)],
+);
+
+export const leagueMembers = pgTable(
+  "league_members",
+  {
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => leagues.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    joinedAt: ts("joined_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.leagueId, t.userId] }), index("league_members_user_idx").on(t.userId)],
+);
+
+export const leagueMatches = pgTable(
+  "league_matches",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => leagues.id, { onDelete: "cascade" }),
+    stage: text("stage").$type<"regular" | "semi" | "final">().notNull(),
+    /** 0-based week in the schedule. */
+    week: integer("week").notNull(),
+    slot: integer("slot").notNull(),
+    userAId: text("user_a_id").references(() => user.id, { onDelete: "set null" }),
+    /** null on a regular match = bye for user A. */
+    userBId: text("user_b_id").references(() => user.id, { onDelete: "set null" }),
+    seedA: integer("seed_a"),
+    seedB: integer("seed_b"),
+    windowStartsAt: ts("window_starts_at").notNull(),
+    windowEndsAt: ts("window_ends_at").notNull(),
+    contestId: text("contest_id").references(() => contests.id, { onDelete: "set null" }),
+    resolved: boolean("resolved").notNull().default(false),
+    /** null once resolved = draw (regular) */
+    winnerUserId: text("winner_user_id").references(() => user.id, { onDelete: "set null" }),
+    /** Contest profit (final score - bankroll), written at resolution. */
+    profitA: bigint("profit_a", { mode: "number" }),
+    profitB: bigint("profit_b", { mode: "number" }),
+    resolvedAt: ts("resolved_at"),
+  },
+  (t) => [uniqueIndex("league_matches_slot_uq").on(t.leagueId, t.stage, t.week, t.slot), index("league_matches_contest_idx").on(t.contestId)],
 );
 
 /** Elo duel rating (start 1200, K = 32). Tier is derived from the rating, never stored. */

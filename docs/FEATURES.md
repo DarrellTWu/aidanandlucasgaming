@@ -10,8 +10,8 @@ Owner direction (2026-12-16): include every compelling structure these platforms
 |---|---|---|---|
 | **Head-to-head duels** | DFS H2H contests, "challenge a friend" | **Adopt (done)** | Challenge a friend or take an open challenge. Both get an identical contest bankroll for a window (tonight, the weekend, a week); best final bankroll wins. Duel rating (Elo) + record. ADR 0005. |
 | **Tournaments / GPPs** | DFS guaranteed prize pools, sportsbook "bet contests" | **Adopt (done)** | Many entrants, same contest bankroll, fixed window, ranked. Free entry. Prize = recognition/badges; top finishes in flagship tournaments feed the experience-prize program (Phase 3). |
-| **Knockout brackets** | Bracket tournaments, March-Madness style | **Adopt** | Tournament of daily/weekly duel rounds; winners advance. |
-| **Leagues with weekly matchups** | Season-long fantasy | **Adopt** | A group runs a season of weekly duels with standings + playoffs. Built from duels + groups. |
+| **Knockout brackets** | Bracket tournaments, March-Madness style | **Adopt** (built, ADR 0009) | Tournament of daily/weekly duel rounds; winners advance. |
+| **Leagues with weekly matchups** | Season-long fantasy | **Adopt** (built, ADR 0009) | A group runs a month of weekly duels with standings + playoffs. Built from duels + groups. |
 | **Survivor / eliminator pools** | NFL survivor pools | **Adopt (done, ADR 0006)** | Pick one team to win each week, can't reuse a team; one loss and you're out. Last one standing. |
 | **Pick'em / confidence pools** | Office pools, ESPN pick'em | **Adopt (done, ADR 0006)** | Pick every game of the slate; optionally rank picks by confidence. Calibration-friendly. |
 | **Player-prop pick'em ("more/less")** | PrizePicks/Underdog-style | **Adopt (done, ADR 0006)** | Pick 2–6 player over/unders as one entry; fixed multipliers. Fits our props work. |
@@ -75,4 +75,4 @@ Steps 1-4 are built (2026-12-16); step 5 has its engine built (UI pending, ADR 0
 3. Achievements + duel rating tiers + season recap.
 4. Survivor and pick'em (incl. prop pick'em).
 5. Same-game parlays, live betting, futures, teasers/round robins, close-bet.
-6. Knockout brackets, group leagues with weekly matchups and playoffs.
+6. Knockout brackets, group leagues with weekly matchups and playoffs (done, ADR 0009).

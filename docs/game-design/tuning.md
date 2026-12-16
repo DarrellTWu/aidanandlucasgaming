@@ -269,3 +269,22 @@ Code vs ADR/docs. The code is documented as truth in this folder. Resolved items
 | 3 | `docs/adr/0006-pools.md` | `status` includes `cancelled` | No code path sets `cancelled`; it is only treated as terminal | *decide*: keep reserved or implement (for example empty pools) |
 | 4 | ADR 0006 (Prop pick'em, Pick'em) | Ranked "over the pool"; pick'em entry implied from the start | Pick'em and prop pools accept entrants until `endsAt` (late joiners score 0 for earlier rounds); only survivor entry closes at first kickoff | *doc fix* in ADR if intended |
 | 5 | `docs/adr/0006-pools.md` / STATUS | Migration `0004_pools` | Social loops merged as migration 0005; STATUS notes about renumbering are stale | *doc fix* (STATUS updated) |
+
+## 13. Brackets and leagues (ADR 0009)
+
+| Knob | Current value | Location | Affects | Rationale | Signal to change | Mid-season risk |
+|---|---|---|---|---|---|---|
+| Bracket sizes | 4, 8, 16 | `BRACKET_SIZES` in `packages/core/src/tuning.ts` | Capacity choices in the create form | Powers of two keep trees tidy | Requests for 32 or odd sizes | Low (stored per bracket) |
+| Bracket minimum to start | 3 | `BRACKET_MIN_ENTRANTS` in `tuning.ts` | Start button, auto-start vs cancel | Two players is just a duel | Many cancelled brackets | Low |
+| Active brackets per creator | 3 | `MAX_ACTIVE_BRACKETS_PER_USER` in `tuning.ts` | Spam control | | Legit organisers blocked | Low |
+| Bracket cadence | NBA daily, NFL weekly | `cadenceForLeague` in `packages/core/src/brackets.ts` | Round window length | Matches sport schedules | Daily rounds too thin on light NBA days | Low (stored per bracket) |
+| Bracket start options | NBA next 3 days from tomorrow; NFL next 3 Mondays | `bracketStartOptions` in `brackets.ts` | Lead time for joining | | | Low |
+| Draw tiebreak | Higher seed advances | `bracketWinner` in `brackets.ts` | Draws (equal score, neither bet) | Rewards seeding | Many draws in practice | Low |
+| League minimum / maximum members | 2 / 16 | `LEAGUE_MIN_MEMBERS`, `LEAGUE_MAX_MEMBERS` in `tuning.ts` | Roster size | Round robin grows quadratically | | Low |
+| League playoff threshold and size | 4 members; top 4 | `LEAGUE_PLAYOFF_MIN_MEMBERS` in `tuning.ts`; `playoffSemis` in `leagues.ts` | Whether the last week is playoffs | Need 4 for semis | | Low |
+| League minimum weeks | 2 | `LEAGUE_MIN_WEEKS` in `tuning.ts` | Which months can host a league | One regular week plus playoffs | | Low |
+| Semifinal length | 3 days (Mon-Wed), final Thu-Sun | `LEAGUE_SEMI_DAYS` in `tuning.ts`; `playoffWindows` in `leagues.ts` | Playoff windows | Fits both rounds in the last week | | Low |
+| Active leagues per group | 1 | `MAX_ACTIVE_LEAGUES_PER_GROUP` in `tuning.ts` | Spam control | | | Low |
+| League standings order | Wins, fewer losses, draws, profit, hash | `leagueStandings` in `leagues.ts` | Playoff seeding and champion without playoffs | | Byes feel unfair | Low |
+| Seed tiebreak | Hash of (bracket or league id, user id) | `tiebreakHash` in `brackets.ts` | Equal ratings and tied standings | Stable "random" | | Low |
+| Create/join rate limits | Reuse contest create (10/hour) and join (30/10 min) policies | `POLICIES.contestCreate`, `contestJoin` in `apps/web/src/server/rate-limit.ts` | Form abuse | | | Low |

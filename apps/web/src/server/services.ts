@@ -32,7 +32,9 @@ import {
   recordInviteSignup,
   schema,
   settleBet as dbSettleBet,
+  tickBrackets,
   tickContests,
+  tickLeagues,
   tickPools,
   upsertEventsWithMarkets,
   type Db,
@@ -44,7 +46,9 @@ import { settleFutures, syncFutures } from "./futures-services";
 import { slipSchema } from "../lib/schemas";
 import {
   grantAchievementsFor,
+  recordBracketChampion,
   recordContestOutcomes,
+  recordLeagueChampion,
   recordGroupJoin,
   recordSettlements,
   verifyTailOrigin,
@@ -489,7 +493,7 @@ const inFlight = new WeakMap<object, Promise<void>>();
 
 /**
  * Sync odds (if the last sync is older than 2 minutes), settle open bets, create flagship
- * tournaments, then advance contests (expire duels, go live, finalize), then create system pools,
+ * tournaments, then advance contests (expire duels, go live, finalize), then brackets and leagues (advance winners, create match duels), then create system pools,
  * grade pool picks and finalize pools.
  * Concurrent callers share one in-flight run (in-process lock).
  */
@@ -513,6 +517,15 @@ export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
       } catch (e) {
         console.error("[tick] contest follow-ups failed", e);
       }
+    }
+    // Bracket rounds and league weeks build on finalized duels, so they run right after contests.
+    try {
+      const brackets = await tickBrackets(db, now);
+      for (const f of brackets.finalized) await recordBracketChampion(db, f.bracketId, f.championUserId, now);
+      const leagues = await tickLeagues(db, now);
+      for (const f of leagues.finalized) await recordLeagueChampion(db, f.leagueId, f.championUserId, now);
+    } catch (e) {
+      console.error("[tick] brackets/leagues failed", e);
     }
     await ensureSystemPools(db, now);
     await refreshStartedEvents(db, provider, now);

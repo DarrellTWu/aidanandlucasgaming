@@ -624,6 +624,10 @@ function describeActivity(a: ActivityRow): { headline: string; href: string | nu
     }
     case "group_join":
       return { headline: `joined ${str("groupName") || "a group"}`, href: `/groups/${str("groupId")}`, achievementId: null };
+    case "bracket_champion":
+      return { headline: `won the ${str("name")} bracket (${num("entrants")} players)`, href: `/brackets/${str("bracketId")}`, achievementId: null };
+    case "league_champion":
+      return { headline: `won the ${str("name")} league`, href: `/leagues/${str("leagueId")}`, achievementId: null };
   }
 }
 

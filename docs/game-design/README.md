@@ -9,6 +9,7 @@ Binding guardrails live in [`../PRINCIPLES.md`](../PRINCIPLES.md): no real money
 | [economy.md](economy.md) | Coins: sources, sinks, season start, daily allowance and backfill, contest bankrolls, ledger, rounding. Worked examples. |
 | [betting.md](betting.md) | Bet types, slip rules and error codes, grading, odds source and simulated pricing, what is not supported. |
 | [leaderboards-and-ranking.md](leaderboards-and-ranking.md) | Leaderboards hub (profit and skill x week / month / year x scope): formulas, minimums, ties, exclusions, calibration data. |
+| [brackets-and-leagues.md](brackets-and-leagues.md) | Knockout brackets and group leagues built from duels. |
 | [contests.md](contests.md) | Duels (Elo, tiers, matchmaking) and tournaments (flagship and group). |
 | [pools.md](pools.md) | Survivor, pick'em, prop pick'em: rules, windows, scoring, finalization. |
 | [social-and-progression.md](social-and-progression.md) | Groups, referrals, profiles, shareable bets, follows, tail/fade, reactions, activity feed, the 12 achievements, season recap. |

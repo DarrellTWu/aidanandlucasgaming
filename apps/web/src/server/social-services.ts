@@ -15,7 +15,9 @@ import {
   canViewBet,
   getAchievementFacts,
   getBetWithLegs,
+  getBracketDetail,
   getContestOutcome,
+  getLeagueDetail,
   getEventsByIds,
   getSelectionsWithContext,
   grantAchievements,
@@ -147,6 +149,36 @@ export async function recordContestOutcomes(db: Db, contestId: string, now: Date
     }
   }
   for (const e of c.entries) await grantAchievementsFor(db, e.userId, now);
+}
+
+/** Feed item for a knockout bracket's champion. Idempotent per bracket. */
+export async function recordBracketChampion(db: Db, bracketId: string, championUserId: string, now: Date): Promise<void> {
+  const d = await getBracketDetail(db, bracketId);
+  if (!d) return;
+  await recordActivity(db, {
+    actorId: championUserId,
+    kind: "bracket_champion",
+    key: `bracket:${bracketId}`,
+    groupId: d.bracket.groupId,
+    payload: { bracketId, name: d.bracket.name, entrants: d.entrants.length },
+    occurredAt: d.bracket.finalizedAt ?? now,
+  });
+  await grantAchievementsFor(db, championUserId, now);
+}
+
+/** Feed item for a group league's champion. Idempotent per league. */
+export async function recordLeagueChampion(db: Db, leagueId: string, championUserId: string, now: Date): Promise<void> {
+  const d = await getLeagueDetail(db, leagueId);
+  if (!d) return;
+  await recordActivity(db, {
+    actorId: championUserId,
+    kind: "league_champion",
+    key: `league:${leagueId}`,
+    groupId: d.league.groupId,
+    payload: { leagueId, name: d.league.name, members: d.members.length },
+    occurredAt: d.league.finalizedAt ?? now,
+  });
+  await grantAchievementsFor(db, championUserId, now);
 }
 
 /** Feed item for a (new) group member. Idempotent per (group, user). */

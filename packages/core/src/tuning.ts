@@ -141,3 +141,22 @@ export const LIVE_MAX_QUOTE_AGE_MS = 5_000;
 export const CLOSE_MARGIN = 0.05;
 export const CLOSE_PROB_MIN = 0.01;
 export const CLOSE_PROB_MAX = 0.99;
+
+// --- Brackets and leagues (ADR 0009) -----------------------------------------------------------
+/** Allowed bracket capacities. */
+export const BRACKET_SIZES = [4, 8, 16] as const;
+/** Fewest entrants a bracket can start with (below this it is cancelled). */
+export const BRACKET_MIN_ENTRANTS = 3;
+/** Open/live brackets one player can run at once. */
+export const MAX_ACTIVE_BRACKETS_PER_USER = 3;
+/** Fewest members a league can start with. */
+export const LEAGUE_MIN_MEMBERS = 2;
+export const LEAGUE_MAX_MEMBERS = 16;
+/** Members needed for the last week to be a playoff week. */
+export const LEAGUE_PLAYOFF_MIN_MEMBERS = 4;
+/** Fewest Mondays (weeks) a league schedule needs. */
+export const LEAGUE_MIN_WEEKS = 2;
+/** Playoff week: semifinals run this many days from Monday, then the final runs the rest of the week. */
+export const LEAGUE_SEMI_DAYS = 3;
+/** Active (open/live) leagues one group can run at once. */
+export const MAX_ACTIVE_LEAGUES_PER_GROUP = 1;

@@ -20,7 +20,7 @@ _Last updated: 2026-12-16 by the project-lead agent._
 - Lazy in-request odds sync/settlement; production should hit `/api/cron/tick` every minute or two (Vercel cron).
 - Migrations folder path assumes the web app runs with cwd `apps/web` (override with `MIGRATIONS_DIR`) — verify on first deploy.
 
-- Contests gaps: no knockout brackets / weekly-matchup leagues yet; no notifications for challenges; duel/contest names are auto-generated; flagship tournament prizes await the Phase 3 prize program; a contest finalizes at `endsAt` once its bets settle (it never waits on games nobody bet on; ADR 0005).
+- Contests gaps: knockout brackets and monthly group leagues are built (ADR 0009; achievements for them not yet); no notifications for challenges; duel/contest names are auto-generated; flagship tournament prizes await the Phase 3 prize program; a contest finalizes at `endsAt` once its bets settle (it never waits on games nobody bet on; ADR 0005).
 - Pools gaps: no survivor re-buy/second-chance, no pool invites outside groups, no notifications, prop entries are one per round and freeze at the first game, no pool-based badges yet. Migration 0004 (`pools`).
 
 ## Design

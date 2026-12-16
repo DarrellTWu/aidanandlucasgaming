@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { coins, statusText } from "@/components/contest-cards";
 import { AcceptButton, BetInContestButton, DeclineButton, JoinContestButton } from "@/components/contest-forms";
 import { getContestPage } from "@/lib/data";
+import { getContestParent } from "@/lib/bracket-data";
 import { statusLabel } from "@/lib/bet-status";
 import { formatOdds } from "@/lib/odds-math";
 import type { ContestBetView } from "@/lib/types";
@@ -50,11 +51,17 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
   const isDuel = c.kind === "duel";
   const back = isDuel ? { href: "/contests/duels", label: "Duels" } : { href: "/contests", label: "Tournaments" };
   const [first, second] = c.standings;
+  const parent = isDuel ? await getContestParent(c.id) : null;
 
   return (
     <div className="space-y-6">
       <header>
         <Link href={back.href} className="inline-flex min-h-11 items-center text-sm font-bold text-accent hover:underline">&larr; {back.label}</Link>
+        {parent && (
+          <p className="text-sm font-bold text-muted">
+            Part of <Link href={parent.href} className="text-accent underline">{parent.label}</Link>
+          </p>
+        )}
         <h1 className="text-3xl leading-tight">{c.name}</h1>
         <div className="mt-2 flex flex-wrap gap-1.5">
           <Chip tone="yellow">{c.leaguesLabel}</Chip>
