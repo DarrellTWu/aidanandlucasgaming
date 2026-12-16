@@ -9,7 +9,6 @@ Decisions should be checked against these. When engagement and user wellbeing co
 
 ## Design commitments
 - **It must be winnable.** Bankroll resets/seasons so a bad stretch never permanently locks someone out. Leaderboard seasons give everyone a fresh start.
-- **Skill over luck over time.** Rank by a mix of profit and calibration so long-shot lottery wins don't dominate forever.
 - **Fun first.** The wild bets (parlays, props, same-game parlays) are the point; they must feel great, with realistic odds and slips.
 - **Social.** Friends, groups, rivalries, and public track records are core, not an add-on.
 - **Transparent economics:** simple subscription, clear pricing, easy cancel.
