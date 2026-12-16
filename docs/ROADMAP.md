@@ -20,6 +20,14 @@
 - All-time, weekly, sport-specific leaderboards
 - Friends & private groups, shareable slips
 
+## Phase 2b — Competitions & social loops (see FEATURES.md)
+- Contests engine (ADR 0005): head-to-head duels with ratings/tiers, tournaments, group tournaments
+- Tail/fade, activity feed, reactions, follow top players
+- Achievements, season recap, duel tiers
+- Survivor, pick'em/confidence pools, prop pick'em
+- Same-game parlays, live betting, futures, teasers/round robins, close-bet
+- Knockout brackets, group leagues with weekly matchups + playoffs
+
 ## Phase 3 — Business & prizes
 - Free tier + flat subscription billing
 - Prize program for leaderboard leaders (experiences, player meetups)
