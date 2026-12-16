@@ -8,7 +8,7 @@ _Last updated: 2026-12-16 by the project-lead agent._
 - **In progress (Phase 2):** groups/private leagues with invite links + referral tracking, public profiles, shareable bet pages; mobile tab bar; dev seed data.
 
 ## Known gaps
-- No rate limiting on auth or bet placement; no email verification.
+- Rate limiting is in-memory token buckets (`apps/web/src/server/rate-limit.ts`): **per process**, so on serverless/multi-instance hosting limits are looser and reset on cold start. Swap in a Redis/Upstash `RateLimiter` before scaling out. No email verification.
 - Lazy in-request odds sync/settlement; production should hit `/api/cron/tick` every minute or two (Vercel cron).
 - Migrations folder path assumes the web app runs with cwd `apps/web` (override with `MIGRATIONS_DIR`) — verify on first deploy.
 

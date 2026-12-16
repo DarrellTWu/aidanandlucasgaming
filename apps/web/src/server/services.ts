@@ -1,4 +1,6 @@
 import {
+  MAX_PARLAY_LEGS,
+  MIN_STAKE,
   dayIdFor,
   gradeLeg,
   noVigProbabilities,
@@ -27,6 +29,7 @@ import {
 } from "@alg/db";
 import type { OddsProvider } from "@alg/odds";
 import { inArray } from "drizzle-orm";
+import { slipSchema } from "../lib/schemas";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const SYNC_STALE_MS = 2 * 60 * 1000;
@@ -150,12 +153,35 @@ const fail = (errors: SlipError[]): PlaceBetResult => ({
   message: errors.map((e) => e.message).join(" "),
 });
 
+/** Maps a malformed slip to the closest structured SlipErrors (the schema itself carries no codes). */
+function slipIssues(slip: SlipRequest): SlipError[] {
+  const errors: SlipError[] = [];
+  const stake = (slip as { stake?: unknown })?.stake;
+  const legs = (slip as { legs?: unknown })?.legs;
+  if (typeof stake !== "number" || !Number.isInteger(stake)) {
+    errors.push({ code: "stake_not_integer", message: "Stake must be a whole number of coins." });
+  } else if (stake < MIN_STAKE) {
+    errors.push({ code: "stake_too_low", message: `Minimum stake is ${MIN_STAKE} coins.`, min: MIN_STAKE });
+  }
+  if (!Array.isArray(legs) || legs.length === 0) errors.push({ code: "no_legs", message: "Add at least one selection." });
+  else if (legs.length > MAX_PARLAY_LEGS) {
+    errors.push({ code: "too_many_legs", message: `A slip can have at most ${MAX_PARLAY_LEGS} legs.`, max: MAX_PARLAY_LEGS });
+  }
+  if (errors.length === 0) errors.push({ code: "selection_not_found", message: "Invalid bet slip.", selectionId: "" });
+  return errors;
+}
+
 export async function placeBetForUser(
   db: Db,
   userId: string,
   slip: SlipRequest,
   now: Date,
 ): Promise<PlaceBetResult> {
+  // Defence in depth: callers parse with zod first, but the service must not trust its input either.
+  const parsed = slipSchema.safeParse(slip);
+  if (!parsed.success) return fail(slipIssues(slip));
+  slip = parsed.data;
+
   const seasonId = seasonIdFor(now);
   const dayId = dayIdFor(now);
 
@@ -184,11 +210,21 @@ export async function placeBetForUser(
   const events = new Map<string, SportEvent>();
   for (const c of contexts) events.set(c.event.id, toSportEvent(c.event));
 
+  // The event a leg belongs to is derived from the stored selection, never from the client. A client
+  // eventId that disagrees is rejected (otherwise it could dodge the one-per-event and started checks).
+  const mismatched = slip.legs.filter((l) => {
+    const ctx = ctxById.get(l.selectionId);
+    return ctx !== undefined && ctx.event.id !== l.eventId;
+  });
+  if (mismatched.length > 0) {
+    return fail(mismatched.map((l) => ({ code: "selection_not_found" as const, message: "Selection not found.", selectionId: l.selectionId })));
+  }
+
   const legs: BetLegInput[] = slip.legs.map((l) => {
     const ctx = ctxById.get(l.selectionId);
     return {
       selectionId: l.selectionId,
-      eventId: l.eventId,
+      eventId: ctx?.event.id ?? l.eventId,
       marketType: ctx?.market.type ?? "moneyline",
       side: ctx?.selection.side ?? "home",
       americanOdds: l.americanOdds,

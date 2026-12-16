@@ -25,7 +25,10 @@ export function BetCard({ bet }: { bet: BetView }) {
       <div className="flex items-center justify-between gap-2">
         <div className="text-sm font-medium">{isParlay ? `Parlay (${bet.legs.length} legs)` : "Single"}</div>
         <div className="flex items-center gap-2">
-          <ShareButton path={`/bet/${bet.id}`} title={isParlay ? "Check out my parlay" : "Check out my bet"} />
+          {/* Open bets are private (404 for everyone else), so only offer sharing once settled. */}
+          {bet.status !== "open" && (
+            <ShareButton path={`/bet/${bet.id}`} title={isParlay ? "Check out my parlay" : "Check out my bet"} />
+          )}
           <StatusBadge status={bet.status} />
         </div>
       </div>

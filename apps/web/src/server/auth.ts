@@ -19,10 +19,38 @@ function resolveSecret(): string {
   return DEV_SECRET;
 }
 
+function resolveBaseUrl(): string | undefined {
+  const url = process.env.BETTER_AUTH_URL;
+  if (url) return url;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("BETTER_AUTH_URL must be set in production (it also defines the trusted origin).");
+  }
+  return undefined;
+}
+
 function create() {
+  const baseURL = resolveBaseUrl();
+  const isProd = process.env.NODE_ENV === "production";
   return betterAuth({
     secret: resolveSecret(),
-    baseURL: process.env.BETTER_AUTH_URL,
+    baseURL,
+    // CSRF/origin checks: only the configured site origin may call the auth API from a browser.
+    trustedOrigins: baseURL ? [new URL(baseURL).origin] : undefined,
+    advanced: {
+      useSecureCookies: isProd,
+      defaultCookieAttributes: { httpOnly: true, sameSite: "lax", secure: isProd },
+    },
+    // Better Auth's own limiter (per-process memory by default); our edge limiter in the route
+    // handler adds an IP bucket in front. Tight caps on credential endpoints.
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 60,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 5 },
+        "/sign-up/email": { window: 3600, max: 5 },
+      },
+    },
     database: drizzleAdapter(getDb(), {
       provider: "pg",
       schema: {
@@ -32,7 +60,12 @@ function create() {
         verification: schema.verification,
       },
     }),
-    emailAndPassword: { enabled: true, requireEmailVerification: false, minPasswordLength: 8 },
+    emailAndPassword: {
+      enabled: true,
+      requireEmailVerification: false,
+      minPasswordLength: 8,
+      maxPasswordLength: 128,
+    },
     user: {
       additionalFields: {
         displayName: { type: "string", required: true },

@@ -169,7 +169,7 @@ export function MobileSlipBar({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="lg:hidden">
       {!mobileOpen && (
-        <div className="fixed inset-x-0 bottom-14 z-40 border-t border-line bg-surface p-3 sm:bottom-0">
+        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 border-t border-line bg-surface p-3 sm:bottom-0">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
