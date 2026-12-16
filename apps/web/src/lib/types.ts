@@ -38,6 +38,11 @@ export interface BetView {
 export interface LeaderboardRow {
   userId: string;
   displayName: string;
+  balance: number;
+  openStakes: number;
+  /** Coins granted this season (start bankroll + daily allowances) */
+  granted: number;
+  /** balance + openStakes - granted */
   profit: number;
   settledBets: number;
 }

@@ -6,7 +6,7 @@ export interface LeaderboardRow {
   displayName: string;
   balance: number;
   openStakes: number;
-  rebuys: number;
+  granted: number;
   settledBets: number;
 }
 
@@ -16,15 +16,15 @@ export async function getLeaderboardRows(db: Db, seasonId: string): Promise<Lead
     select
       u.id as "userId",
       u.display_name as "displayName",
-      w.balance::int as "balance",
-      coalesce(sum(b.stake) filter (where b.status = 'open'), 0)::int as "openStakes",
-      w.rebuys::int as "rebuys",
+      w.balance::float8 as "balance",
+      coalesce(sum(b.stake) filter (where b.status = 'open'), 0)::float8 as "openStakes",
+      w.granted::float8 as "granted",
       (count(b.id) filter (where b.status in ('won','lost','push')))::int as "settledBets"
     from wallets w
     join "user" u on u.id = w.user_id
     left join bets b on b.wallet_id = w.id
     where w.season_id = ${seasonId}
-    group by u.id, u.display_name, w.id, w.balance, w.rebuys
+    group by u.id, u.display_name, w.id, w.balance, w.granted
     order by u.display_name
   `);
   // postgres-js returns the rows array directly; PGlite returns { rows }.

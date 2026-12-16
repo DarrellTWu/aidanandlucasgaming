@@ -36,7 +36,7 @@ Dependency direction: `web → db, odds, core`; `db → core` (types only); `odd
 
 - **User** — account; age-gated (18+ attestation at sign-up for MVP).
 - **Season** — a calendar month. Every user gets a fresh **wallet** per season.
-- **Wallet** — play-money balance for one (user, season). Balance changes only through **ledger entries** (append-only): `season_grant`, `bet_stake`, `bet_payout`, `bet_refund`, `rebuy`. The balance is a cached sum and must always equal the ledger sum.
+- **Wallet** — play-money balance for one (user, season). Balance changes only through **ledger entries** (append-only): `season_grant`, `bet_stake`, `bet_payout`, `bet_refund`, `daily_topup`. The wallet also stores `granted` (total coins granted this season) and `lastTopUpDay`; `getWalletForDay` credits the fixed daily allowance (1,000/day, New York days; missed days accrue; mid-season joiners are backfilled) as `daily_topup` entries. The balance is a cached sum and must always equal the ledger sum.
 - **Event** — a sporting fixture (league, home/away, start time, status, final score).
 - **Market** — a priced proposition on an event: `moneyline`, `spread`, `total` (MVP). Has **selections** with American odds and (for spread/total) a line.
 - **Bet** — a slip of one or more **legs** (each leg = a selection at locked odds/line). Single = 1 leg, parlay = 2+ legs. Status: `open → won | lost | push | void`.

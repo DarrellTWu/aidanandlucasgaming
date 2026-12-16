@@ -1,7 +1,7 @@
 CREATE TYPE "public"."bet_status" AS ENUM('open', 'won', 'lost', 'push', 'void');--> statement-breakpoint
 CREATE TYPE "public"."event_status" AS ENUM('scheduled', 'live', 'final', 'cancelled');--> statement-breakpoint
 CREATE TYPE "public"."league" AS ENUM('NFL', 'NBA');--> statement-breakpoint
-CREATE TYPE "public"."ledger_kind" AS ENUM('season_grant', 'bet_stake', 'bet_payout', 'bet_refund', 'rebuy');--> statement-breakpoint
+CREATE TYPE "public"."ledger_kind" AS ENUM('season_grant', 'bet_stake', 'bet_payout', 'bet_refund', 'daily_topup');--> statement-breakpoint
 CREATE TYPE "public"."leg_result" AS ENUM('won', 'lost', 'push', 'void');--> statement-breakpoint
 CREATE TYPE "public"."market_status" AS ENUM('open', 'suspended', 'settled');--> statement-breakpoint
 CREATE TYPE "public"."market_type" AS ENUM('moneyline', 'spread', 'total');--> statement-breakpoint
@@ -40,10 +40,10 @@ CREATE TABLE "bets" (
 	"user_id" text NOT NULL,
 	"wallet_id" text NOT NULL,
 	"season_id" text NOT NULL,
-	"stake" integer NOT NULL,
-	"potential_payout" integer NOT NULL,
+	"stake" bigint NOT NULL,
+	"potential_payout" bigint NOT NULL,
 	"status" "bet_status" DEFAULT 'open' NOT NULL,
-	"payout" integer,
+	"payout" bigint,
 	"placed_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"settled_at" timestamp with time zone,
 	CONSTRAINT "bets_stake_pos" CHECK ("bets"."stake" > 0)
@@ -65,7 +65,7 @@ CREATE TABLE "ledger_entries" (
 	"id" text PRIMARY KEY NOT NULL,
 	"wallet_id" text NOT NULL,
 	"kind" "ledger_kind" NOT NULL,
-	"amount" integer NOT NULL,
+	"amount" bigint NOT NULL,
 	"bet_id" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -126,8 +126,9 @@ CREATE TABLE "wallets" (
 	"id" text PRIMARY KEY NOT NULL,
 	"user_id" text NOT NULL,
 	"season_id" text NOT NULL,
-	"balance" integer NOT NULL,
-	"rebuys" integer DEFAULT 0 NOT NULL,
+	"balance" bigint NOT NULL,
+	"granted" bigint NOT NULL,
+	"last_top_up_day" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "wallets_user_season_uq" UNIQUE("user_id","season_id"),
 	CONSTRAINT "wallets_balance_nonneg" CHECK ("wallets"."balance" >= 0)

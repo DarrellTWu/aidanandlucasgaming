@@ -59,10 +59,12 @@ export interface FinalScore {
 }
 
 // --- Economy constants (see docs/adr/0002-bankroll-and-ranking.md) ---
-export const SEASON_GRANT = 10_000;
+/** Coins every player holds on the first day of a season. */
+export const SEASON_START_BANKROLL = 10_000;
+/** Fixed coins granted to every player for each subsequent calendar day of the season. */
+export const DAILY_ALLOWANCE = 1_000;
+/** Days and seasons are cut at midnight in this timezone. */
+export const BOOK_TIMEZONE = "America/New_York";
 export const MIN_STAKE = 10;
-export const MAX_STAKE = 1_000;
 export const MAX_PARLAY_LEGS = 10;
-export const MAX_PAYOUT = 100_000;
-export const REBUY_THRESHOLD = 100;
 export const LEADERBOARD_MIN_SETTLED_BETS = 10;

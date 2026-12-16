@@ -37,9 +37,9 @@ describe("payout", () => {
     expect(potentialPayout(10, [{ americanOdds: 150 }])).toBe(25);
     expect(potentialPayout(15, [{ americanOdds: -110 }])).toBe(28); // 28.63
   });
-  it("caps at MAX_PAYOUT", () => {
+  it("is uncapped", () => {
     const legs = Array(10).fill({ americanOdds: 500 });
-    expect(potentialPayout(1000, legs)).toBe(100_000);
+    expect(potentialPayout(1000, legs)).toBe(60_466_176_000);
   });
 });
 
@@ -54,7 +54,7 @@ describe("validateSlip", () => {
   it("stake errors", () => {
     expect(codes(base({ stake: 10.5 }))).toEqual(["stake_not_integer"]);
     expect(codes(base({ stake: 9 }))).toEqual(["stake_too_low"]);
-    expect(codes(base({ stake: 1001, balance: 5000 }))).toEqual(["stake_too_high"]);
+    expect(validateSlip(base({ stake: 5000, balance: 5000 }))).toEqual({ ok: true }); // no max stake
     expect(codes(base({ stake: 100, balance: 99 }))).toEqual(["insufficient_balance"]);
     expect(codes(base({ stake: NaN }))).toEqual(["stake_not_integer"]);
   });

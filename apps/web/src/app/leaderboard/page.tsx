@@ -42,8 +42,9 @@ export default async function LeaderboardPage() {
         <p className="mt-1 text-sm text-muted">{lb.seasonLabel} season</p>
       </header>
       <p className="rounded-lg border border-line bg-surface p-4 text-sm text-muted">
-        Rankings are by profit in coins for the month, including any rebuys (rebuys are subtracted, so they never help).
-        You need at least {lb.minSettledBets} settled bets to be ranked. Every month is a fresh start.
+        Profit = balance + open stakes &minus; coins granted. Coins granted include the 10,000 you start the month with and
+        the 1,000 added each day, so everyone is measured against the same allowance and daily coins never count as
+        winnings. You need at least {lb.minSettledBets} settled bets to be ranked. Every month is a fresh start.
       </p>
       <section aria-labelledby="ranked">
         <h2 id="ranked" className="mb-2 text-sm font-semibold">Ranked</h2>

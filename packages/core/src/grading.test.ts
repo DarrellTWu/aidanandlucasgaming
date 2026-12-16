@@ -61,9 +61,9 @@ describe("settleBet", () => {
     expect(settleBet(100, [r("push"), r("void")])).toEqual({ status: "push", payout: 100 });
     expect(settleBet(100, [r("void"), r("void")])).toEqual({ status: "void", payout: 100 });
   });
-  it("caps payout", () => {
+  it("payout is uncapped", () => {
     const legs = Array(10).fill(r("won", 500));
-    expect(settleBet(1000, legs).payout).toBe(100_000);
+    expect(settleBet(1000, legs).payout).toBe(60_466_176_000);
   });
   it("throws on missing results", () => {
     expect(() => settleBet(100, [r("won"), { americanOdds: 100 } as never])).toThrow();

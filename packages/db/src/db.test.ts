@@ -1,14 +1,13 @@
-import { SEASON_GRANT } from "@alg/core";
+import { DAILY_ALLOWANCE, SEASON_START_BANKROLL as SEASON_GRANT } from "@alg/core";
 import type { Market, SportEvent } from "@alg/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   InsufficientBalanceError,
-  RebuyNotAllowedError,
   checkLedgerIntegrity,
   createDb,
   getLeaderboardRows,
-  getOrCreateWallet,
+  getWalletForDay,
   getSelectionsWithContext,
   getWalletWithOpenStakes,
   listBetsForUser,
@@ -17,7 +16,6 @@ import {
   listUpcomingEvents,
   migrate,
   placeBet,
-  rebuy,
   schema,
   settleBet,
   upsertEventsWithMarkets,
@@ -25,6 +23,8 @@ import {
 } from "./index";
 
 const SEASON = "2026-12";
+const DAY1 = "2026-12-01";
+const getOrCreateWallet = (d: Db, u: string, s: string) => getWalletForDay(d, u, s, DAY1);
 let db: Db;
 
 async function addUser(id: string) {
@@ -77,7 +77,7 @@ const leg = (selectionId = "s1") => ({
 });
 
 const place = (userId: string, stake: number) =>
-  placeBet(db, { userId, seasonId: SEASON, stake, potentialPayout: stake * 2, legs: [leg()] });
+  placeBet(db, { userId, seasonId: SEASON, dayId: DAY1, stake, potentialPayout: stake * 2, legs: [leg()] });
 
 beforeEach(async () => {
   db = createDb("pglite:memory");
@@ -89,15 +89,91 @@ beforeEach(async () => {
 describe("wallets", () => {
   it("creates once, idempotently, even concurrently", async () => {
     const [a, b, c] = await Promise.all([
-      getOrCreateWallet(db, "u1", SEASON),
-      getOrCreateWallet(db, "u1", SEASON),
-      getOrCreateWallet(db, "u1", SEASON),
+      getWalletForDay(db, "u1", SEASON, DAY1),
+      getWalletForDay(db, "u1", SEASON, DAY1),
+      getWalletForDay(db, "u1", SEASON, DAY1),
     ]);
     expect(a.balance).toBe(SEASON_GRANT);
+    expect(a.granted).toBe(SEASON_GRANT);
+    expect(a.lastTopUpDay).toBe(DAY1);
     expect(new Set([a.id, b.id, c.id]).size).toBe(1);
     const ledger = await db.select().from(schema.ledgerEntries);
     expect(ledger).toHaveLength(1);
     expect(ledger[0]).toMatchObject({ kind: "season_grant", amount: SEASON_GRANT });
+  });
+});
+
+describe("daily allowance", () => {
+  const topups = () => db.select().from(schema.ledgerEntries).where(eq(schema.ledgerEntries.kind, "daily_topup"));
+
+  it("credits the fixed allowance once per day, regardless of balance", async () => {
+    await getWalletForDay(db, "u1", SEASON, DAY1);
+    await place("u1", 9_000); // low balance must not change the amount
+    const d2 = await Promise.all([1, 2, 3].map(() => getWalletForDay(db, "u1", SEASON, "2026-12-02")));
+    expect(d2.every((w) => w.id === d2[0]!.id)).toBe(true);
+    let w = (await getWalletWithOpenStakes(db, "u1", SEASON))!;
+    expect(w.balance).toBe(SEASON_GRANT - 9_000 + DAILY_ALLOWANCE);
+    expect(w.granted).toBe(SEASON_GRANT + DAILY_ALLOWANCE);
+    expect(w.lastTopUpDay).toBe("2026-12-02");
+    expect(await topups()).toHaveLength(1);
+    await getWalletForDay(db, "u1", SEASON, "2026-12-02");
+    expect(await topups()).toHaveLength(1);
+
+    // a rich player gets the same allowance
+    await db.update(schema.wallets).set({ balance: 50_000 + SEASON_GRANT - 9_000 + DAILY_ALLOWANCE }).where(eq(schema.wallets.id, w.id));
+    await db.insert(schema.ledgerEntries).values({ walletId: w.id, kind: "bet_payout", amount: 50_000 });
+    await getWalletForDay(db, "u1", SEASON, "2026-12-03");
+    w = (await getWalletWithOpenStakes(db, "u1", SEASON))!;
+    expect(w.granted).toBe(SEASON_GRANT + 2 * DAILY_ALLOWANCE);
+    expect(w.balance).toBe(SEASON_GRANT - 9_000 + 2 * DAILY_ALLOWANCE + 50_000);
+    expect(await checkLedgerIntegrity(db, w.id)).toBe(true);
+  });
+
+  it("missed days accrue as one entry", async () => {
+    await getWalletForDay(db, "u1", SEASON, DAY1);
+    const w = await getWalletForDay(db, "u1", SEASON, "2026-12-08");
+    expect(w.granted).toBe(SEASON_GRANT + 7 * DAILY_ALLOWANCE);
+    expect(w.balance).toBe(w.granted);
+    expect(await topups()).toMatchObject([{ amount: 7 * DAILY_ALLOWANCE }]);
+    expect(await checkLedgerIntegrity(db, w.id)).toBe(true);
+  });
+
+  it("mid-season joiner is backfilled to the same total as everyone else", async () => {
+    await addUser("u2");
+    const early = await getWalletForDay(db, "u1", SEASON, DAY1);
+    const late = await getWalletForDay(db, "u2", SEASON, "2026-12-10");
+    expect(late.balance).toBe(SEASON_GRANT + 9 * DAILY_ALLOWANCE);
+    expect(late.granted).toBe(late.balance);
+    const entries = await db.select().from(schema.ledgerEntries).where(eq(schema.ledgerEntries.walletId, late.id));
+    expect(entries.map((e) => [e.kind, e.amount]).sort()).toEqual(
+      [["season_grant", SEASON_GRANT], ["daily_topup", 9 * DAILY_ALLOWANCE]].sort(),
+    );
+    const caughtUp = await getWalletForDay(db, "u1", SEASON, "2026-12-10");
+    expect(caughtUp.granted).toBe(late.granted);
+    expect(caughtUp.id).toBe(early.id);
+    expect(await checkLedgerIntegrity(db, late.id)).toBe(true);
+    expect(await checkLedgerIntegrity(db, early.id)).toBe(true);
+  });
+
+  it("placeBet applies the day's allowance", async () => {
+    await getWalletForDay(db, "u1", SEASON, DAY1);
+    await placeBet(db, { userId: "u1", seasonId: SEASON, dayId: "2026-12-03", stake: 100, potentialPayout: 200, legs: [leg()] });
+    const w = await getWalletWithOpenStakes(db, "u1", SEASON);
+    expect(w?.granted).toBe(SEASON_GRANT + 2 * DAILY_ALLOWANCE);
+    expect(w?.balance).toBe(SEASON_GRANT + 2 * DAILY_ALLOWANCE - 100);
+    expect(await checkLedgerIntegrity(db, w!.id)).toBe(true);
+  });
+
+  it("rejects a day outside the season", async () => {
+    await expect(getWalletForDay(db, "u1", SEASON, "2027-01-01")).rejects.toThrow(RangeError);
+  });
+
+  it("supports payouts beyond 32 bits", async () => {
+    const bet = await place("u1", 100);
+    await settleBet(db, { betId: bet.id, legResults: [], status: "won", payout: 5_000_000_000 });
+    const w = await getWalletWithOpenStakes(db, "u1", SEASON);
+    expect(w?.balance).toBe(SEASON_GRANT - 100 + 5_000_000_000);
+    expect(await checkLedgerIntegrity(db, w!.id)).toBe(true);
   });
 });
 
@@ -165,25 +241,6 @@ describe("settleBet", () => {
   });
 });
 
-describe("rebuy", () => {
-  it("is guarded by balance + open stakes < threshold", async () => {
-    const w = await getOrCreateWallet(db, "u1", SEASON);
-    await expect(rebuy(db, w.id)).rejects.toBeInstanceOf(RebuyNotAllowedError);
-
-    // lose almost everything, with a lingering open stake keeping us ineligible
-    const big = await place("u1", 1000);
-    await db.update(schema.wallets).set({ balance: 50 }).where(eq(schema.wallets.id, w.id));
-    await expect(rebuy(db, w.id)).rejects.toBeInstanceOf(RebuyNotAllowedError); // 50 + 1000
-
-    await settleBet(db, { betId: big.id, legResults: [], status: "lost", payout: 0 });
-    const after = await rebuy(db, w.id);
-    expect(after.balance).toBe(SEASON_GRANT);
-    expect(after.rebuys).toBe(1);
-    const entries = await db.select().from(schema.ledgerEntries).where(eq(schema.ledgerEntries.kind, "rebuy"));
-    expect(entries[0]?.amount).toBe(SEASON_GRANT - 50);
-  });
-});
-
 describe("events & queries", () => {
   it("upserts odds on conflict and lists upcoming", async () => {
     await upsertEventsWithMarkets(db, [
@@ -229,7 +286,7 @@ describe("leaderboard", () => {
       displayName: "Player u1",
       balance: SEASON_GRANT - 300,
       openStakes: 100,
-      rebuys: 0,
+      granted: SEASON_GRANT,
       settledBets: 1,
     });
     expect(rows.find((r) => r.userId === "u2")).toMatchObject({ balance: w2.balance, openStakes: 0, settledBets: 0 });
@@ -246,9 +303,7 @@ describe("ledger integrity", () => {
     await settleBet(db, { betId: a.id, legResults: [], status: "won", payout: 1700 });
     await settleBet(db, { betId: b.id, legResults: [], status: "void", payout: 1000 });
     await settleBet(db, { betId: c.id, legResults: [], status: "lost", payout: 0 });
-    await db.update(schema.wallets).set({ balance: 40 }).where(eq(schema.wallets.id, w.id));
-    await db.insert(schema.ledgerEntries).values({ walletId: w.id, kind: "bet_stake", amount: 40 - (SEASON_GRANT - 3000 + 1700 + 1000), betId: null });
-    await rebuy(db, w.id);
+    await getWalletForDay(db, "u1", SEASON, "2026-12-05");
     expect(await checkLedgerIntegrity(db, w.id)).toBe(true);
   });
 

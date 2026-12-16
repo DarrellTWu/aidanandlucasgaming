@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   index,
@@ -83,7 +84,7 @@ export const ledgerKindEnum = pgEnum("ledger_kind", [
   "bet_stake",
   "bet_payout",
   "bet_refund",
-  "rebuy",
+  "daily_topup",
 ]);
 export const eventStatusEnum = pgEnum("event_status", ["scheduled", "live", "final", "cancelled"]);
 export const leagueEnum = pgEnum("league", ["NFL", "NBA"]);
@@ -106,8 +107,12 @@ export const wallets = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** 'YYYY-MM' */
     seasonId: text("season_id").notNull(),
-    balance: integer("balance").notNull(),
-    rebuys: integer("rebuys").notNull().default(0),
+    // bigint: payouts are uncapped, so balances can exceed 32 bits. mode "number" is safe to 2^53.
+    balance: bigint("balance", { mode: "number" }).notNull(),
+    /** Total coins granted this season: start bankroll + all daily allowances credited so far. */
+    granted: bigint("granted", { mode: "number" }).notNull(),
+    /** 'YYYY-MM-DD' (book timezone) of the last day an allowance was credited. */
+    lastTopUpDay: text("last_top_up_day"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -126,7 +131,7 @@ export const ledgerEntries = pgTable(
       .notNull()
       .references(() => wallets.id, { onDelete: "cascade" }),
     kind: ledgerKindEnum("kind").notNull(),
-    amount: integer("amount").notNull(),
+    amount: bigint("amount", { mode: "number" }).notNull(),
     betId: text("bet_id").references(() => bets.id),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
@@ -197,10 +202,10 @@ export const bets = pgTable(
       .notNull()
       .references(() => wallets.id),
     seasonId: text("season_id").notNull(),
-    stake: integer("stake").notNull(),
-    potentialPayout: integer("potential_payout").notNull(),
+    stake: bigint("stake", { mode: "number" }).notNull(),
+    potentialPayout: bigint("potential_payout", { mode: "number" }).notNull(),
     status: betStatusEnum("status").notNull().default("open"),
-    payout: integer("payout"),
+    payout: bigint("payout", { mode: "number" }),
     placedAt: ts("placed_at").notNull().defaultNow(),
     settledAt: ts("settled_at"),
   },

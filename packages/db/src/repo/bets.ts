@@ -3,7 +3,7 @@ import { desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { betLegs, bets, ledgerEntries, wallets } from "../schema";
 import { InsufficientBalanceError, NotFoundError } from "./errors";
-import { getOrCreateWallet } from "./wallets";
+import { getWalletForDay } from "./wallets";
 
 export type Bet = typeof bets.$inferSelect;
 export type BetLeg = typeof betLegs.$inferSelect;
@@ -12,6 +12,8 @@ export type BetWithLegs = Bet & { legs: BetLeg[] };
 export interface PlaceBetInput {
   userId: string;
   seasonId: string;
+  /** Current book-timezone day, 'YYYY-MM-DD' (dayIdFor(now)); drives the daily allowance. */
+  dayId: string;
   stake: number;
   potentialPayout: number;
   legs: (BetLegInput & { impliedProbNoVig: number })[];
@@ -19,12 +21,12 @@ export interface PlaceBetInput {
 
 /** Atomically debit the stake and record the bet. Odds/event validation is the caller's job. */
 export async function placeBet(db: Db, input: PlaceBetInput): Promise<BetWithLegs> {
-  const { userId, seasonId, stake, potentialPayout, legs } = input;
+  const { userId, seasonId, dayId, stake, potentialPayout, legs } = input;
   if (!Number.isInteger(stake) || stake <= 0) throw new RangeError("stake must be a positive integer");
   if (legs.length === 0) throw new RangeError("bet needs at least one leg");
 
-  // Ensure the wallet exists (its own idempotent transaction), then lock it for the bet.
-  await getOrCreateWallet(db, userId, seasonId);
+  // Create the wallet / credit any owed daily allowance (own idempotent transaction), then lock it for the bet.
+  await getWalletForDay(db, userId, seasonId, dayId);
 
   return db.transaction(async (tx) => {
     const [wallet] = await tx

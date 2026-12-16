@@ -4,6 +4,7 @@
 // provider queries and deletes this file.
 // ============================================================================
 import type { Market, Selection, SportEvent } from "@alg/core";
+import { seasonProfit } from "@alg/core";
 import type { BetView, LeaderboardRow } from "./types";
 
 const HOUR = 3_600_000;
@@ -149,13 +150,24 @@ export const demoBets: BetView[] = [
   },
 ];
 
+const DEMO_GRANTED = 25_000; // 10,000 start + 15 days of 1,000
+const demoRow = (userId: string, displayName: string, profit: number, openStakes: number, settledBets: number): LeaderboardRow => ({
+  userId,
+  displayName,
+  balance: DEMO_GRANTED + profit - openStakes,
+  openStakes,
+  granted: DEMO_GRANTED,
+  profit: seasonProfit({ balance: DEMO_GRANTED + profit - openStakes, openStakes, granted: DEMO_GRANTED }),
+  settledBets,
+});
+
 export const demoLeaderboard: LeaderboardRow[] = [
-  { userId: "u1", displayName: "SharpSeagull", profit: 4_820, settledBets: 41 },
-  { userId: "u2", displayName: "ParlayPanda", profit: 3_150, settledBets: 63 },
-  { userId: "u3", displayName: "FadeTheNoise", profit: 2_210, settledBets: 28 },
-  { userId: "u4", displayName: "KelvinCurve", profit: 1_040, settledBets: 19 },
-  { userId: "u5", displayName: "you (demo)", profit: -580, settledBets: 12 },
-  { userId: "u6", displayName: "HotTakeHank", profit: -2_300, settledBets: 35 },
-  { userId: "u7", displayName: "NewcomerNia", profit: 900, settledBets: 6 },
-  { userId: "u8", displayName: "LateToTheGame", profit: -120, settledBets: 3 },
+  demoRow("u1", "SharpSeagull", 4_820, 0, 41),
+  demoRow("u2", "ParlayPanda", 3_150, 200, 63),
+  demoRow("u3", "FadeTheNoise", 2_210, 400, 28),
+  demoRow("u4", "KelvinCurve", 1_040, 0, 19),
+  demoRow("u5", "you (demo)", -580, 200, 12),
+  demoRow("u6", "HotTakeHank", -2_300, 400, 35),
+  demoRow("u7", "NewcomerNia", 900, 0, 6),
+  demoRow("u8", "LateToTheGame", -120, 200, 3),
 ];

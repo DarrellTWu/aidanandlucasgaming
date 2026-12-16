@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { rankStandings, seasonProfit } from "./leaderboard";
 
-const row = (userId: string, profit: number, settledBets = 10, rebuys = 0, openStakes = 0) => ({
-  userId, displayName: userId, balance: 10_000 * (1 + rebuys) + profit - openStakes, openStakes, rebuys, settledBets,
+const row = (userId: string, profit: number, settledBets = 10, granted = 10_000, openStakes = 0) => ({
+  userId, displayName: userId, balance: granted + profit - openStakes, openStakes, granted, settledBets,
 });
 
 describe("seasonProfit", () => {
   it("computes", () => {
-    expect(seasonProfit({ balance: 10_000, openStakes: 0, rebuys: 0 })).toBe(0);
-    expect(seasonProfit({ balance: 9_000, openStakes: 500, rebuys: 0 })).toBe(-500);
-    expect(seasonProfit({ balance: 10_050, openStakes: 0, rebuys: 1 })).toBe(-9_950);
+    expect(seasonProfit({ balance: 10_000, openStakes: 0, granted: 10_000 })).toBe(0);
+    expect(seasonProfit({ balance: 9_000, openStakes: 500, granted: 10_000 })).toBe(-500);
+    expect(seasonProfit({ balance: 10_050, openStakes: 0, granted: 20_000 })).toBe(-9_950);
   });
 });
 
@@ -33,8 +33,8 @@ describe("rankStandings", () => {
     expect(out.map((r) => r.userId)).toEqual(["z", "a", "b"]);
     expect(out.map((r) => r.rank)).toEqual([1, 1, 1]);
   });
-  it("includes profit, open stakes and rebuys", () => {
-    const [r] = rankStandings([row("a", -9000, 10, 1, 500)]);
+  it("includes profit, open stakes and top-ups", () => {
+    const [r] = rankStandings([row("a", -9000, 10, 20_000, 500)]);
     expect(r!.profit).toBe(-9000);
   });
   it("handles empty, does not mutate", () => {
