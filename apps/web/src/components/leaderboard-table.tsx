@@ -1,9 +1,9 @@
 import Link from "next/link";
-import type { LeaderboardRow } from "@/lib/types";
+import type { ScoreRow } from "@/lib/types";
 
 export const profitText = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toLocaleString("en-US")}`;
 
-export function LeaderboardTable({ rows, ranked, caption }: { rows: LeaderboardRow[]; ranked: boolean; caption: string }) {
+export function LeaderboardTable({ rows, ranked, caption }: { rows: ScoreRow[]; ranked: boolean; caption: string }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-line bg-surface">
       <table className="w-full text-sm">

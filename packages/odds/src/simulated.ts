@@ -1,4 +1,4 @@
-import type { EventStatus, League, Market, Selection, SportEvent } from "@alg/core";
+import type { EventStatus, League, Market, PlayerStatLine, PropType, Selection, SportEvent } from "@alg/core";
 import type { OddsProvider, ProviderSnapshot } from "./provider";
 import { rngFor, type Rng } from "./prng";
 
@@ -99,6 +99,8 @@ interface Fixture {
   id: string;
   league: League;
   index: number;
+  homeIdx: number;
+  awayIdx: number;
   startsAt: Date;
   homeTeam: string;
   awayTeam: string;
@@ -202,6 +204,8 @@ function fixturesForDay(seed: string, league: League, dayMs: number): Fixture[] 
       id,
       league,
       index,
+      homeIdx,
+      awayIdx,
       startsAt: new Date(dayMs + minute * MINUTE_MS),
       homeTeam: names[homeIdx]!,
       awayTeam: names[awayIdx]!,
@@ -273,6 +277,7 @@ function toSportEvent(seed: string, f: Fixture, nowMs: number): SportEvent {
     status,
     homeScore: score?.homeScore ?? null,
     awayScore: score?.awayScore ?? null,
+    playerStats: score ? finalPlayerStats(seed, f, score) : null,
   };
 }
 
@@ -346,7 +351,135 @@ function buildMarkets(seed: string, f: Fixture, nowMs: number): Market[] {
     status: marketStatus,
   };
 
-  return [moneyline, spread, total];
+  return [moneyline, spread, total, ...propMarkets(seed, f, marketStatus)];
+}
+
+
+// ---------- players & props ----------
+
+const FIRST_NAMES = [
+  "Rex", "Milo", "Jax", "Dex", "Otis", "Finn", "Zane", "Kip", "Rocco", "Tanner", "Blaze", "Cal",
+  "Dash", "Ezra", "Gus", "Hank", "Ike", "Jett", "Knox", "Leo", "Mack", "Nash", "Orson", "Pike",
+  "Quincy", "Rusty", "Sully", "Tripp", "Vince", "Wade", "Yuri", "Zeke",
+] as const;
+
+// 48 surnames: enough for 16 teams x 3 roster slots with no repeats inside a league.
+const LAST_NAMES = [
+  "Thunderfoot", "Quickstep", "Brightwater", "Stormcrow", "Hollowell", "Ironwood", "Fairweather",
+  "Skyhook", "Longstride", "Marblewood", "Nightingale", "Oakenshield", "Pennywhistle", "Quicksilver",
+  "Ravenscroft", "Silverton", "Tumbleweed", "Underhill", "Vandermeer", "Wildgoose", "Yarrowby",
+  "Zephyrine", "Ashcombe", "Brambleton", "Cinderfell", "Dunmore", "Emberly", "Foxglove", "Greystoke",
+  "Highcastle", "Kettleby", "Lightfoot", "Moonshadow", "Northcott", "Pebblebrook", "Redfern",
+  "Stonehand", "Thistlewood", "Windermere", "Applegate", "Bellweather", "Crestfall", "Drumlin",
+  "Fennimore", "Gallowglass", "Hobbleton", "Juniperson", "Lanternby",
+] as const;
+
+interface PropSlot {
+  propType: PropType;
+  /** typical value for a roster player in this slot */
+  mean: number;
+  sd: number;
+  /** exponent applied to (actual team score / expected team score) when simulating the final stat */
+  scoreElasticity: number;
+  /** final-stat spread as a fraction of the expected stat (NBA) or an absolute (NFL) */
+  noiseSd: number;
+}
+
+const ROSTER_SLOTS: Record<League, readonly PropSlot[]> = {
+  NBA: [
+    { propType: "points", mean: 26, sd: 2.5, scoreElasticity: 1, noiseSd: 7 },
+    { propType: "points", mean: 19, sd: 2, scoreElasticity: 1, noiseSd: 5.5 },
+    { propType: "points", mean: 14, sd: 1.5, scoreElasticity: 1, noiseSd: 4.5 },
+  ],
+  NFL: [
+    { propType: "pass_yds", mean: 255, sd: 22, scoreElasticity: 0.6, noiseSd: 55 },
+    { propType: "rush_yds", mean: 72, sd: 14, scoreElasticity: 0.5, noiseSd: 26 },
+  ],
+};
+
+interface Player {
+  name: string;
+  team: "home" | "away";
+  propType: PropType;
+  /** expected final stat before game-script adjustment */
+  expected: number;
+  slot: PropSlot;
+}
+
+/** The notable players of one team; fictional names, stable for (seed, league, team). */
+function rosterFor(seed: string, league: League, teamIdx: number, team: "home" | "away", teamExpScore: number): Player[] {
+  const lastOrder = shuffled(rngFor(`${seed}|surnames|${league}`), LAST_NAMES.length);
+  const cfg = LEAGUE_CONFIG[league];
+  const scoreScale = teamExpScore / (cfg.baseTotal / 2);
+  return ROSTER_SLOTS[league].map((slot, i) => {
+    const rng = rngFor(`${seed}|player|${league}|${teamIdx}|${i}`);
+    const first = FIRST_NAMES[rng.int(0, FIRST_NAMES.length - 1)]!;
+    const last = LAST_NAMES[lastOrder[teamIdx * 3 + i]!]!;
+    const base = clamp(rng.normal(slot.mean, slot.sd), slot.mean - 2 * slot.sd, slot.mean + 2 * slot.sd);
+    return {
+      name: `${first} ${last}`,
+      team,
+      propType: slot.propType,
+      expected: base * Math.pow(scoreScale, slot.scoreElasticity),
+      slot,
+    };
+  });
+}
+
+function playersFor(seed: string, f: Fixture): Player[] {
+  const homeExp = (f.expectedTotal + f.expectedMargin) / 2;
+  const awayExp = (f.expectedTotal - f.expectedMargin) / 2;
+  return [
+    ...rosterFor(seed, f.league, f.awayIdx, "away", awayExp),
+    ...rosterFor(seed, f.league, f.homeIdx, "home", homeExp),
+  ];
+}
+
+/** Final stats track the team's scoring: a blowout or shootout lifts its players' numbers. */
+function finalPlayerStats(seed: string, f: Fixture, score: { homeScore: number; awayScore: number }): PlayerStatLine[] {
+  const homeExp = (f.expectedTotal + f.expectedMargin) / 2;
+  const awayExp = (f.expectedTotal - f.expectedMargin) / 2;
+  const players = playersFor(seed, f);
+  const values = players.map((p) => {
+    const exp = p.team === "home" ? homeExp : awayExp;
+    const actual = p.team === "home" ? score.homeScore : score.awayScore;
+    const ratio = clamp(actual / Math.max(exp, 1), 0.5, 1.6);
+    const mean = p.expected * Math.pow(ratio, p.slot.scoreElasticity);
+    const noise = rngFor(`${seed}|stat|${f.id}|${p.name}`).normal(0, p.slot.noiseSd);
+    return Math.max(0, Math.round(mean + noise));
+  });
+  if (f.league === "NBA") {
+    // Teammates cannot score more than their team did: scale down proportionally if they would.
+    for (const team of ["home", "away"] as const) {
+      const idx = players.map((p, i) => (p.team === team ? i : -1)).filter((i) => i >= 0);
+      const cap = team === "home" ? score.homeScore : score.awayScore;
+      const sum = idx.reduce((t, i) => t + values[i]!, 0);
+      if (sum > cap) for (const i of idx) values[i] = Math.floor((values[i]! * cap) / sum);
+    }
+  }
+  return players.map((p, i) => ({ playerName: p.name, team: p.team, stats: { [p.propType]: values[i]! } }));
+}
+
+function propMarkets(seed: string, f: Fixture, marketStatus: Market["status"]): Market[] {
+  return playersFor(seed, f).map((p) => {
+    const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const id = `${f.id}-prop-${p.propType}-${slug}`;
+    const line = Math.floor(p.expected) + 0.5;
+    const u = rngFor(`${seed}|propprice|${id}`).next();
+    const [over, under] = u < 1 / 3 ? [-110, -110] : u < 2 / 3 ? [-115, -105] : [-105, -115];
+    return {
+      id,
+      eventId: f.id,
+      type: "player_prop" as const,
+      propType: p.propType,
+      playerName: p.name,
+      selections: [
+        { id: `${id}-over`, marketId: id, side: "over" as const, americanOdds: over, line },
+        { id: `${id}-under`, marketId: id, side: "under" as const, americanOdds: under, line },
+      ],
+      status: marketStatus,
+    };
+  });
 }
 
 // ---------- provider ----------

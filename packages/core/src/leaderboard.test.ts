@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rankStandings, seasonProfit } from "./leaderboard";
+import { rankPeriodScores, rankStandings, seasonProfit } from "./leaderboard";
 
 const row = (userId: string, profit: number, settledBets = 10, granted = 10_000, openStakes = 0) => ({
   userId, displayName: userId, balance: granted + profit - openStakes, openStakes, granted, settledBets,
@@ -42,5 +42,18 @@ describe("rankStandings", () => {
     const input = [row("a", 1), row("b", 2)];
     rankStandings(input);
     expect(input.map((r) => r.userId)).toEqual(["a", "b"]);
+  });
+});
+
+describe("rankPeriodScores", () => {
+  const p = (userId: string, profit: number, settledBets: number) => ({ userId, displayName: userId, profit, settledBets });
+  it("applies the caller's minimum and ranks with ties", () => {
+    const out = rankPeriodScores([p("a", 100, 5), p("b", 500, 4), p("c", 100, 7), p("d", -50, 5)], 5);
+    expect(out.map((r) => [r.userId, r.rank, r.eligible])).toEqual([
+      ["c", 1, true], ["a", 1, true], ["d", 3, true], ["b", null, false],
+    ]);
+  });
+  it("handles empty input", () => {
+    expect(rankPeriodScores([], 5)).toEqual([]);
   });
 });

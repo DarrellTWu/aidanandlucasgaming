@@ -5,8 +5,13 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import {
   LEADERBOARD_MIN_SETTLED_BETS,
+  WEEKLY_MIN_SETTLED_BETS,
   dayIdFor,
+  propName,
+  propPickLabel,
+  rankPeriodScores,
   rankStandings,
+  weekBounds,
   seasonBounds,
   seasonIdFor,
   type Market,
@@ -21,6 +26,7 @@ import {
   getGroupByInviteCode,
   getGroupLeaderboardRows,
   getLeaderboardRows,
+  getPeriodLeaderboardRows,
   getUserByDisplayName,
   getWalletForDay,
   isGroupMember,
@@ -46,6 +52,8 @@ import type {
   GroupPageView,
   GroupSummaryView,
   JoinPreview,
+  LeaderboardLeague,
+  LeaderboardPeriod,
   LeaderboardView,
   ProfileView,
   SharedBetView,
@@ -93,6 +101,8 @@ function toGame(e: EventWithMarkets): BoardGame {
     eventId: m.eventId,
     type: m.type,
     status: m.status,
+    propType: m.propType,
+    playerName: m.playerName,
     selections: m.selections.map((s) => ({
       id: s.id,
       marketId: s.marketId,
@@ -142,8 +152,10 @@ async function toBetViews(db: Db, bets: BetWithLegs[]): Promise<BetView[]> {
       const ev = eventById.get(l.eventId);
       const team = l.side === "home" ? ev?.homeTeam : ev?.awayTeam;
       const line = l.line;
-      const pickLabel =
-        l.marketType === "moneyline"
+      const isProp = l.marketType === "player_prop" && l.propType && l.playerName;
+      const pickLabel = isProp
+        ? propPickLabel({ playerName: l.playerName!, propType: l.propType!, side: l.side, line })
+        : l.marketType === "moneyline"
           ? (team ?? l.side)
           : l.marketType === "spread"
             ? `${team ?? l.side} ${line === null ? "" : formatLine(line, true)}`.trim()
@@ -151,7 +163,13 @@ async function toBetViews(db: Db, bets: BetWithLegs[]): Promise<BetView[]> {
       return {
         eventLabel: ev ? `${ev.awayTeam} @ ${ev.homeTeam}` : l.eventId,
         pickLabel,
-        marketLabel: l.marketType === "moneyline" ? "Moneyline" : l.marketType === "spread" ? "Spread" : "Total",
+        marketLabel: isProp
+          ? `Player prop \u00b7 ${propName(l.propType!)}`
+          : l.marketType === "moneyline"
+            ? "Moneyline"
+            : l.marketType === "spread"
+              ? "Spread"
+              : "Total",
         americanOdds: l.americanOdds,
         result: l.result ?? "open",
       };
@@ -180,16 +198,55 @@ function buildLeaderboard(dbRows: DbLeaderboardRow[], now: Date): LeaderboardVie
   });
   return {
     seasonLabel: seasonLabel(now),
+    period: "season",
+    league: "all",
+    weekLabel: null,
     ranked: rows.filter((r) => r.eligible).map(view),
     unranked: rows.filter((r) => !r.eligible).map(view),
     minSettledBets: LEADERBOARD_MIN_SETTLED_BETS,
   };
 }
 
-export async function getLeaderboard(): Promise<LeaderboardView> {
+const weekFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+
+/**
+ * Season board (default), or a weekly (Mon-Sun, New York) and/or per-league view of it.
+ * Weekly and league views rank realized profit on settled bets; see ADR 0002, addendum.
+ */
+export async function getLeaderboard(
+  opts: { period?: LeaderboardPeriod; league?: LeaderboardLeague } = {},
+): Promise<LeaderboardView> {
+  const period = opts.period ?? "season";
+  const league = opts.league ?? "all";
   const db = await getDbAfterTick();
   const now = new Date();
-  return buildLeaderboard(await getLeaderboardRows(db, seasonIdFor(now)), now);
+  const seasonId = seasonIdFor(now);
+  if (period === "season" && league === "all") return buildLeaderboard(await getLeaderboardRows(db, seasonId), now);
+
+  const week = period === "week" ? weekBounds(now) : null;
+  const rows = await getPeriodLeaderboardRows(db, seasonId, {
+    settledFrom: week?.start,
+    settledTo: week?.end,
+    league: league === "all" ? undefined : league,
+  });
+  const minSettledBets = week ? WEEKLY_MIN_SETTLED_BETS : LEADERBOARD_MIN_SETTLED_BETS;
+  const standings = rankPeriodScores(rows, minSettledBets);
+  const view = (r: (typeof standings)[number]) => ({
+    userId: r.userId,
+    displayName: r.displayName,
+    profit: r.profit,
+    settledBets: r.settledBets,
+    rank: r.rank,
+  });
+  return {
+    seasonLabel: seasonLabel(now),
+    period,
+    league,
+    weekLabel: week ? `${weekFmt.format(week.start)} \u2013 ${weekFmt.format(new Date(week.end.getTime() - 1))}` : null,
+    ranked: standings.filter((r) => r.eligible).map(view),
+    unranked: standings.filter((r) => !r.eligible).map(view),
+    minSettledBets,
+  };
 }
 
 // ---------------------------------------------------------------------------

@@ -18,7 +18,7 @@ export async function upsertEventsWithMarkets(
     for (const { event, markets: ms } of items) {
       await tx
         .insert(events)
-        .values({ ...event, updatedAt: now })
+        .values({ ...event, playerStats: event.playerStats ?? null, updatedAt: now })
         .onConflictDoUpdate({
           target: events.id,
           set: {
@@ -29,16 +29,31 @@ export async function upsertEventsWithMarkets(
             status: event.status,
             homeScore: event.homeScore,
             awayScore: event.awayScore,
+            // Never wipe stats we already have if a later snapshot omits them.
+            playerStats: event.playerStats ?? sql`${events.playerStats}`,
             updatedAt: now,
           },
         });
       for (const m of ms) {
         await tx
           .insert(markets)
-          .values({ id: m.id, eventId: event.id, type: m.type, status: m.status })
+          .values({
+            id: m.id,
+            eventId: event.id,
+            type: m.type,
+            status: m.status,
+            propType: m.propType ?? null,
+            playerName: m.playerName ?? null,
+          })
           .onConflictDoUpdate({
             target: markets.id,
-            set: { eventId: event.id, type: m.type, status: m.status },
+            set: {
+              eventId: event.id,
+              type: m.type,
+              status: m.status,
+              propType: m.propType ?? null,
+              playerName: m.playerName ?? null,
+            },
           });
         for (const s of m.selections) {
           await tx

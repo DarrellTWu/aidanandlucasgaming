@@ -40,6 +40,7 @@ const toSportEvent = (e: EventRow): SportEvent => ({
   status: e.status,
   homeScore: e.homeScore,
   awayScore: e.awayScore,
+  playerStats: e.playerStats,
 });
 
 // ---------------------------------------------------------------------------
@@ -97,6 +98,8 @@ export async function settleOpenBets(db: Db, provider: OddsProvider, now: Date):
               side: leg.side,
               americanOdds: leg.americanOdds,
               line: leg.line,
+              propType: leg.propType,
+              playerName: leg.playerName,
             },
             event,
           )
@@ -176,6 +179,8 @@ export async function placeBetForUser(
       eventId: c.market.eventId,
       type: c.market.type,
       status: c.market.status,
+      propType: c.market.propType,
+      playerName: c.market.playerName,
       selections: allSelections
         .filter((s) => s.marketId === c.market.id)
         .map((s) => ({ id: s.id, marketId: s.marketId, side: s.side, americanOdds: s.americanOdds, line: s.line })),
@@ -193,6 +198,8 @@ export async function placeBetForUser(
       side: ctx?.selection.side ?? "home",
       americanOdds: l.americanOdds,
       line: l.line,
+      propType: ctx?.market.propType ?? null,
+      playerName: ctx?.market.playerName ?? null,
     };
   });
 

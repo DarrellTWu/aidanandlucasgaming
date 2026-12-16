@@ -94,3 +94,33 @@ describe("validateSlip", () => {
     expect(codes(base({ stake: 5, legs: [] }))).toEqual(["stake_too_low", "no_legs"]);
   });
 });
+
+describe("validateSlip: player props", () => {
+  const propMarket = (id: string, eventId: string): Market => ({
+    id, eventId, type: "player_prop", status: "open", propType: "points", playerName: "Rex Thunderfoot",
+    selections: [
+      { id: `${id}-over`, marketId: id, side: "over", americanOdds: -115, line: 27.5 },
+      { id: `${id}-under`, marketId: id, side: "under", americanOdds: -105, line: 27.5 },
+    ],
+  });
+  const propLeg = (id: string, eventId: string): BetLegInput => ({
+    selectionId: `${id}-over`, eventId, marketType: "player_prop", side: "over", americanOdds: -115, line: 27.5,
+    propType: "points", playerName: "Rex Thunderfoot",
+  });
+  const withProp = (legs: BetLegInput[]) =>
+    base({ legs, markets: new Map([["m1", mkt("m1", "e1")], ["p1", propMarket("p1", "e1")], ["p2", propMarket("p2", "e2")]]) });
+
+  it("allows a single prop bet", () => {
+    expect(codes(withProp([propLeg("p1", "e1")]))).toEqual([]);
+  });
+  it("allows a parlay of props on different events", () => {
+    expect(codes(withProp([propLeg("p1", "e1"), propLeg("p2", "e2")]))).toEqual([]);
+  });
+  it("rejects a prop plus a game line on the same event", () => {
+    expect(codes(withProp([propLeg("p1", "e1"), leg("m1", "e1")]))).toEqual(["duplicate_event"]);
+  });
+  it("detects line changes on props", () => {
+    const i = withProp([{ ...propLeg("p1", "e1"), line: 26.5 }]);
+    expect(codes(i)).toEqual(["line_changed"]);
+  });
+});
