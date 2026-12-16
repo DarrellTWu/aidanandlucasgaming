@@ -10,3 +10,4 @@ coverage/
 .claude/worktrees/
 *.tsbuildinfo
 next-env.d.ts
+.data/

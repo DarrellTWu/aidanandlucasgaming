@@ -8,7 +8,9 @@ Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/adr/`. Status/next steps:
 - `pnpm install`
 - `pnpm test` — Vitest in every package
 - `pnpm typecheck` — tsc in every package
-- `pnpm dev` — Next.js web app (apps/web)
+- `pnpm dev` — Next.js web app (apps/web); copy `.env.example` to `apps/web/.env.local` if you need to override defaults. Defaults to on-disk PGlite in `apps/web/.data/` (delete it to reset).
+- `pnpm --filter web build` — production build
+- Cron: `GET /api/cron/tick` (Bearer `CRON_SECRET`) syncs odds and settles bets; pages also tick lazily.
 
 ## Conventions
 - `packages/core` is pure (no I/O, no deps). Domain contract lives in `packages/core/src/types.ts`.

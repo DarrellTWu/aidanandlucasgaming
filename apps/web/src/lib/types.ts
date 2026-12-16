@@ -45,6 +45,8 @@ export interface LeaderboardRow {
   /** balance + openStakes - granted */
   profit: number;
   settledBets: number;
+  /** Competition rank (ties share a rank); null when unranked */
+  rank: number | null;
 }
 
 export interface LeaderboardView {

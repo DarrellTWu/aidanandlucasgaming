@@ -17,9 +17,14 @@ function Table({ rows, ranked, caption }: { rows: LeaderboardRow[]; ranked: bool
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => (
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={4} className="px-4 py-4 text-center text-muted">No players here yet.</td>
+            </tr>
+          )}
+          {rows.map((r) => (
             <tr key={r.userId} className="border-b border-line last:border-0">
-              <td className="px-4 py-2 tabular-nums text-muted">{ranked ? i + 1 : "—"}</td>
+              <td className="px-4 py-2 tabular-nums text-muted">{r.rank ?? "—"}</td>
               <td className="px-4 py-2">{r.displayName}</td>
               <td className={`px-4 py-2 text-right tabular-nums ${r.profit >= 0 ? "text-accent" : "text-red-300"}`}>
                 {profitText(r.profit)}
@@ -32,6 +37,8 @@ function Table({ rows, ranked, caption }: { rows: LeaderboardRow[]; ranked: bool
     </div>
   );
 }
+
+export const dynamic = "force-dynamic";
 
 export default async function LeaderboardPage() {
   const lb = await getLeaderboard();

@@ -61,7 +61,12 @@ export function SlipProvider({ children }: { children: React.ReactNode }) {
 
   const toggle = useCallback((s: SlipSelection) => {
     setSelections((prev) => {
-      if (prev.some((p) => p.selectionId === s.selectionId)) {
+      const existing = prev.find((p) => p.selectionId === s.selectionId);
+      if (existing) {
+        // Re-tapping a pick whose price moved takes the new price instead of removing it.
+        if (existing.americanOdds !== s.americanOdds || existing.line !== s.line) {
+          return prev.map((p) => (p.selectionId === s.selectionId ? s : p));
+        }
         return prev.filter((p) => p.selectionId !== s.selectionId);
       }
       return [...prev.filter((p) => p.eventId !== s.eventId), s];

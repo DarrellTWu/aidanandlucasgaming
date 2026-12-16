@@ -1,0 +1,260 @@
+import {
+  dayIdFor,
+  gradeLeg,
+  noVigProbabilities,
+  potentialPayout,
+  seasonIdFor,
+  settleBet as coreSettleBet,
+  validateSlip,
+  type BetLegInput,
+  type LegResult,
+  type Market,
+  type SlipError,
+  type SportEvent,
+} from "@alg/core";
+import {
+  InsufficientBalanceError,
+  getSelectionsWithContext,
+  getWalletForDay,
+  listOpenBetsWithLegs,
+  placeBet,
+  schema,
+  settleBet as dbSettleBet,
+  upsertEventsWithMarkets,
+  type Db,
+  type EventRow,
+} from "@alg/db";
+import type { OddsProvider } from "@alg/odds";
+import { inArray } from "drizzle-orm";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const SYNC_STALE_MS = 2 * 60 * 1000;
+
+const toSportEvent = (e: EventRow): SportEvent => ({
+  id: e.id,
+  league: e.league,
+  homeTeam: e.homeTeam,
+  awayTeam: e.awayTeam,
+  startsAt: e.startsAt,
+  status: e.status,
+  homeScore: e.homeScore,
+  awayScore: e.awayScore,
+});
+
+// ---------------------------------------------------------------------------
+// Sync
+// ---------------------------------------------------------------------------
+
+/** Pulls fixtures from the provider (yesterday .. +7 days) into the database. Returns events synced. */
+export async function syncOdds(db: Db, provider: OddsProvider, now: Date): Promise<number> {
+  const snapshots = await provider.listEvents({
+    from: new Date(now.getTime() - DAY_MS),
+    to: new Date(now.getTime() + 7 * DAY_MS),
+    now,
+  });
+  await upsertEventsWithMarkets(db, snapshots);
+  return snapshots.length;
+}
+
+// ---------------------------------------------------------------------------
+// Settlement
+// ---------------------------------------------------------------------------
+
+/** Grades every open bet whose legs are all decided and pays it out. Idempotent. Returns bets settled. */
+export async function settleOpenBets(db: Db, provider: OddsProvider, now: Date): Promise<number> {
+  const open = await listOpenBetsWithLegs(db);
+  if (open.length === 0) return 0;
+
+  const eventIds = [...new Set(open.flatMap((b) => b.legs.map((l) => l.eventId)))];
+  const fresh = await provider.getEvents(eventIds, now);
+  const freshById = new Map(fresh.map((e) => [e.id, e]));
+  // Persist the latest status/scores (no markets: this only touches the event rows).
+  await upsertEventsWithMarkets(
+    db,
+    fresh.map((event) => ({ event, markets: [] })),
+  );
+
+  // Events the provider did not return fall back to what we have stored.
+  const missing = eventIds.filter((id) => !freshById.has(id));
+  if (missing.length > 0) {
+    const rows = await db.select().from(schema.events).where(inArray(schema.events.id, missing));
+    for (const r of rows) freshById.set(r.id, toSportEvent(r));
+  }
+
+  let settled = 0;
+  for (const bet of open) {
+    const results: { legId: string; result: LegResult }[] = [];
+    let complete = true;
+    for (const leg of bet.legs) {
+      const event = freshById.get(leg.eventId);
+      const result = event
+        ? gradeLeg(
+            {
+              selectionId: leg.selectionId,
+              eventId: leg.eventId,
+              marketType: leg.marketType,
+              side: leg.side,
+              americanOdds: leg.americanOdds,
+              line: leg.line,
+            },
+            event,
+          )
+        : null;
+      if (result === null) {
+        complete = false;
+        break;
+      }
+      results.push({ legId: leg.id, result });
+    }
+    if (!complete) continue;
+
+    const outcome = coreSettleBet(
+      bet.stake,
+      bet.legs.map((l) => ({ americanOdds: l.americanOdds, result: results.find((r) => r.legId === l.id)!.result })),
+    );
+    const done = await dbSettleBet(db, {
+      betId: bet.id,
+      legResults: results,
+      status: outcome.status as Exclude<typeof outcome.status, "open">,
+      payout: outcome.payout,
+    });
+    if (done) settled++;
+  }
+  return settled;
+}
+
+// ---------------------------------------------------------------------------
+// Place bet
+// ---------------------------------------------------------------------------
+
+export interface SlipLegRequest {
+  selectionId: string;
+  eventId: string;
+  americanOdds: number;
+  line: number | null;
+}
+
+export interface SlipRequest {
+  stake: number;
+  legs: SlipLegRequest[];
+}
+
+export type PlaceBetResult =
+  | { ok: true; betId: string; stake: number; potentialPayout: number; balance: number }
+  | { ok: false; errors: SlipError[]; message: string };
+
+const fail = (errors: SlipError[]): PlaceBetResult => ({
+  ok: false,
+  errors,
+  message: errors.map((e) => e.message).join(" "),
+});
+
+export async function placeBetForUser(
+  db: Db,
+  userId: string,
+  slip: SlipRequest,
+  now: Date,
+): Promise<PlaceBetResult> {
+  const seasonId = seasonIdFor(now);
+  const dayId = dayIdFor(now);
+
+  const contexts = await getSelectionsWithContext(db, slip.legs.map((l) => l.selectionId));
+  const ctxById = new Map(contexts.map((c) => [c.selection.id, c]));
+
+  // Load every selection of each touched market (needed for no-vig probabilities).
+  const marketIds = [...new Set(contexts.map((c) => c.market.id))];
+  const allSelections = marketIds.length
+    ? await db.select().from(schema.selections).where(inArray(schema.selections.marketId, marketIds))
+    : [];
+
+  const markets = new Map<string, Market>();
+  for (const c of contexts) {
+    if (markets.has(c.market.id)) continue;
+    markets.set(c.market.id, {
+      id: c.market.id,
+      eventId: c.market.eventId,
+      type: c.market.type,
+      status: c.market.status,
+      selections: allSelections
+        .filter((s) => s.marketId === c.market.id)
+        .map((s) => ({ id: s.id, marketId: s.marketId, side: s.side, americanOdds: s.americanOdds, line: s.line })),
+    });
+  }
+  const events = new Map<string, SportEvent>();
+  for (const c of contexts) events.set(c.event.id, toSportEvent(c.event));
+
+  const legs: BetLegInput[] = slip.legs.map((l) => {
+    const ctx = ctxById.get(l.selectionId);
+    return {
+      selectionId: l.selectionId,
+      eventId: l.eventId,
+      marketType: ctx?.market.type ?? "moneyline",
+      side: ctx?.selection.side ?? "home",
+      americanOdds: l.americanOdds,
+      line: l.line,
+    };
+  });
+
+  const wallet = await getWalletForDay(db, userId, seasonId, dayId);
+  const validation = validateSlip({ stake: slip.stake, balance: wallet.balance, legs, now, events, markets });
+  if (!validation.ok) return fail(validation.errors);
+
+  // validateSlip guarantees each leg's selection and market exist and prices match the stored ones.
+  const dbLegs = legs.map((leg) => {
+    const ctx = ctxById.get(leg.selectionId)!;
+    const siblings = markets.get(ctx.market.id)!.selections;
+    const probs = noVigProbabilities(siblings.map((s) => s.americanOdds));
+    const idx = siblings.findIndex((s) => s.id === leg.selectionId);
+    return { ...leg, impliedProbNoVig: probs[idx]! };
+  });
+  const payout = potentialPayout(slip.stake, legs);
+
+  try {
+    const bet = await placeBet(db, {
+      userId,
+      seasonId,
+      dayId,
+      stake: slip.stake,
+      potentialPayout: payout,
+      legs: dbLegs,
+    });
+    return {
+      ok: true,
+      betId: bet.id,
+      stake: bet.stake,
+      potentialPayout: bet.potentialPayout,
+      balance: wallet.balance - slip.stake,
+    };
+  } catch (e) {
+    if (e instanceof InsufficientBalanceError) {
+      return fail([{ code: "insufficient_balance", message: "Stake exceeds your balance." }]);
+    }
+    throw e;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Tick
+// ---------------------------------------------------------------------------
+
+const lastSync = new WeakMap<object, number>();
+const inFlight = new WeakMap<object, Promise<void>>();
+
+/**
+ * Sync odds (if the last sync is older than 2 minutes) then settle open bets.
+ * Concurrent callers share one in-flight run (in-process lock).
+ */
+export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
+  const running = inFlight.get(db);
+  if (running) return running;
+  const run = (async () => {
+    const last = lastSync.get(db);
+    if (last === undefined || Math.abs(now.getTime() - last) >= SYNC_STALE_MS) {
+      await syncOdds(db, provider, now);
+      lastSync.set(db, now.getTime());
+    }
+    await settleOpenBets(db, provider, now);
+  })().finally(() => inFlight.delete(db));
+  inFlight.set(db, run);
+  return run;
+}

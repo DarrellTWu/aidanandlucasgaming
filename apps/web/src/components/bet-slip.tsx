@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { placeBetAction } from "@/app/actions";
 import { MIN_STAKE, decimalToAmerican, parlayDecimalOdds, potentialPayout } from "@alg/core";
 import { formatOdds } from "@/lib/odds-math";
 import { useSlip } from "./slip-context";
 
-export function BetSlip({ onClose }: { onClose?: () => void }) {
+export function BetSlip({ onClose, signedIn }: { onClose?: () => void; signedIn: boolean }) {
+  const router = useRouter();
   const { selections, stake, setStake, remove, clear } = useSlip();
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -31,7 +34,15 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
           line: s.line,
         })),
       });
-      setMessage(res.ok ? { kind: "ok", text: "Bet placed." } : { kind: "error", text: `Could not place bet: ${res.error}` });
+      if (res.ok) {
+        clear();
+        setStake("");
+        setMessage({ kind: "ok", text: "Bet placed. Good luck! See it under My Bets." });
+        router.refresh();
+      } else {
+        setMessage({ kind: "error", text: res.error });
+        if (res.code === "odds_changed") router.refresh();
+      }
     });
   }
 
@@ -61,7 +72,12 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
       </div>
 
       {selections.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-muted">Your slip is empty. Tap any odds on the board to add a pick.</p>
+        <div className="px-4 py-6 text-sm">
+          <p className="text-muted">Your slip is empty. Tap any odds on the board to add a pick.</p>
+          <p role="status" className={`mt-3 ${message?.kind === "error" ? "text-red-400" : "text-accent"}`}>
+            {message?.text}
+          </p>
+        </div>
       ) : (
         <div className="space-y-4 p-4">
           <ul className="space-y-3">
@@ -99,6 +115,7 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
               value={stake}
               onChange={(e) => {
                 const v = e.target.value;
+                setMessage(null);
                 setStake(v === "" ? "" : Math.trunc(Number(v)));
               }}
               aria-describedby="stake-help"
@@ -125,11 +142,17 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
           <button
             type="button"
             onClick={submit}
-            disabled={!stakeValid || pending}
+            disabled={!stakeValid || pending || !signedIn}
             className="w-full rounded-md bg-accent px-3 py-2.5 text-sm font-semibold text-bg disabled:cursor-not-allowed disabled:opacity-40"
           >
             {pending ? "Placing..." : "Place bet"}
           </button>
+          {!signedIn && (
+            <p className="text-xs text-muted">
+              <Link href="/sign-in" className="text-accent underline">Sign in</Link> or{" "}
+              <Link href="/sign-up" className="text-accent underline">create an account</Link> to place this bet.
+            </p>
+          )}
           <p role="status" className={`text-xs ${message?.kind === "error" ? "text-red-400" : "text-accent"}`}>
             {message?.text}
           </p>
@@ -140,7 +163,7 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
 }
 
 /** Mobile: persistent summary bar + bottom sheet. Hidden on desktop. */
-export function MobileSlipBar() {
+export function MobileSlipBar({ signedIn }: { signedIn: boolean }) {
   const { selections, mobileOpen, setMobileOpen } = useSlip();
   if (selections.length === 0 && !mobileOpen) return null;
   return (
@@ -167,7 +190,7 @@ export function MobileSlipBar() {
             onClick={() => setMobileOpen(false)}
           />
           <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-xl bg-bg p-2">
-            <BetSlip onClose={() => setMobileOpen(false)} />
+            <BetSlip signedIn={signedIn} onClose={() => setMobileOpen(false)} />
           </div>
         </div>
       )}

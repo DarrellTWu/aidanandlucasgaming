@@ -1,6 +1,8 @@
 import { getUpcomingBoard } from "@/lib/data";
 import { GameRow } from "@/components/game-row";
 
+export const dynamic = "force-dynamic";
+
 export default async function BoardPage() {
   const board = await getUpcomingBoard();
   return (
@@ -9,6 +11,7 @@ export default async function BoardPage() {
         <h1 className="text-xl font-semibold">Board</h1>
         <p className="mt-1 text-sm text-muted">Tap odds to add or remove a pick. One pick per game.</p>
       </header>
+      {board.length === 0 && <p className="text-sm text-muted">No upcoming games right now. Check back soon.</p>}
       {board.map((league) => (
         <section key={league.league} aria-labelledby={`league-${league.league}`}>
           <h2 id={`league-${league.league}`} className="mb-4 border-b border-line pb-2 text-lg font-semibold">
