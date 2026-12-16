@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "@alg/core": "workspace:*",
@@ -30,6 +31,7 @@
     "eslint": "^9",
     "eslint-config-next": "^16.5.2",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.0",
     "vitest": "^5.1.2"
   }

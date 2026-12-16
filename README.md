@@ -51,3 +51,16 @@ The creator is rationalist-adjacent and values what prediction markets get right
 ## Status
 
 Pre-development. See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/PRINCIPLES.md`](docs/PRINCIPLES.md).
+
+## Local demo
+
+```sh
+pnpm install
+pnpm --filter web seed   # demo players and backdated bets; stop `pnpm dev` first
+pnpm dev                 # then open http://localhost:3000
+```
+
+Go to `/sign-in` and sign in as **SharpShooter22** with email `sharpshooter22@seed.test` and password `password123`
+(sign-in uses email; the other demo players use `<displayname>@seed.test`, lowercased). Then check `/leaderboard`.
+
+Re-running the seed is safe: existing demo players are skipped. To start over, delete `apps/web/.data`.
