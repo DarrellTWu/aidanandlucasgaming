@@ -212,6 +212,8 @@ export interface PoolPageView {
     activeRoundLabel: string | null;
     activeRoundKey: string | null;
     usedTeams: string[];
+    /** team name -> label of the round it was used in (e.g. "Week 2") */
+    usedRounds: Record<string, string>;
     myEliminationNote: string | null;
     canPick: boolean;
     firstKickoffLabel: string | null;
@@ -373,6 +375,7 @@ export async function getPoolPage(poolId: string, roundParam?: string | null): P
       activeRoundLabel: active ? roundLabel(pool.league, active.key) : null,
       activeRoundKey: active?.key ?? null,
       usedTeams: me ? me.history.filter((h) => h.roundKey !== active?.key && h.team && h.status !== "cancelled").map((h) => h.team!) : [],
+      usedRounds: me ? Object.fromEntries(me.history.filter((h) => h.roundKey !== active?.key && h.team && h.status !== "cancelled").map((h) => [h.team!, roundLabel(pool.league, h.roundKey)])) : {},
       myEliminationNote: me?.status === "eliminated" ? `${survivorReasonLabel(me.reason)} (${roundLabel(pool.league, me.eliminatedRound!)})` : null,
       canPick: !!me && me.status === "alive" && !!active && pool.status !== "final",
       firstKickoffLabel: active?.firstStart ? whenLabel(active.firstStart) : null,

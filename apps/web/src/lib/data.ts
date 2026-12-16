@@ -587,13 +587,14 @@ export async function getFeed(rawCursor?: string): Promise<FeedView | null> {
   };
 }
 
-/** The latest few feed items for the board's compact panel (null when signed out). */
+/** The latest few feed items for the board's compact panel (null when signed out). Losses stay on the full /feed only. */
 export async function getFeedPreview(limit = FEED_PREVIEW_SIZE): Promise<FeedItemView[] | null> {
   const viewer = await getViewer();
   if (!viewer) return null;
   const db = await getReadyDb();
-  const page = await getFeedPage(db, viewer.id, { limit });
-  return toFeedItems(db, page.items, viewer.id);
+  const page = await getFeedPage(db, viewer.id, { limit: limit * 4 });
+  const kept = page.items.filter((r) => r.kind !== "bet_loss").slice(0, limit);
+  return toFeedItems(db, kept, viewer.id);
 }
 
 /** Open picks shared by members of one group (viewer must be a member). */

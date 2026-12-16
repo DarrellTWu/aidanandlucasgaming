@@ -28,14 +28,14 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold">{group.name}</h1>
-          <p className="mt-1 text-sm text-muted">{lb.periodLabel} season &middot; {group.members.length} {group.members.length === 1 ? "member" : "members"}</p>
+          <h1 className="text-3xl leading-tight">{group.name}</h1>
+          <p className="mt-1 text-sm font-bold text-muted">{lb.periodLabel} season &middot; {group.members.length} {group.members.length === 1 ? "member" : "members"}</p>
         </div>
         <LeaveGroupButton groupId={group.id} />
       </header>
 
-      <section aria-labelledby="invite" className="rounded-lg border border-line bg-surface p-4">
-        <h2 id="invite" className="mb-2 text-sm font-semibold">Invite friends</h2>
+      <section aria-labelledby="invite" className="card !bg-surface-2 p-4">
+        <h2 id="invite" className="mb-3 text-xl">Invite friends</h2>
         <InviteLink code={group.inviteCode} />
         <p className="mt-2 text-xs text-muted">Anyone with this link can join. Up to 500 members.</p>
       </section>
@@ -43,16 +43,17 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
       <SharedPicks picks={sharedPicks} signedIn heading="Open picks shared in this group" />
 
       <section aria-labelledby="ranked">
-        <div className="mb-2 flex items-baseline justify-between gap-2">
-          <h2 id="ranked" className="text-sm font-semibold">Top of the leaderboard</h2>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <h2 id="ranked" className="text-xl">Top of the leaderboard</h2>
           <Link
             href={leaderboardHref({ scope: { kind: "group", groupId: group.id } })}
-            className="text-xs text-accent hover:underline"
+            className="inline-flex min-h-11 items-center text-sm font-bold text-accent underline"
           >
             Full leaderboards
           </Link>
         </div>
         <LeaderboardTable
+          podium
           rows={lb.ranked.slice(0, GROUP_BOARD_PREVIEW_SIZE)}
           ranked
           caption={`Top ${GROUP_BOARD_PREVIEW_SIZE} members of ${group.name}`}
@@ -66,9 +67,9 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
       </section>
 
       <section aria-labelledby="tournaments">
-        <h2 id="tournaments" className="mb-2 text-sm font-semibold">Tournaments</h2>
+        <h2 id="tournaments" className="mb-3 text-xl">Tournaments</h2>
         {group.tournaments.length === 0 ? (
-          <p className="mb-3 text-sm text-muted">No tournaments yet. Members can enter for free with a separate {formatCoins(CONTEST_BANKROLL)}-coin bankroll.</p>
+          <p className="mb-3 text-sm font-bold text-muted">No tournaments yet. Members can enter for free with a separate {formatCoins(CONTEST_BANKROLL)}-coin bankroll.</p>
         ) : (
           <ul className="mb-3 space-y-2">
             {group.tournaments.map((t) => (
@@ -76,16 +77,16 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
             ))}
           </ul>
         )}
-        <div className="rounded-lg border border-line bg-surface p-4">
-          <h3 className="mb-3 text-sm font-medium">Create a tournament</h3>
+        <div className="card p-4">
+          <h3 className="mb-3 text-lg">Create a tournament</h3>
           <GroupTournamentForm groupId={group.id} />
         </div>
       </section>
 
       <section aria-labelledby="pools">
-        <h2 id="pools" className="mb-2 text-sm font-semibold">Pools</h2>
+        <h2 id="pools" className="mb-3 text-xl">Pools</h2>
         {pools.length === 0 ? (
-          <p className="mb-3 text-sm text-muted">No pools yet. Survivor, pick&apos;em and prop pick&apos;em are free to enter, with no coins at stake.</p>
+          <p className="mb-3 text-sm font-bold text-muted">No pools yet. Survivor, pick&apos;em and prop pick&apos;em are free to enter, with no coins at stake.</p>
         ) : (
           <ul className="mb-3 space-y-2">
             {pools.map((p) => (
@@ -93,21 +94,21 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
             ))}
           </ul>
         )}
-        <div className="rounded-lg border border-line bg-surface p-4">
-          <h3 className="mb-3 text-sm font-medium">Create a pool</h3>
+        <div className="card p-4">
+          <h3 className="mb-3 text-lg">Create a pool</h3>
           <GroupPoolForm groupId={group.id} />
         </div>
       </section>
 
       <section aria-labelledby="members">
-        <h2 id="members" className="mb-2 text-sm font-semibold">Members</h2>
-        <ul className="divide-y divide-line rounded-lg border border-line bg-surface text-sm">
+        <h2 id="members" className="mb-3 text-xl">Members</h2>
+        <ul className="card divide-y-2 divide-line/15 overflow-hidden !p-0 text-sm">
           {group.members.map((m) => (
-            <li key={m.userId} className="flex items-center justify-between px-4 py-2">
-              <Link href={`/u/${encodeURIComponent(m.displayName)}`} className="hover:text-accent hover:underline">
+            <li key={m.userId} className="flex min-h-11 items-center justify-between px-4 py-2">
+              <Link href={`/u/${encodeURIComponent(m.displayName)}`} className="font-bold hover:text-accent hover:underline">
                 {m.displayName}
               </Link>
-              {m.isOwner && <span className="text-xs text-muted">Owner</span>}
+              {m.isOwner && <span className="chip">Owner</span>}
             </li>
           ))}
         </ul>

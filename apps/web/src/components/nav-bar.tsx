@@ -20,8 +20,8 @@ export function NavBar({ viewer, balance }: { viewer: Viewer | null; balance: nu
       <div className="mx-auto flex max-w-[1380px] flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 sm:px-8">
         <Link href="/" className="flex shrink-0 items-center gap-2.5 font-display text-xl font-bold text-white">
           <span aria-hidden="true" className="inline-flex h-9 w-9 items-center justify-center rounded-[30%] border-3 border-line bg-yellow text-xs tracking-tight text-ink">A&amp;L</span>
-          <span className="hidden sm:inline">Arcade League</span>
-          <span className="sr-only sm:hidden">Arcade League home</span>
+          <span className="hidden sm:inline">Aidan &amp; Lucas Gaming</span>
+          <span className="sr-only sm:hidden">Aidan &amp; Lucas Gaming home</span>
         </Link>
         <nav aria-label="Main" className="hidden sm:block">
           <NavLinks variant="top" meHref={meHref} />

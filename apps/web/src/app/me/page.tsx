@@ -34,12 +34,12 @@ export default async function MePage() {
           {p.displayName.slice(0, 2).toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-3xl leading-tight">{p.displayName}</h1>
+          <h1 className="break-words text-2xl leading-tight sm:text-3xl">{p.displayName}</h1>
           <p className="text-sm font-bold text-muted tabular-nums">
             {p.followers} {p.followers === 1 ? "follower" : "followers"} &middot; {p.following} following
           </p>
         </div>
-        <ButtonLink href={profileHref} variant="secondary" className="btn-sm">View public profile</ButtonLink>
+        <ButtonLink href={profileHref} variant="secondary" className="btn-sm w-full sm:w-auto">View public profile</ButtonLink>
       </header>
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

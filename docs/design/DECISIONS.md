@@ -7,6 +7,23 @@ Design canvas (private to owner): https://claude.ai/artifact/V7fDTU4415q4xrTZai3
 | 2026-12-16 | **Visual language: "Arcade League"** (canvas direction B): cream ground, purple + yellow accents, chunky rounded type (Fredoka headings, Nunito body), thick outlines, hard offset shadows, pressable buttons, badges. Night Game (A) and Sports Section (C) retired; C's idea of showing implied probability may return as an option. | Owner |
 | 2026-12-16 | **Navigation: 5 destinations** — Board, Play (duels, tournaments, pools), Leaderboards, Social (feed, groups, following), Me (my bets, profile, achievements, recap, settings). Same five on desktop top nav and mobile bottom bar. | Proposed on canvas page "Navigation & new screens"; owner confirmed one Leaderboards tab |
 | 2026-12-16 | **One Leaderboards tab** with metric sub-tabs (Profit, Skill, future), period (week/month/year) and scope (all/league/following/group). See ADR 0007. | Owner |
+| 2026-12-16 | **Brand:** "Arcade League" is the name of the design direction, not the product. The user-facing brand is the placeholder **Aidan & Lucas Gaming** (short mark "A&L") until the owner picks a name. | Owner |
 | 2026-12-16 | **Competition variety:** weekly, monthly, annual boards + one-shots (duels, tournaments, pools). | Owner |
 
 Guardrails that apply to every screen: no "$" (coins only), no countdown/urgency styling, no streak mechanics, no "bet again" nudges after outcomes; celebratory moments offer Share and See leaderboard only.
+
+## Implementation notes
+
+- **Tokens** live in `apps/web/src/app/globals.css` (`@theme` block: colors, fonts, radii, hard offset shadows). Semantic names (`bg`, `surface`, `surface-2`, `line`, `ink`, `muted`, `accent`) are kept so Tailwind utilities like `bg-surface` or `text-muted` follow the palette. Shared component classes (`.card`, `.panel`, `.row`, `.btn*`, `.chip`, `.badge`, `.tab`, `.pill`, `.odds`, `.field`) sit in the same file under `@layer components`.
+- **Primitives** are in `apps/web/src/components/ui/index.tsx` (`Button`, `ButtonLink`, `Card`, `Chip`, `Badge`, `TierBadge`, `LinkTabs`, `PageHeader`). Prefer them, or the CSS classes, over ad-hoc border/shadow utilities.
+- **Navigation** has a single source of truth: `apps/web/src/lib/nav.ts`; the top nav and mobile bottom bar both render from it.
+- **Leaderboards:** metric tabs, period segmented control and scope chips are `.pill` links (active = `aria-current="page"`); the scope row scrolls horizontally on mobile. Profit boards show a podium for the top three on mobile and a table from `sm` up.
+- **Pick forms** (survivor, pick'em) use radio cards: a visually hidden native radio with a styled card; used teams are disabled, dashed and struck with "used <round>".
+- **Unique ids:** components that can render twice (bet slip in desktop and mobile layouts) derive element ids from `useId()`.
+- **Board feed panel** omits bet losses; the full `/feed` keeps them.
+
+## Log
+
+| Date | Entry |
+|---|---|
+| 2026-12-16 | Polish pass after the Arcade restyle: brand text set to "Aidan & Lucas Gaming"; /me and profile headers stack on mobile; leaderboards, group top-5, pool and contest pages, recap (now uses `BadgeGrid`), join and not-found restyled; survivor/pick'em radio cards; win-moment confetti kept above the actions; bet-slip ids made unique; board feed panel hides losses. |

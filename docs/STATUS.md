@@ -22,7 +22,7 @@ _Last updated: 2026-12-16 by the project-lead agent._
 - Pools gaps: no survivor re-buy/second-chance, no pool invites outside groups, no notifications, prop entries are one per round and freeze at the first game, no pool-based badges yet. Migration 0004 (`pools`).
 
 ## Design
-- Mockup canvas (private to the owner): https://claude.ai/artifact/V7fDTU4415q4xrTZai3gTB — three visual directions (A Night Game, B Arcade League, C Sports Section) + Competitions page. **Awaiting owner pick/comments**; the built app uses direction A until then.
+- Mockup canvas (private to the owner): https://claude.ai/artifact/V7fDTU4415q4xrTZai3gTB — three visual directions (A Night Game, B Arcade League, C Sports Section) + Competitions page. **Awaiting owner pick/comments**; the built app now uses direction B (Arcade League), see docs/design/DECISIONS.md.
 
 ## Needs the owner (blocking launch, not blocking development)
 Everything below has a local stand-in so development continues without it.

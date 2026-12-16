@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LEADERBOARD_MIN_SETTLED_BETS } from "@alg/core";
 import { notFound } from "next/navigation";
-import { AchievementIcon } from "@/components/icons";
+import { BadgeGrid } from "@/components/profile-parts";
+import { Card, Chip } from "@/components/ui";
 import { profitText } from "@/components/leaderboard-table";
 import { ShareButton } from "@/components/share-button";
 import { getRecap } from "@/lib/data";
@@ -52,8 +53,8 @@ export default async function RecapPage({ params }: Props) {
   return (
     <div className="mx-auto max-w-lg space-y-5">
       <header>
-        <p className="text-xs uppercase tracking-wide text-muted">{r.seasonLabel} season recap{r.isCurrentSeason ? " (so far)" : ""}</p>
-        <h1 className="text-3xl">
+        <Chip tone="yellow">{r.seasonLabel} season recap{r.isCurrentSeason ? " (so far)" : ""}</Chip>
+        <h1 className="mt-2 break-words text-3xl">
           <Link href={profile} className="hover:text-accent hover:underline">{r.displayName}</Link>
         </h1>
       </header>
@@ -83,46 +84,36 @@ export default async function RecapPage({ params }: Props) {
       <section aria-labelledby="recap-badges" className="space-y-2">
         <h2 id="recap-badges" className="text-xl">Badges earned</h2>
         {r.achievements.length === 0 ? (
-          <p className="text-sm text-muted">None this season.</p>
+          <p className="text-sm font-bold text-muted">None this season.</p>
         ) : (
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {r.achievements.map((a) => (
-              <li key={a.id} className="flex items-center gap-3 rounded-panel border-3 border-line bg-surface shadow-btn p-3">
-                <AchievementIcon id={a.id} tier={a.tier} />
-                <div>
-                  <div className="text-sm font-bold">{a.name}</div>
-                  <div className="text-xs text-muted">{a.description}</div>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <BadgeGrid achievements={r.achievements.map((a) => ({ ...a, earned: true }))} />
         )}
       </section>
 
       <div className="flex items-center justify-between">
-        <Link href={profile} className="text-sm text-accent hover:underline">View profile</Link>
+        <Link href={profile} className="inline-flex min-h-11 items-center text-sm font-bold text-accent underline">View profile</Link>
         <ShareButton path={`${profile}/recap/${r.seasonId}`} title={`${r.displayName}'s ${r.seasonLabel} recap`} />
       </div>
-      <p className="text-xs text-muted">Play money only. Coins have no cash value.</p>
+      <p className="text-xs font-bold text-muted">Play money only. Coins have no cash value.</p>
     </div>
   );
 }
 
 function Big({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "good" }) {
   return (
-    <div className="rounded-panel border-3 border-line bg-surface shadow-btn p-4">
-      <div className="text-xs text-muted">{label}</div>
-      <div className={`mt-1 text-3xl tabular-nums ${tone === "good" ? "text-accent" : ""}`}>{value}</div>
-      {sub && <div className="text-xs text-muted">{sub}</div>}
-    </div>
+    <Card>
+      <div className="text-xs font-extrabold uppercase tracking-wide text-muted">{label}</div>
+      <div className={`mt-1 font-display text-3xl font-bold tabular-nums ${tone === "good" ? "text-accent" : ""}`}>{value}</div>
+      {sub && <div className="text-xs font-bold text-muted">{sub}</div>}
+    </Card>
   );
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-panel border-3 border-line bg-surface shadow-btn px-4 py-3">
-      <dt className="text-muted">{label}</dt>
-      <dd className="text-right">{children}</dd>
+    <div className="panel flex items-center justify-between gap-3 px-4 py-3">
+      <dt className="font-bold text-muted">{label}</dt>
+      <dd className="text-right font-bold">{children}</dd>
     </div>
   );
 }

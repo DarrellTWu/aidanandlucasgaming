@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PROP_ENTRY_MAX, PROP_ENTRY_MIN } from "@alg/core";
+import { Card, Chip } from "@/components/ui";
 import { JoinPoolButton, PickemForm, PropsForm, SurvivorPicker } from "@/components/pool-forms";
 import { getPoolPage, resultWord, type PickHistoryView, type PoolPageView, type StandingRowView } from "@/lib/pool-data";
 
@@ -8,21 +9,21 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Pool" };
 
 function Standings({ rows, caption }: { rows: StandingRowView[]; caption: string }) {
-  if (rows.length === 0) return <p className="text-sm text-muted">No entrants yet.</p>;
+  if (rows.length === 0) return <p className="text-sm font-bold text-muted">No entrants yet.</p>;
   return (
-    <div className="overflow-x-auto rounded-panel border-3 border-line bg-surface shadow-btn">
+    <div className="card overflow-x-auto !p-0">
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
-        <thead className="text-left text-xs text-muted">
-          <tr><th scope="col" className="px-4 py-2">#</th><th scope="col" className="px-4 py-2">Player</th><th scope="col" className="px-4 py-2 text-right">Points</th><th scope="col" className="hidden px-4 py-2 sm:table-cell">Detail</th></tr>
+        <thead className="border-b-3 border-line bg-surface-2 text-left text-xs font-extrabold uppercase tracking-wide text-muted">
+          <tr><th scope="col" className="px-4 py-3">#</th><th scope="col" className="px-4 py-3">Player</th><th scope="col" className="px-4 py-3 text-right">Points</th><th scope="col" className="hidden px-4 py-3 sm:table-cell">Detail</th></tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className="divide-y-2 divide-line/15">
           {rows.map((r) => (
-            <tr key={r.userId} className={r.isSelf ? "bg-surface-2" : undefined}>
-              <td className="px-4 py-2 tabular-nums">{r.rank}</td>
-              <td className="px-4 py-2">{r.displayName}{r.isSelf ? " (you)" : ""}</td>
-              <td className="px-4 py-2 text-right tabular-nums">{r.score}</td>
-              <td className="hidden px-4 py-2 text-muted sm:table-cell">{r.detail}</td>
+            <tr key={r.userId} className={r.isSelf ? "bg-yellow/40" : undefined}>
+              <td className="px-4 py-2.5 font-display font-bold tabular-nums">{r.rank}</td>
+              <td className="px-4 py-2.5 font-bold">{r.displayName}{r.isSelf && <> <Chip tone="teal" className="!min-h-0 !py-0 !text-[11px]">You</Chip></>}</td>
+              <td className="px-4 py-2.5 text-right font-display text-base font-bold tabular-nums">{r.score}</td>
+              <td className="hidden px-4 py-2.5 text-muted sm:table-cell">{r.detail}</td>
             </tr>
           ))}
         </tbody>
@@ -32,15 +33,15 @@ function Standings({ rows, caption }: { rows: StandingRowView[]; caption: string
 }
 
 function History({ rows }: { rows: PickHistoryView[] }) {
-  if (rows.length === 0) return <p className="text-sm text-muted">No picks yet. Other entrants&apos; picks appear here once their game starts.</p>;
+  if (rows.length === 0) return <p className="text-sm font-bold text-muted">No picks yet. Other entrants&apos; picks appear here once their game starts.</p>;
   return (
     <ul className="space-y-3">
       {rows.map((h) => (
-        <li key={h.userId} className="rounded-panel border-3 border-line bg-surface shadow-btn p-3 text-sm">
-          <p className="mb-1 font-bold">{h.isSelf ? "You" : h.displayName}</p>
+        <li key={h.userId} className="card !shadow-btn p-3 text-sm">
+          <p className="mb-1.5 font-display text-base font-semibold">{h.isSelf ? "You" : h.displayName}</p>
           <ul className="space-y-1">
             {h.picks.map((p, i) => (
-              <li key={i} className="flex items-baseline justify-between gap-2">
+              <li key={i} className="flex items-baseline justify-between gap-2 border-t-2 border-line/10 pt-1 font-bold first:border-0 first:pt-0">
                 {p.label === null ? (
                   <span className="text-xs text-muted">Pick hidden until the game starts</span>
                 ) : (
@@ -59,13 +60,13 @@ function History({ rows }: { rows: PickHistoryView[] }) {
 function RoundTabs({ pool }: { pool: PoolPageView }) {
   if (pool.rounds.length <= 1) return null;
   return (
-    <nav aria-label="Rounds" className="mb-3 flex flex-wrap gap-1">
+    <nav aria-label="Rounds" className="no-scrollbar -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
       {pool.rounds.map((r) => (
         <Link
           key={r.key}
           href={`/pools/${pool.id}?round=${r.key}`}
           aria-current={r.selected ? "page" : undefined}
-          className={`rounded-chip px-3 py-1.5 text-xs ${r.selected ? "bg-surface-2 text-ink" : "text-muted hover:bg-surface hover:text-ink"}`}
+          className="pill !min-h-11 !px-4 !text-sm"
         >
           {r.label}
         </Link>
@@ -86,39 +87,42 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs text-muted"><Link href="/pools" className="hover:text-ink hover:underline">&larr; Pools</Link></p>
-          <h1 className="mt-1 text-3xl">{pool.name}</h1>
-          <p className="mt-1 text-sm text-muted">
-            {pool.kindLabel} &middot; {pool.league} &middot; {pool.windowLabel} &middot; {pool.visibilityLabel}
-            {pool.groupName ? ` · ${pool.groupName}` : ""} &middot; {pool.statusLabel}
-          </p>
+          <Link href="/pools" className="inline-flex min-h-11 items-center text-sm font-bold text-accent hover:underline">&larr; Pools</Link>
+          <h1 className="text-3xl leading-tight">{pool.name}</h1>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Chip tone="yellow">{pool.kindLabel}</Chip>
+            <Chip tone="outline">{pool.league}</Chip>
+            <Chip tone="outline">{pool.windowLabel}</Chip>
+            <Chip>{pool.visibilityLabel}{pool.groupName ? ` · ${pool.groupName}` : ""}</Chip>
+            <Chip tone="teal">{pool.statusLabel}</Chip>
+          </div>
         </div>
         {!pool.entered && pool.signedIn && live && !pool.joinBlocked && <JoinPoolButton id={pool.id} />}
-        {pool.entered && <span className="rounded-full border-3 border-line px-3 py-1 text-xs text-muted">You&apos;re in</span>}
+        {pool.entered && <Chip tone="teal" className="!min-h-9 !border-3 !border-line !text-sm">You&apos;re in</Chip>}
       </header>
 
       {!pool.signedIn && (
-        <p className="text-sm text-muted">
+        <p className="text-sm font-bold text-muted">
           <Link href={`/sign-in?next=%2Fpools%2F${pool.id}`} className="text-accent underline">Sign in</Link> to join this pool.
         </p>
       )}
       {pool.signedIn && !pool.entered && pool.joinBlocked && <p className="text-sm text-muted">{pool.joinBlocked}</p>}
       {pool.status === "final" && pool.winnerNames.length > 0 && (
-        <p className="rounded-panel border-3 border-accent bg-surface-2 p-3 text-sm">
+        <p className="card !bg-yellow p-3 text-sm font-bold">
           {pool.winnerNames.length === 1 ? "Winner" : "Co-winners"}: <strong>{pool.winnerNames.join(", ")}</strong>
         </p>
       )}
 
-      <section aria-labelledby="rules" className="rounded-panel border-3 border-line bg-surface shadow-btn p-4">
+      <Card aria-labelledby="rules">
         <h2 id="rules" className="mb-2 text-xl">How it works</h2>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+        <ul className="list-disc space-y-1 pl-5 text-sm font-bold text-muted">
           {pool.rules.map((r) => <li key={r}>{r}</li>)}
         </ul>
         {pool.kind === "survivor" && pool.deadlineLabel && !pool.entered && !pool.joinBlocked && (
           <p className="mt-2 text-xs text-muted">Entry closes at the first kickoff: {pool.deadlineLabel}.</p>
         )}
         {pool.kind === "prop_pickem" && (
-          <table className="mt-3 text-xs">
+          <table className="mt-3 rounded-row border-3 border-line text-xs">
             <caption className="mb-1 text-left text-muted">Points when every pick hits</caption>
             <tbody>
               <tr>{pool.propPayouts.map((p) => <th key={p.picks} scope="col" className="px-3 py-1 text-left font-normal text-muted">{p.picks} picks</th>)}</tr>
@@ -126,25 +130,25 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             </tbody>
           </table>
         )}
-      </section>
+      </Card>
 
       {pool.rounds.length > 0 && <RoundTabs pool={pool} />}
 
       {/* ---- picks ---- */}
       {pool.entered && live && pool.selectedRound && (
         <section aria-labelledby="picks">
-          <h2 id="picks" className="mb-2 text-xl">Your picks &middot; {pool.selectedRound.label}</h2>
+          <h2 id="picks" className="mb-2 text-xl">{pool.kind === "survivor" ? `Choose one team for ${pool.selectedRound.label}` : `Your picks · ${pool.selectedRound.label}`}</h2>
           {pool.kind === "survivor" && sv && (
             sv.canPick && sv.activeRoundKey === pool.selectedRound.key ? (
               <>
-                <p className="mb-3 text-sm text-muted">
-                  Pick one team to win. Rule: a pick must be in before the round&apos;s first kickoff{sv.firstKickoffLabel ? ` (${sv.firstKickoffLabel})` : ""}; each pick locks when its own game starts.
-                  {sv.usedTeams.length > 0 && <> Already used: {sv.usedTeams.join(", ")}.</>}
+                <p className="mb-3 text-sm font-bold text-muted">
+                  Pick one team to win. Each team can be used once per season. Change your pick any time before that game kicks off
+                  {sv.firstKickoffLabel ? `. No pick by the first kickoff (${sv.firstKickoffLabel}) means you are out` : ""}.
                 </p>
-                <SurvivorPicker poolId={pool.id} games={pool.games} usedTeams={sv.usedTeams} />
+                <SurvivorPicker poolId={pool.id} games={pool.games} usedTeams={sv.usedTeams} usedRounds={sv.usedRounds} />
               </>
             ) : sv.myStatus === "eliminated" ? (
-              <p className="text-sm text-muted">You&apos;re out: {sv.myEliminationNote}. You can still follow the standings below.</p>
+              <p className="text-sm font-bold text-muted">You&apos;re out: {sv.myEliminationNote}. You can still follow the standings below.</p>
             ) : sv.myStatus === "winner" ? (
               <p className="text-sm">You won this pool.</p>
             ) : sv.activeRoundLabel ? (
@@ -180,7 +184,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       {pool.kind === "survivor" && !pool.entered && pool.games.length > 0 && pool.selectedRound && (
         <section aria-labelledby="slate">
           <h2 id="slate" className="mb-2 text-xl">{pool.selectedRound.label}</h2>
-          <ul className="space-y-1 text-sm text-muted">
+          <ul className="card space-y-1 !shadow-btn p-3 text-sm font-bold text-muted">
             {pool.games.map((g) => <li key={g.eventId}>{g.label} &middot; {g.statusText}</li>)}
           </ul>
         </section>
@@ -190,32 +194,40 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       <section aria-labelledby="standings">
         <h2 id="standings" className="mb-2 text-xl">{pool.kind === "survivor" ? "Alive and eliminated" : "Standings"}</h2>
         {sv ? (
-          sv.rows.length === 0 ? <p className="text-sm text-muted">No entrants yet.</p> : (
-            <ul className="divide-y-3 divide-line rounded-panel border-3 border-line bg-surface shadow-btn text-sm">
+          sv.rows.length === 0 ? <p className="text-sm font-bold text-muted">No entrants yet.</p> : (
+            <>
+            <p className="mb-3 flex items-baseline gap-2">
+              <span className="font-display text-3xl font-bold tabular-nums">{sv.rows.filter((r) => r.status !== "eliminated").length}</span>
+              <span className="text-sm font-bold text-muted">alive</span>
+              <span className="ml-3 font-display text-3xl font-bold tabular-nums">{sv.rows.filter((r) => r.status === "eliminated").length}</span>
+              <span className="text-sm font-bold text-muted">eliminated</span>
+            </p>
+            <ul className="card divide-y-2 divide-line/15 overflow-hidden !p-0 text-sm">
               {sv.rows.map((r) => (
-                <li key={r.userId} className={`px-4 py-2 ${r.isSelf ? "bg-surface-2" : ""}`}>
+                <li key={r.userId} className={`px-4 py-2.5 ${r.isSelf ? "bg-yellow/40" : ""}`}>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span>{r.displayName}{r.isSelf ? " (you)" : ""}</span>
-                    <span className={`text-xs ${r.status === "eliminated" ? "text-muted" : "text-accent"}`}>{r.note}</span>
+                    <span className="font-bold">{r.displayName}{r.isSelf && <> <Chip tone="teal" className="!min-h-0 !py-0 !text-[11px]">You</Chip></>}</span>
+                    <span className={`text-xs font-extrabold ${r.status === "eliminated" ? "text-muted" : "text-accent"}`}>{r.note}</span>
                   </div>
                   {r.rounds.length > 0 && (
-                    <p className="mt-1 text-xs text-muted">
+                    <p className="mt-1 text-xs font-bold text-muted">
                       {r.rounds.map((x) => `${x.label}: ${x.text}${x.outcome === "survived" ? " ✓" : x.outcome === "eliminated" ? " ✗" : x.outcome === "cancelled" ? " (cancelled, survived)" : ""}`).join(" · ")}
                     </p>
                   )}
                 </li>
               ))}
             </ul>
+            </>
           )
         ) : (
           <div className="space-y-4">
             <div>
-              <h3 className="mb-1 text-xs text-muted">Cumulative</h3>
+              <h3 className="mb-1.5 text-base">Cumulative</h3>
               <Standings rows={pool.standings} caption={`Standings for ${pool.name}`} />
             </div>
             {pool.kind === "pickem" && pool.selectedRound && (
               <div>
-                <h3 className="mb-1 text-xs text-muted">{pool.selectedRound.label}</h3>
+                <h3 className="mb-1.5 text-base">{pool.selectedRound.label}</h3>
                 <Standings rows={pool.roundStandings} caption={`Round standings for ${pool.name}`} />
               </div>
             )}
@@ -225,7 +237,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
       <section aria-labelledby="history">
         <h2 id="history" className="mb-2 text-xl">Pick history{pool.kind !== "survivor" && pool.selectedRound ? ` · ${pool.selectedRound.label}` : ""}</h2>
-        <p className="mb-2 text-xs text-muted">Other players&apos; picks stay hidden until their game starts.</p>
+        <p className="mb-2 text-xs font-bold text-muted">Other players&apos; picks stay hidden until their game starts.</p>
         <History rows={pool.history} />
       </section>
     </div>

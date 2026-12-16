@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { placeBetAction } from "@/app/actions";
 import { MIN_STAKE, decimalToAmerican, parlayDecimalOdds, potentialPayout } from "@alg/core";
 import { formatOdds } from "@/lib/odds-math";
@@ -18,6 +18,10 @@ export function BetSlip({
   seasonBalance: number | null;
 }) {
   const router = useRouter();
+  const uid = useId();
+  const walletId = `${uid}-wallet`;
+  const stakeId = `${uid}-stake`;
+  const stakeHelpId = `${uid}-stake-help`;
   const { selections, stake, setStake, remove, clear, wallets, target, setTarget, activeContest, origin, clearOrigin } = useSlip();
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -106,11 +110,11 @@ export function BetSlip({
 
       {signedIn && (
         <div className="flex flex-col gap-1.5 rounded-row border-3 border-line bg-bg px-3 py-2.5 text-ink">
-          <label htmlFor="slip-wallet" className="text-xs font-extrabold text-muted">
+          <label htmlFor={walletId} className="text-xs font-extrabold text-muted">
             Betting from:
           </label>
           <select
-            id="slip-wallet"
+            id={walletId}
             value={target}
             onChange={(e) => {
               setMessage(null);
@@ -166,9 +170,9 @@ export function BetSlip({
 
           <div>
             <div className="flex items-center gap-2.5">
-              <label htmlFor="stake" className="text-sm font-bold">Stake</label>
+              <label htmlFor={stakeId} className="text-sm font-bold">Stake</label>
               <input
-                id="stake"
+                id={stakeId}
                 type="number"
                 inputMode="numeric"
                 min={MIN_STAKE}
@@ -179,12 +183,12 @@ export function BetSlip({
                   setMessage(null);
                   setStake(v === "" ? "" : Math.trunc(Number(v)));
                 }}
-                aria-describedby="stake-help"
+                aria-describedby={stakeHelpId}
                 className="field min-w-0 flex-1 font-display text-xl tabular-nums"
               />
               <span className="text-[13px] font-bold">coins</span>
             </div>
-            <p id="stake-help" className="mt-1.5 text-xs font-bold">
+            <p id={stakeHelpId} className="mt-1.5 text-xs font-bold">
               {stake !== "" && !stakeValid
                 ? `Enter a whole number of at least ${MIN_STAKE}.`
                 : `Whole coins only, minimum ${MIN_STAKE}.`}

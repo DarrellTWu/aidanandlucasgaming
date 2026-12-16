@@ -18,28 +18,34 @@ const PERIODS: { id: LbPeriod; label: string }[] = [
   { id: "year", label: "Year" },
 ];
 
-function Tabs({
+function Pills({
   label,
   items,
+  className = "",
+  grow = false,
 }: {
   label: string;
   items: { key: string; label: string; href: string; current: boolean }[];
+  className?: string;
+  grow?: boolean;
 }) {
   return (
-    <nav aria-label={label} className="flex flex-wrap gap-1 border-b border-line">
+    <nav aria-label={label} className={`flex gap-1.5 ${className}`}>
       {items.map((t) => (
-        <Link
-          key={t.key}
-          href={t.href}
-          aria-current={t.current ? "page" : undefined}
-          className={`-mb-px border-b-2 px-4 py-2 text-sm ${
-            t.current ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
-          }`}
-        >
+        <Link key={t.key} href={t.href} aria-current={t.current ? "page" : undefined} className={`pill ${grow ? "flex-1 sm:flex-none" : ""}`}>
           {t.label}
         </Link>
       ))}
     </nav>
+  );
+}
+
+function Explainer({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <aside aria-label={title} className="card !bg-surface-2 p-4">
+      <h2 className="mb-1 text-base">{title}</h2>
+      <p className="text-sm font-bold text-muted">{children}</p>
+    </aside>
   );
 }
 
@@ -79,65 +85,78 @@ export default async function LeaderboardPage({
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-xl font-semibold">Leaderboards</h1>
-        <p className="mt-1 text-sm text-muted">{board.periodLabel}</p>
+        <p className="text-xs font-extrabold uppercase tracking-wide text-accent">{metric === "skill" ? "Skill board" : "Profit board"}</p>
+        <h1 className="text-3xl leading-tight">Leaderboards</h1>
+        <p className="mt-1 text-sm font-bold text-muted">{board.periodLabel} &middot; {scopeName === "everyone" ? "everyone" : scopeName}</p>
       </header>
       <div className="space-y-3">
-        <Tabs
+        <Pills
           label="Metric"
+          grow
           items={METRICS.map((m) => ({ key: m.id, label: m.label, href: leaderboardHref({ ...params, metric: m.id }), current: m.id === metric }))}
         />
-        <Tabs
-          label="Period"
-          items={PERIODS.map((p) => ({ key: p.id, label: p.label, href: leaderboardHref({ ...params, period: p.id }), current: p.id === period }))}
-        />
-        <Tabs
-          label="Scope"
-          items={scopes.map((s) => ({ key: s.key, label: s.label, href: leaderboardHref({ ...params, scope: s.scope }), current: sameScope(s.scope, scope) }))}
-        />
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
+          <div className="flex items-center gap-2">
+            <span className="hidden text-xs font-extrabold uppercase tracking-wide text-muted sm:inline" aria-hidden="true">Period</span>
+            <Pills
+              label="Period"
+              grow
+              className="flex-1 sm:flex-none"
+              items={PERIODS.map((p) => ({ key: p.id, label: p.label, href: leaderboardHref({ ...params, period: p.id }), current: p.id === period }))}
+            />
+          </div>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="hidden text-xs font-extrabold uppercase tracking-wide text-muted sm:inline" aria-hidden="true">Scope</span>
+            <Pills
+              label="Scope"
+              className="no-scrollbar -mx-0.5 min-w-0 overflow-x-auto px-0.5 pb-1"
+              items={scopes.map((s) => ({ key: s.key, label: s.label, href: leaderboardHref({ ...params, scope: s.scope }), current: sameScope(s.scope, scope) }))}
+            />
+          </div>
+        </div>
       </div>
 
       {metric === "skill" ? (
-        <p className="rounded-lg border border-line bg-surface p-4 text-sm text-muted">
+        <Explainer title="How this board works">
           Sharpness measures whether you beat the odds, not how much you bet. Every pick (each leg of a parlay counts on its
           own) has a chance the market&apos;s price implies. Sharpness is how far your results beat those chances, scaled by
           how many picks you have made, so three lucky picks can&apos;t outrank a long record. 0.0 means you did as well as the
           odds predicted; +2.0 or more is clearly sharp. Repeat bets on the same pick count once, and pushes and voids are left
           out. Coins don&apos;t matter here. You need at least {board.minRequired} graded legs {whenText}
           {league ? ` in ${league}` : ""} to be ranked.
-        </p>
+        </Explainer>
       ) : period === "month" && scope.kind !== "league" ? (
-        <p className="rounded-lg border border-line bg-surface p-4 text-sm text-muted">
+        <Explainer title="How this board works">
           Profit = balance + open stakes &minus; coins granted. Coins granted include the {formatCoins(SEASON_START_BANKROLL)} you start the month with
           and the {formatCoins(DAILY_ALLOWANCE)} added each day, so everyone is measured against the same allowance and daily coins never count as
           winnings. You need at least {board.minRequired} settled bets to be ranked. Every month is a fresh start.
-        </p>
+        </Explainer>
       ) : period === "year" && scope.kind !== "league" ? (
-        <p className="rounded-lg border border-line bg-surface p-4 text-sm text-muted">
+        <Explainer title="How this board works">
           Annual profit is the sum of your monthly profits this calendar year (each month: balance + open stakes &minus; coins
           granted), so late joiners and months you skipped never count against you. You need at least {board.minRequired} settled
           bets this year to be ranked.
-        </p>
+        </Explainer>
       ) : (
-        <p className="rounded-lg border border-line bg-surface p-4 text-sm text-muted">
+        <Explainer title="How this board works">
           Profit = payouts &minus; stakes on bets that settled {whenText}
           {league ? `, counting only bets whose picks are all ${league} games` : ""}. Open bets and voided bets are not
           counted. You need at least {board.minRequired} settled bets {whenText}
           {league ? ` in ${league}` : ""} to be ranked.
-        </p>
+        </Explainer>
       )}
 
       <section aria-labelledby="ranked">
-        <h2 id="ranked" className="mb-2 text-sm font-semibold">Ranked</h2>
+        <h2 id="ranked" className="mb-2 text-xl">Ranked</h2>
         {board.metric === "skill" ? (
           <SkillTable rows={board.ranked} ranked caption={`Ranked players: ${caption}`} viewerId={viewerId} />
         ) : (
-          <LeaderboardTable rows={board.ranked} ranked caption={`Ranked players: ${caption}`} viewerId={viewerId} />
+          <LeaderboardTable podium rows={board.ranked} ranked caption={`Ranked players: ${caption}`} viewerId={viewerId} />
         )}
       </section>
       {board.unranked.length > 0 && (
         <section aria-labelledby="unranked">
-          <h2 id="unranked" className="mb-2 text-sm font-semibold">
+          <h2 id="unranked" className="mb-2 text-xl">
             Unranked (fewer than {board.minRequired} {metric === "skill" ? "graded legs" : "settled bets"})
           </h2>
           {board.metric === "skill" ? (

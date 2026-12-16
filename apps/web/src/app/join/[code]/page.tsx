@@ -11,20 +11,20 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
   const preview = await getJoinPreview(code);
   if (!preview) {
     return (
-      <div className="mx-auto max-w-sm">
+      <div className="card mx-auto max-w-sm p-6">
         <h1 className="mb-2 text-3xl">Invite not found</h1>
-        <p className="text-sm text-muted">This invite link isn&apos;t valid any more. Ask your friend for a new one.</p>
+        <p className="text-sm font-bold text-muted">This invite link isn&apos;t valid any more. Ask your friend for a new one.</p>
       </div>
     );
   }
   if (preview.alreadyMember) redirect(`/groups/${preview.groupId}`);
   const enc = encodeURIComponent(preview.inviteCode);
   return (
-    <div className="mx-auto max-w-sm space-y-4">
+    <div className="card mx-auto max-w-sm space-y-4 p-6">
       <header>
-        <p className="text-sm text-muted">{preview.ownerName} invited you to</p>
-        <h1 className="text-3xl">{preview.name}</h1>
-        <p className="mt-1 text-sm text-muted">
+        <p className="text-sm font-bold text-muted">{preview.ownerName} invited you to</p>
+        <h1 className="break-words text-3xl">{preview.name}</h1>
+        <p className="mt-1 text-sm font-bold text-muted">
           {preview.memberCount} {preview.memberCount === 1 ? "member" : "members"} &middot; private leaderboard, play money only
         </p>
       </header>
@@ -32,10 +32,10 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
         <JoinGroupButton code={preview.inviteCode} />
       ) : (
         <div className="space-y-3">
-          <Link href={`/sign-up?invite=${enc}`} className="block btn btn-primary">
+          <Link href={`/sign-up?invite=${enc}`} className="btn btn-primary w-full">
             Sign up to join
           </Link>
-          <p className="text-sm text-muted">
+          <p className="text-sm font-bold text-muted">
             Already have an account?{" "}
             <Link href={`/sign-in?next=${encodeURIComponent(`/join/${preview.inviteCode}`)}`} className="text-accent underline">Sign in</Link>
           </p>

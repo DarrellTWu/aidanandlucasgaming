@@ -91,3 +91,12 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 700; }
   .btn, .odds { transition: none; }
   .btn:active:not(:disabled), .odds, .odds[aria-pressed="true"] { transform: none; }
 }
+
+/* Pill controls (metric tabs, period segments, scope chips). Active one carries aria-current="page". */
+@layer components {
+  .pill { display: inline-flex; flex: none; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border: 3px solid var(--color-ink); border-radius: 999px; background: #fff; color: var(--color-ink); font-family: var(--font-display); font-weight: 700; font-size: 15px; text-decoration: none; white-space: nowrap; }
+  .pill[aria-current="page"] { background: var(--color-yellow); }
+  .pill:hover:not([aria-current="page"]) { background: var(--color-surface-2); }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}

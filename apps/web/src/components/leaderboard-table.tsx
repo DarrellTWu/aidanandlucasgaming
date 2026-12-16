@@ -1,63 +1,165 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { ScoreRow, SkillRowView } from "@/lib/types";
 
 export const profitText = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toLocaleString("en-US")}`;
 
 export const sharpnessText = (z: number) => {
   const r = Math.round(z * 10) / 10 + 0;
-  return `${r > 0 ? "+" : r < 0 ? "\u2212" : ""}${Math.abs(r).toFixed(1)}`;
+  return `${r > 0 ? "+" : r < 0 ? "−" : ""}${Math.abs(r).toFixed(1)}`;
 };
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-const rowClass = (mine: boolean) => `border-b border-line last:border-0${mine ? " bg-accent/10" : ""}`;
-const YouTag = () => <span className="ml-2 text-xs text-muted">(you)</span>;
+const profile = (name: string) => `/u/${encodeURIComponent(name)}`;
+const initials = (name: string) => name.replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "?";
+const AVATAR = ["#3fa37a", "#3b9bd0", "#e08a35", "#d9644e", "#b07ae0", "#e0b43b"];
+const avatarColor = (name: string) => AVATAR[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR.length];
+
+function Avatar({ name, size = 28 }: { name: string; size?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex shrink-0 items-center justify-center rounded-[30%] border-2 border-line font-display text-[11px] font-bold text-ink"
+      style={{ width: size, height: size, background: avatarColor(name) }}
+    >
+      {size >= 40 ? initials(name) : null}
+    </span>
+  );
+}
+
+const YouChip = () => <span className="chip !min-h-0 !bg-teal !px-2 !py-0 !text-[11px] !text-ink">You</span>;
+
+const RANK_BG: Record<number, string> = { 1: "bg-gold", 2: "bg-teal", 3: "bg-pink" };
+function RankMark({ rank }: { rank: number | null }) {
+  if (rank === null) return <span className="text-muted">—</span>;
+  const bg = RANK_BG[rank];
+  return bg ? (
+    <span className={`inline-flex h-8 w-8 items-center justify-center rounded-full border-3 border-line font-display text-base font-bold ${bg}`}>{rank}</span>
+  ) : (
+    <span className="font-display text-base font-bold">{rank}</span>
+  );
+}
+
+const rowCls = (mine: boolean) => `border-b-2 border-line/15 last:border-0${mine ? " bg-yellow/40" : ""}`;
+const name = (n: string, mine: boolean) => (
+  <span className="flex items-center gap-2.5">
+    <Avatar name={n} />
+    <Link href={profile(n)} className="font-bold hover:text-accent hover:underline">{n}</Link>
+    {mine && <YouChip />}
+  </span>
+);
+
+function Frame({ caption, head, children, colSpan, empty }: { caption: string; head: ReactNode; children: ReactNode; colSpan: number; empty: boolean }) {
+  return (
+    <div className="card overflow-x-auto !p-0">
+      <table className="w-full text-sm">
+        <caption className="sr-only">{caption}</caption>
+        <thead className="bg-surface-2 text-left text-xs font-extrabold uppercase tracking-wide text-muted">
+          <tr className="border-b-3 border-line">{head}</tr>
+        </thead>
+        <tbody>
+          {empty && (
+            <tr>
+              <td colSpan={colSpan} className="px-4 py-6 text-center font-bold text-muted">No players here yet.</td>
+            </tr>
+          )}
+          {children}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const th = "px-4 py-3";
+
+/** Mobile podium for the top three (profit board). Display order 2-1-3. */
+function Podium({ rows, viewerId }: { rows: ScoreRow[]; viewerId?: string | null }) {
+  const order = [rows[1]!, rows[0]!, rows[2]!];
+  const heights = ["h-[78px]", "h-[108px]", "h-[56px]"];
+  const bgs = ["bg-teal", "bg-gold", "bg-pink"];
+  return (
+    <ol aria-label="Top three" className="flex items-end gap-2.5 border-b-3 border-line px-2 sm:hidden">
+      {order.map((r, i) => (
+        <li key={r.userId} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-0.5">
+          <Avatar name={r.displayName} size={44} />
+          <Link href={profile(r.displayName)} className="max-w-full truncate font-display text-[13px] font-semibold hover:underline">{r.displayName}</Link>
+          {r.userId === viewerId && <YouChip />}
+          <span className={`text-xs font-extrabold tabular-nums ${r.profit >= 0 ? "text-accent" : "text-danger"}`}>{profitText(r.profit)}</span>
+          <div className={`flex w-full ${heights[i]} ${bgs[i]} items-start justify-center rounded-t-[14px] border-3 border-b-0 border-line pt-1.5 font-display text-3xl font-bold`}>
+            <span className="sr-only">Rank </span>{r.rank}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export function LeaderboardTable({
   rows,
   ranked,
   caption,
   viewerId,
+  podium = false,
 }: {
   rows: ScoreRow[];
   ranked: boolean;
   caption: string;
   viewerId?: string | null;
+  /** Show the top three as a podium on mobile (the full board table stays on larger screens). */
+  podium?: boolean;
 }) {
+  const usePodium = podium && ranked && rows.length >= 3;
+  const rest = usePodium ? rows.slice(3) : rows;
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-      <table className="w-full text-sm">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="text-left text-xs text-muted">
-          <tr className="border-b border-line">
-            <th scope="col" className="px-4 py-2 w-16">{ranked ? "Rank" : ""}</th>
-            <th scope="col" className="px-4 py-2">Player</th>
-            <th scope="col" className="px-4 py-2 text-right">Profit (coins)</th>
-            <th scope="col" className="px-4 py-2 text-right">Settled bets</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={4} className="px-4 py-4 text-center text-muted">No players here yet.</td>
-            </tr>
-          )}
-          {rows.map((r) => (
-            <tr key={r.userId} className={rowClass(r.userId === viewerId)} aria-current={r.userId === viewerId ? "true" : undefined}>
-              <td className="px-4 py-2 tabular-nums text-muted">{r.rank ?? "—"}</td>
-              <td className="px-4 py-2">
-                <Link href={`/u/${encodeURIComponent(r.displayName)}`} className="hover:text-accent hover:underline">
-                  {r.displayName}
-                </Link>
-                {r.userId === viewerId && <YouTag />}
-              </td>
-              <td className={`px-4 py-2 text-right tabular-nums ${r.profit >= 0 ? "text-accent" : "text-red-300"}`}>
-                {profitText(r.profit)}
-              </td>
-              <td className="px-4 py-2 text-right tabular-nums">{r.settledBets}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div>
+      {usePodium && <Podium rows={rows} viewerId={viewerId} />}
+      {/* mobile list */}
+      <ol start={usePodium ? 4 : 1} aria-label={`${caption} (list)`} className="space-y-2 pt-2 sm:hidden">
+        {rest.length === 0 && !usePodium && <li className="row px-3 py-4 text-center font-bold text-muted">No players here yet.</li>}
+        {rest.map((r) => {
+          const mine = r.userId === viewerId;
+          return (
+            <li key={r.userId} aria-current={mine ? "true" : undefined} className={`row flex min-h-12 items-center gap-2 px-3 ${mine ? "!bg-yellow/60" : ""}`}>
+              <span className="w-8 shrink-0"><span className="sr-only">Rank </span><RankMark rank={r.rank} /></span>
+              <Avatar name={r.displayName} />
+              <span className="min-w-0 flex-1 truncate font-bold">
+                <Link href={profile(r.displayName)} className="hover:underline">{r.displayName}</Link>
+              </span>
+              {mine && <YouChip />}
+              <span className="text-xs font-bold tabular-nums text-muted">{r.settledBets} bets</span>
+              <span className={`w-16 text-right font-display text-base font-bold tabular-nums ${r.profit >= 0 ? "text-accent" : "text-danger"}`}>{profitText(r.profit)}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {/* desktop table */}
+      <div className="hidden sm:block">
+        <Frame
+          caption={caption}
+          colSpan={4}
+          empty={rows.length === 0}
+          head={
+            <>
+              <th scope="col" className={`${th} w-20`}>{ranked ? "Rank" : ""}</th>
+              <th scope="col" className={th}>Player</th>
+              <th scope="col" className={`${th} text-right`}>Profit (coins)</th>
+              <th scope="col" className={`${th} text-right`}>Settled bets</th>
+            </>
+          }
+        >
+          {rows.map((r) => {
+            const mine = r.userId === viewerId;
+            return (
+              <tr key={r.userId} className={rowCls(mine)} aria-current={mine ? "true" : undefined}>
+                <td className="px-4 py-2.5 tabular-nums"><RankMark rank={r.rank} /></td>
+                <td className="px-4 py-2.5">{name(r.displayName, mine)}</td>
+                <td className={`px-4 py-2.5 text-right font-display text-base font-bold tabular-nums ${r.profit >= 0 ? "text-accent" : "text-danger"}`}>{profitText(r.profit)}</td>
+                <td className="px-4 py-2.5 text-right font-bold tabular-nums">{r.settledBets}</td>
+              </tr>
+            );
+          })}
+        </Frame>
+      </div>
     </div>
   );
 }
@@ -74,44 +176,58 @@ export function SkillTable({
   viewerId?: string | null;
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-      <table className="w-full text-sm">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="text-left text-xs text-muted">
-          <tr className="border-b border-line">
-            <th scope="col" className="px-4 py-2 w-16">{ranked ? "Rank" : ""}</th>
-            <th scope="col" className="px-4 py-2">Player</th>
-            <th scope="col" className="px-4 py-2 text-right">Sharpness</th>
-            <th scope="col" className="px-4 py-2 text-right">Hit rate vs market</th>
-            <th scope="col" className="px-4 py-2 text-right">Graded legs</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={5} className="px-4 py-4 text-center text-muted">No players here yet.</td>
-            </tr>
-          )}
-          {rows.map((r) => (
-            <tr key={r.userId} className={rowClass(r.userId === viewerId)} aria-current={r.userId === viewerId ? "true" : undefined}>
-              <td className="px-4 py-2 tabular-nums text-muted">{r.rank ?? "—"}</td>
-              <td className="px-4 py-2">
-                <Link href={`/u/${encodeURIComponent(r.displayName)}`} className="hover:text-accent hover:underline">
-                  {r.displayName}
-                </Link>
-                {r.userId === viewerId && <YouTag />}
-              </td>
-              <td className={`px-4 py-2 text-right tabular-nums ${r.z >= 0 ? "text-accent" : "text-red-300"}`}>
-                {r.n === 0 ? "—" : sharpnessText(r.z)}
-              </td>
-              <td className="px-4 py-2 text-right tabular-nums">
-                {r.n === 0 ? "—" : `Hit rate ${pct(r.hitRate)} vs market ${pct(r.marketRate)}`}
-              </td>
-              <td className="px-4 py-2 text-right tabular-nums">{r.n}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div>
+      <ol aria-label={`${caption} (list)`} className="space-y-2 sm:hidden">
+        {rows.length === 0 && <li className="row px-3 py-4 text-center font-bold text-muted">No players here yet.</li>}
+        {rows.map((r) => {
+          const mine = r.userId === viewerId;
+          return (
+            <li key={r.userId} aria-current={mine ? "true" : undefined} className={`row flex min-h-14 items-center gap-2 px-3 py-1.5 ${mine ? "!bg-yellow/60" : ""}`}>
+              <span className="w-8 shrink-0"><span className="sr-only">Rank </span><RankMark rank={r.rank} /></span>
+              <Avatar name={r.displayName} />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  <Link href={profile(r.displayName)} className="truncate font-bold hover:underline">{r.displayName}</Link>
+                  {mine && <YouChip />}
+                </span>
+                <span className="block text-xs font-bold text-muted">
+                  {r.n === 0 ? "No graded legs" : `Hit rate ${pct(r.hitRate)} vs market ${pct(r.marketRate)} · ${r.n} legs`}
+                </span>
+              </span>
+              <span className={`w-12 text-right font-display text-base font-bold tabular-nums ${r.z >= 0 ? "text-accent" : "text-danger"}`}>{r.n === 0 ? "—" : sharpnessText(r.z)}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="hidden sm:block">
+        <Frame
+          caption={caption}
+          colSpan={5}
+          empty={rows.length === 0}
+          head={
+            <>
+              <th scope="col" className={`${th} w-20`}>{ranked ? "Rank" : ""}</th>
+              <th scope="col" className={th}>Player</th>
+              <th scope="col" className={`${th} text-right`}>Sharpness</th>
+              <th scope="col" className={`${th} text-right`}>Hit rate vs market</th>
+              <th scope="col" className={`${th} text-right`}>Graded legs</th>
+            </>
+          }
+        >
+          {rows.map((r) => {
+            const mine = r.userId === viewerId;
+            return (
+              <tr key={r.userId} className={rowCls(mine)} aria-current={mine ? "true" : undefined}>
+                <td className="px-4 py-2.5 tabular-nums"><RankMark rank={r.rank} /></td>
+                <td className="px-4 py-2.5">{name(r.displayName, mine)}</td>
+                <td className={`px-4 py-2.5 text-right font-display text-base font-bold tabular-nums ${r.z >= 0 ? "text-accent" : "text-danger"}`}>{r.n === 0 ? "—" : sharpnessText(r.z)}</td>
+                <td className="px-4 py-2.5 text-right font-bold tabular-nums">{r.n === 0 ? "—" : `Hit rate ${pct(r.hitRate)} vs market ${pct(r.marketRate)}`}</td>
+                <td className="px-4 py-2.5 text-right font-bold tabular-nums">{r.n}</td>
+              </tr>
+            );
+          })}
+        </Frame>
+      </div>
     </div>
   );
 }
