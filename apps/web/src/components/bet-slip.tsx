@@ -46,6 +46,7 @@ export function BetSlip({
   const walletId = `${uid}-wallet`;
   const stakeId = `${uid}-stake`;
   const stakeHelpId = `${uid}-stake-help`;
+  const sizesId = `${uid}-sizes`;
   const { selections, stake, setStake, remove, clear, wallets, target, setTarget, activeContest, origin, clearOrigin, mode, setMode, notice } = useSlip();
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -201,9 +202,11 @@ export function BetSlip({
 
   return (
     <section
-      className="on-purple flex flex-col gap-3 rounded-card border-3 border-line bg-purple p-4 text-white shadow-card"
+      className="on-purple flex max-h-full min-h-0 flex-col rounded-card border-3 border-line bg-purple text-white shadow-card"
       aria-labelledby="slip-title"
     >
+      {/* Scrolls when the slip is taller than its container; the footer below stays put. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4">
       <div className="flex items-center gap-2.5">
         <h2 id="slip-title" className="text-2xl text-white">Bet slip</h2>
         {selections.length > 0 && (
@@ -257,9 +260,16 @@ export function BetSlip({
         </div>
       )}
 
-      <div role="group" aria-label="Bet type" className="flex flex-wrap gap-1.5">
+      <div role="radiogroup" aria-label="Bet type" className="flex gap-1 rounded-chip border-3 border-line bg-bg p-1 text-ink">
         {MODE_ORDER.map((m) => (
-          <button key={m} type="button" className="pill !min-h-11 !px-3 !text-sm" aria-pressed={mode === m} onClick={() => { setMessage(null); setMode(m); }}>
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={mode === m}
+            className={`min-h-11 min-w-0 flex-1 whitespace-nowrap rounded-[10px] px-1 font-display text-[13px] font-bold leading-none ${mode === m ? "bg-yellow shadow-[inset_0_0_0_2px_var(--color-line)]" : "hover:bg-surface-2"}`}
+            onClick={() => { setMessage(null); setMode(m); }}
+          >
             {MODE_LABEL[m]}
           </button>
         ))}
@@ -320,8 +330,8 @@ export function BetSlip({
           </ul>
 
           {mode === "round_robin" && n >= RR_MIN_SELECTIONS && n <= RR_MAX_SELECTIONS && (
-            <div role="group" aria-label="Parlay sizes" className="rounded-row border-3 border-line bg-bg px-3 py-2.5 text-ink">
-              <div className="mb-1.5 text-xs font-extrabold uppercase text-muted">Parlay sizes</div>
+            <div role="group" aria-labelledby={sizesId} className="rounded-row border-3 border-line bg-bg px-3 py-2.5 text-ink">
+              <div id={sizesId} className="mb-1.5 text-xs font-extrabold uppercase text-muted">Parlay sizes</div>
               <div className="flex flex-wrap gap-2">
                 {rrValidSizes.map((k) => {
                   const on = sizes.includes(k);
@@ -352,6 +362,40 @@ export function BetSlip({
             </p>
           )}
 
+          {mode === "sgp" && sgpPriced && (
+            <div className="rounded-row border-3 border-line bg-bg px-3 py-2.5 text-ink" data-testid="sgp-compare">
+              <dl className="flex justify-between gap-3 text-sm font-bold tabular-nums">
+                <div>
+                  <dt className="text-xs font-extrabold text-muted">Legs multiplied</dt>
+                  <dd className="font-display text-lg">&times;{sgpPriced.baseDecimal.toFixed(2)}</dd>
+                </div>
+                <div className="text-right">
+                  <dt className="text-xs font-extrabold text-muted">Same-game price</dt>
+                  <dd className="font-display text-lg">&times;{sgpPriced.decimal.toFixed(2)}</dd>
+                </div>
+              </dl>
+              <p className="mt-1 text-xs font-bold text-muted">Legs are related, so the price is adjusted.</p>
+            </div>
+          )}
+          {mode === "teaser" && teaserPriced && (
+            <p className="text-xs font-bold" data-testid="teaser-note">
+              Lines moved {teaserPriced.league === "NFL" ? 6 : 4} points in your favor. Pays a fixed price when every leg wins; a push drops that leg out.
+            </p>
+          )}
+
+          {needs && !signedIn && (
+            <p className="text-sm font-bold">
+              <Link href="/sign-in" className="underline">Sign in</Link> or{" "}
+              <Link href="/sign-up" className="underline">create an account</Link> to place this bet.
+            </p>
+          )}
+          {needs && statusText}
+        </>
+      )}
+      <p className="text-center text-xs font-bold">Play money only. Coins have no cash value.</p>
+      </div>
+      {selections.length > 0 && !needs && (
+        <div className="flex shrink-0 flex-col gap-3 border-t-3 border-line bg-purple p-4" data-testid="slip-footer">
           <div>
             <div className="flex items-center gap-2.5">
               <label htmlFor={stakeId} className="text-sm font-bold">{mode === "round_robin" ? "Stake per parlay" : "Stake"}</label>
@@ -393,7 +437,7 @@ export function BetSlip({
                 <div className="mt-1 text-xs font-bold text-danger">That is more than your balance. Lower the stake or pick fewer sizes.</div>
               )}
             </div>
-          ) : (
+          ) : combinedDecimal === null && !pricing && mode !== "auto" ? null : (
             <div className="flex items-center justify-between gap-3 rounded-panel border-3 border-line bg-bg px-4 py-3.5 text-ink">
               <div>
                 <div className="text-xs font-extrabold uppercase text-muted">
@@ -417,27 +461,6 @@ export function BetSlip({
               </div>
             </div>
           )}
-          {mode === "sgp" && sgpPriced && (
-            <div className="rounded-row border-3 border-line bg-bg px-3 py-2.5 text-ink" data-testid="sgp-compare">
-              <dl className="flex justify-between gap-3 text-sm font-bold tabular-nums">
-                <div>
-                  <dt className="text-xs font-extrabold text-muted">Legs multiplied</dt>
-                  <dd className="font-display text-lg">&times;{sgpPriced.baseDecimal.toFixed(2)}</dd>
-                </div>
-                <div className="text-right">
-                  <dt className="text-xs font-extrabold text-muted">Same-game price</dt>
-                  <dd className="font-display text-lg">&times;{sgpPriced.decimal.toFixed(2)}</dd>
-                </div>
-              </dl>
-              <p className="mt-1 text-xs font-bold text-muted">Legs are related, so the price is adjusted.</p>
-            </div>
-          )}
-          {mode === "teaser" && teaserPriced && (
-            <p className="text-xs font-bold" data-testid="teaser-note">
-              Lines moved {teaserPriced.league === "NFL" ? 6 : 4} points in your favor. Pays a fixed price when every leg wins; a push drops that leg out.
-            </p>
-          )}
-
           <button
             type="button"
             onClick={submit}
@@ -463,9 +486,8 @@ export function BetSlip({
             </p>
           )}
           {statusText}
-        </>
+        </div>
       )}
-      <p className="text-center text-xs font-bold">Play money only. Coins have no cash value.</p>
     </section>
   );
 }
@@ -498,7 +520,7 @@ export function MobileSlipBar({ signedIn, seasonBalance }: { signedIn: boolean; 
             className="absolute inset-0 bg-ink/60"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-card border-t-3 border-line bg-bg p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-card border-t-3 border-line bg-bg p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             <BetSlip signedIn={signedIn} seasonBalance={seasonBalance} onClose={() => setMobileOpen(false)} />
           </div>
         </div>

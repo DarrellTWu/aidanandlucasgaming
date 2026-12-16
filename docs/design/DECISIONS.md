@@ -27,3 +27,4 @@ Guardrails that apply to every screen: no "$" (coins only), no countdown/urgency
 | Date | Entry |
 |---|---|
 | 2026-12-16 | Polish pass after the Arcade restyle: brand text set to "Aidan & Lucas Gaming"; /me and profile headers stack on mobile; leaderboards, group top-5, pool and contest pages, recap (now uses `BadgeGrid`), join and not-found restyled; survivor/pick'em radio cards; win-moment confetti kept above the actions; bet-slip ids made unique; board feed panel hides losses. |
+| 2026-12-16 | Bet slip layout: the slip body scrolls while the stake, multiplier and place button sit in a sticky footer (desktop panel and mobile sheet); the desktop panel's max height leaves room for the page footer so it never rides under the header at the end of the page; bet type is a 4-segment radiogroup; the footer is hidden while the mode still needs picks (guidance only). |
