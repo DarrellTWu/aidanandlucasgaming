@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { placeBetAction } from "@/app/actions";
-import { MAX_STAKE, MIN_STAKE, combinedDecimal, decimalToAmerican, formatOdds, potentialPayout } from "@/lib/odds-math";
+import { MIN_STAKE, decimalToAmerican, parlayDecimalOdds, potentialPayout } from "@alg/core";
+import { formatOdds } from "@/lib/odds-math";
 import { useSlip } from "./slip-context";
 
 export function BetSlip({ onClose }: { onClose?: () => void }) {
@@ -10,12 +11,12 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const odds = selections.map((s) => s.americanOdds);
+  const odds = selections.map((s) => ({ americanOdds: s.americanOdds }));
   const isParlay = selections.length >= 2;
   const stakeNum = typeof stake === "number" ? stake : 0;
-  const stakeValid = Number.isInteger(stakeNum) && stakeNum >= MIN_STAKE && stakeNum <= MAX_STAKE;
+  const stakeValid = Number.isInteger(stakeNum) && stakeNum >= MIN_STAKE;
   const payout = stakeValid ? potentialPayout(stakeNum, odds) : null;
-  const combinedAmerican = selections.length ? decimalToAmerican(combinedDecimal(odds)) : null;
+  const combinedAmerican = selections.length ? decimalToAmerican(parlayDecimalOdds(odds)) : null;
 
   function submit() {
     if (!stakeValid) return;
@@ -87,14 +88,13 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
 
           <div>
             <label htmlFor="stake" className="mb-1 block text-xs text-muted">
-              Stake (coins, {MIN_STAKE}&ndash;{MAX_STAKE.toLocaleString("en-US")})
+              Stake (coins, minimum {MIN_STAKE})
             </label>
             <input
               id="stake"
               type="number"
               inputMode="numeric"
               min={MIN_STAKE}
-              max={MAX_STAKE}
               step={1}
               value={stake}
               onChange={(e) => {
@@ -106,7 +106,7 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
             />
             <p id="stake-help" className="mt-1 text-xs text-muted">
               {stake !== "" && !stakeValid
-                ? `Enter a whole number from ${MIN_STAKE} to ${MAX_STAKE.toLocaleString("en-US")}.`
+                ? `Enter a whole number of at least ${MIN_STAKE}.`
                 : "Whole coins only."}
             </p>
           </div>

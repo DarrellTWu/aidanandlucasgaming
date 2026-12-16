@@ -1,5 +1,5 @@
 {
-  "id": "86c58d83-2bbd-424d-80d6-840fbb633c89",
+  "id": "fcfc8471-bd2a-45ee-a2c8-f4472d4237a6",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -288,13 +288,13 @@
         },
         "stake": {
           "name": "stake",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "potential_payout": {
           "name": "potential_payout",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -308,7 +308,7 @@
         },
         "payout": {
           "name": "payout",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -545,7 +545,7 @@
         },
         "amount": {
           "name": "amount",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -1018,16 +1018,21 @@
         },
         "balance": {
           "name": "balance",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
-        "rebuys": {
-          "name": "rebuys",
-          "type": "integer",
+        "granted": {
+          "name": "granted",
+          "type": "bigint",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": true
+        },
+        "last_top_up_day": {
+          "name": "last_top_up_day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -1128,7 +1133,7 @@
         "bet_stake",
         "bet_payout",
         "bet_refund",
-        "rebuy"
+        "daily_topup"
       ]
     },
     "public.leg_result": {

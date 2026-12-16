@@ -1,7 +1,7 @@
-import { LEADERBOARD_MIN_SETTLED_BETS, SEASON_GRANT } from "./types";
+import { LEADERBOARD_MIN_SETTLED_BETS } from "./types";
 
-export function seasonProfit(s: { balance: number; openStakes: number; rebuys: number }): number {
-  return s.balance + s.openStakes - SEASON_GRANT * (1 + s.rebuys);
+export function seasonProfit(s: { balance: number; openStakes: number; granted: number }): number {
+  return s.balance + s.openStakes - s.granted;
 }
 
 export interface StandingInput {
@@ -9,7 +9,8 @@ export interface StandingInput {
   displayName: string;
   balance: number;
   openStakes: number;
-  rebuys: number;
+  /** Total coins granted this season: initial grant plus all daily top-ups. */
+  granted: number;
   settledBets: number;
 }
 

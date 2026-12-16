@@ -1,8 +1,6 @@
 import { americanToDecimal } from "./odds";
 import {
   MAX_PARLAY_LEGS,
-  MAX_PAYOUT,
-  MAX_STAKE,
   MIN_STAKE,
   type BetLegInput,
   type Market,
@@ -14,15 +12,14 @@ export function parlayDecimalOdds(legs: { americanOdds: number }[]): number {
   return legs.reduce((p, l) => p * americanToDecimal(l.americanOdds), 1);
 }
 
-/** Total return including stake, rounded down, capped at MAX_PAYOUT. */
+/** Total return including stake, rounded down. Uncapped. */
 export function potentialPayout(stake: number, legs: { americanOdds: number }[]): number {
-  return Math.min(MAX_PAYOUT, Math.floor(stake * parlayDecimalOdds(legs)));
+  return Math.floor(stake * parlayDecimalOdds(legs));
 }
 
 export type SlipError =
   | { code: "stake_not_integer"; message: string }
   | { code: "stake_too_low"; message: string; min: number }
-  | { code: "stake_too_high"; message: string; max: number }
   | { code: "insufficient_balance"; message: string }
   | { code: "no_legs"; message: string }
   | { code: "too_many_legs"; message: string; max: number }
@@ -70,8 +67,6 @@ export function validateSlip(input: SlipInput): SlipValidation {
   } else {
     if (stake < MIN_STAKE)
       errors.push({ code: "stake_too_low", message: `Minimum stake is ${MIN_STAKE} coins.`, min: MIN_STAKE });
-    if (stake > MAX_STAKE)
-      errors.push({ code: "stake_too_high", message: `Maximum stake is ${MAX_STAKE} coins.`, max: MAX_STAKE });
     if (stake > balance)
       errors.push({ code: "insufficient_balance", message: "Stake exceeds your balance." });
   }

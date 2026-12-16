@@ -1,3 +1,4 @@
+import { DAILY_ALLOWANCE } from "@alg/core";
 import Link from "next/link";
 
 const links = [
@@ -22,11 +23,14 @@ export function NavBar({ balance }: { balance: number }) {
             </li>
           ))}
         </ul>
-        <div
-          className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-sm tabular-nums"
-          aria-label={`Balance: ${balance.toLocaleString("en-US")} coins`}
-        >
-          {balance.toLocaleString("en-US")} <span className="text-muted">coins</span>
+        <div className="shrink-0 text-right">
+          <div
+            className="rounded-full border border-line bg-surface px-3 py-1 text-sm tabular-nums"
+            aria-label={`Balance: ${balance.toLocaleString("en-US")} coins`}
+          >
+            {balance.toLocaleString("en-US")} <span className="text-muted">coins</span>
+          </div>
+          <p className="mt-0.5 text-[11px] text-muted">+{DAILY_ALLOWANCE.toLocaleString("en-US")} coins every day</p>
         </div>
       </nav>
     </header>
