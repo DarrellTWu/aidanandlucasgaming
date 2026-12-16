@@ -4,13 +4,13 @@ import { notFound } from "next/navigation";
 import { coins, statusText } from "@/components/contest-cards";
 import { AcceptButton, BetInContestButton, DeclineButton, JoinContestButton } from "@/components/contest-forms";
 import { getContestPage } from "@/lib/data";
+import { statusLabel } from "@/lib/bet-status";
 import { formatOdds } from "@/lib/odds-math";
 import type { ContestBetView } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Contest" };
 
-const RESULT_TEXT = { won: "Won", lost: "Lost", push: "Push", void: "Void", open: "Open" } as const;
 
 function BetItem({ b }: { b: ContestBetView }) {
   const allHidden = b.legs.every((l) => l.hidden);
@@ -19,7 +19,7 @@ function BetItem({ b }: { b: ContestBetView }) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="font-display text-base font-semibold">{b.isSelf ? "You" : b.displayName}</span>
         <span className="text-xs font-bold text-muted tabular-nums">
-          {RESULT_TEXT[b.status]} &middot; stake {b.stake.toLocaleString("en-US")}
+          {statusLabel(b.status, b.stake, b.payout)} &middot; stake {b.stake.toLocaleString("en-US")}
           {b.status !== "open" && b.payout !== null ? ` · returned ${b.payout.toLocaleString("en-US")}` : ""}
           {b.isSelf && b.status === "open" && b.potentialPayout !== null ? ` · to win ${b.potentialPayout.toLocaleString("en-US")}` : ""}
         </span>

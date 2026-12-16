@@ -63,8 +63,11 @@ export async function grantAchievementsFor(db: Db, userId: string, now: Date): P
 
 export interface SettledBetInfo {
   bet: BetWithLegs;
+  /** `closed` (Close bet) is never news: it is not a win or a loss (ADR 0008), so it never reaches the feed. */
   status: "won" | "lost" | "push" | "void";
   payout: number;
+  /** Futures bets have no legs; their price, so the long-shot rule applies */
+  futureOdds?: number;
 }
 
 /** Feed items + achievement grants for bets that just settled. Contest bets are not part of the season game. */
@@ -73,12 +76,16 @@ export async function recordSettlements(db: Db, settled: SettledBetInfo[], now: 
   for (const s of settled) {
     if (s.bet.contestId) continue;
     users.add(s.bet.userId);
+    // Same notable rules for every kind: a futures bet counts as a single at its price; SGPs, teasers and
+    // round robin parlays count their legs.
+    const isFuture = s.bet.kind === "future";
+    const legCount = isFuture ? 1 : s.bet.legs.length;
     const kind = activityKindForBet({
       status: s.status,
       stake: s.bet.stake,
       payout: s.payout,
-      legCount: s.bet.legs.length,
-      singleOdds: s.bet.legs.length === 1 ? s.bet.legs[0]!.americanOdds : null,
+      legCount,
+      singleOdds: isFuture ? (s.futureOdds ?? null) : s.bet.legs.length === 1 ? s.bet.legs[0]!.americanOdds : null,
     });
     if (!kind) continue;
     await recordActivity(db, {
@@ -90,7 +97,9 @@ export async function recordSettlements(db: Db, settled: SettledBetInfo[], now: 
         status: s.status,
         stake: s.bet.stake,
         payout: s.payout,
-        legCount: s.bet.legs.length,
+        legCount,
+        betKind: s.bet.kind,
+        roundRobin: s.bet.groupId !== null,
         tailMode: s.bet.tailMode ?? null,
       },
       occurredAt: now,

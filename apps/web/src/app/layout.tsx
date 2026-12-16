@@ -28,7 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <NavBar viewer={viewer} balance={wallet?.balance ?? null} />
           <div className="mx-auto flex w-full max-w-[1380px] flex-1 items-start gap-7 px-4 pb-44 pt-6 sm:px-8 lg:pb-12">
             <main className="min-w-0 flex-1">{children}</main>
-            <aside className="hidden w-[380px] shrink-0 lg:block" aria-label="Bet slip">
+            <aside className="hidden w-[380px] shrink-0 self-stretch lg:block" aria-label="Bet slip">
               <div className="sticky top-24 -mx-1 max-h-[calc(100vh-7rem)] overflow-y-auto px-1 pb-2">
                 <BetSlip signedIn={viewer !== null} seasonBalance={wallet?.balance ?? null} />
               </div>

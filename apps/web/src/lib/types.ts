@@ -24,6 +24,36 @@ export interface BetLegView {
   result: "open" | "won" | "lost" | "push" | "void";
 }
 
+/** A round robin: parent summary over its child parlays. */
+export interface BetGroupView {
+  id: string;
+  placedAt: Date;
+  selectionCount: number;
+  legsPerParlay: number;
+  stakePerBet: number;
+  totalStake: number;
+  /** Sum of payouts of settled and closed children */
+  totalPayout: number;
+  openCount: number;
+  status: "open" | "settled";
+  children: BetView[];
+}
+
+export interface FuturesSelectionView {
+  id: string;
+  team: string;
+  americanOdds: number;
+}
+
+export interface FuturesMarketView {
+  id: string;
+  league: "NFL" | "NBA";
+  title: string;
+  closesAt: Date;
+  endsAt: Date;
+  selections: FuturesSelectionView[];
+}
+
 export interface ReactionSummaryView {
   counts: Record<ReactionKind, number>;
   mine: ReactionKind | null;
@@ -37,6 +67,12 @@ export interface BetView {
   potentialPayout: number;
   /** "closed" = settled early via Close bet (ADR 0008) */
   status: "open" | "won" | "lost" | "push" | "void" | "closed";
+  /** standard = single/parlay, sgp = same-game parlay, teaser, future (ADR 0008) */
+  kind: "standard" | "sgp" | "teaser" | "future";
+  /** Placed in play */
+  isLive: boolean;
+  /** Round robin group this parlay belongs to */
+  groupId: string | null;
   /** Coins returned when settled (0 for a loss) */
   payout: number | null;
   legs: BetLegView[];
@@ -272,7 +308,7 @@ export interface ContestBetView {
   isSelf: boolean;
   placedAt: Date;
   stake: number;
-  status: "open" | "won" | "lost" | "push" | "void";
+  status: "open" | "won" | "lost" | "push" | "void" | "closed";
   payout: number | null;
   /** Hidden for other players' open bets until their events start */
   potentialPayout: number | null;

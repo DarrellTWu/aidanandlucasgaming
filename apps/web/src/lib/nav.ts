@@ -17,7 +17,7 @@ const under = (path: string, base: string) => path === base || path.startsWith(`
 export function isNavActive(id: NavId, pathname: string, meHref?: string): boolean {
   switch (id) {
     case "board":
-      return pathname === "/";
+      return pathname === "/" || under(pathname, "/futures");
     case "play":
       return ["/play", "/contests", "/pools"].some((b) => under(pathname, b));
     case "leaderboards":

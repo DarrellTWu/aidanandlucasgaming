@@ -76,6 +76,8 @@ import {
   isGroupMember,
   schema,
   listBetsForUser,
+  listBetGroupsForUser,
+  listFuturesMarkets,
   listCommonGroups,
   listGroupsForUser,
   listSettledBetsForUser,
@@ -96,6 +98,8 @@ import { feedCursorSchema, idSchema, inviteCodeSchema, seasonIdSchema } from "./
 import { canTailBet } from "@/server/social-services";
 import { DISPLAY_NAME_RE } from "./validation";
 import type {
+  BetGroupView,
+  FuturesMarketView,
   BetView,
   ChallengeView,
   ContestBetView,
@@ -227,6 +231,17 @@ async function toBetViews(db: Db, bets: BetWithLegs[], opts: BetViewOpts = {}): 
     ? await getReactionSummaries(db, "bet", bets.map((b) => b.id), opts.viewerId ?? null)
     : null;
   const now = new Date();
+  // Futures bets have no legs: their pick lives in bet_futures. Show it as a single leg.
+  const futureIds = bets.filter((b) => b.kind === "future").map((b) => b.id);
+  const futurePicks = new Map<string, { team: string; americanOdds: number; title: string; result: BetView["legs"][number]["result"] }>();
+  if (futureIds.length > 0) {
+    const rows = await db
+      .select({ betId: schema.betFutures.betId, team: schema.betFutures.team, americanOdds: schema.betFutures.americanOdds, result: schema.betFutures.result, title: schema.futuresMarkets.title, league: schema.futuresMarkets.league })
+      .from(schema.betFutures)
+      .innerJoin(schema.futuresMarkets, eq(schema.futuresMarkets.id, schema.betFutures.marketId))
+      .where(inArray(schema.betFutures.betId, futureIds));
+    for (const r of rows) futurePicks.set(r.betId, { team: r.team, americanOdds: r.americanOdds, title: `${r.league} ${r.title}`, result: r.result ?? "open" });
+  }
   return Promise.all(
     bets.map(async (b): Promise<BetView> => ({
       id: b.id,
@@ -234,22 +249,30 @@ async function toBetViews(db: Db, bets: BetWithLegs[], opts: BetViewOpts = {}): 
       stake: b.stake,
       potentialPayout: b.potentialPayout,
       status: b.status,
+      kind: b.kind as BetView["kind"],
+      isLive: b.isLive,
+      groupId: b.groupId,
       payout: b.payout,
       tailCounts: tailCounts.get(b.id) ?? { tailed: 0, faded: 0 },
       tailedFrom:
         b.tailedFromBetId && b.tailMode ? { betId: b.tailedFromBetId, mode: b.tailMode, bettorName: origins.get(b.tailedFromBetId) ?? "a player" } : null,
       canTail: opts.tailability ? await canTailBet(db, opts.viewerId ?? null, b, now) : false,
       reactions: reactions?.get(b.id),
-      legs: b.legs.map((l) => {
-        const ev = eventById.get(l.eventId);
-        return {
-          eventLabel: ev ? `${ev.awayTeam} @ ${ev.homeTeam}` : l.eventId,
-          pickLabel: pickLabelFor(l, ev ?? {}),
-          marketLabel: marketLabelFor(l),
-          americanOdds: l.americanOdds,
-          result: l.result ?? "open",
-        };
-      }),
+      legs:
+        b.kind === "future"
+          ? futurePicks.has(b.id)
+            ? [{ eventLabel: futurePicks.get(b.id)!.title, pickLabel: futurePicks.get(b.id)!.team, marketLabel: "Futures", americanOdds: futurePicks.get(b.id)!.americanOdds, result: futurePicks.get(b.id)!.result }]
+            : []
+          : b.legs.map((l) => {
+              const ev = eventById.get(l.eventId);
+              return {
+                eventLabel: ev ? `${ev.awayTeam} @ ${ev.homeTeam}` : l.eventId,
+                pickLabel: pickLabelFor(l, ev ?? {}),
+                marketLabel: marketLabelFor(l),
+                americanOdds: l.americanOdds,
+                result: l.result ?? "open",
+              };
+            }),
     })),
   );
 }
@@ -259,6 +282,44 @@ export async function getMyBets(): Promise<BetView[]> {
   if (!viewer) return [];
   const db = await getDbAfterTick();
   return toBetViews(db, await listBetsForUser(db, viewer.id, seasonIdFor(new Date())));
+}
+
+/** Round robin parents with their child parlays (children are ordinary bets, listed under the parent only). */
+export async function getMyBetGroups(): Promise<BetGroupView[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
+  const db = await getDbAfterTick();
+  const groups = await listBetGroupsForUser(db, viewer.id);
+  const out: BetGroupView[] = [];
+  for (const g of groups) {
+    out.push({
+      id: g.group.id,
+      placedAt: g.group.createdAt,
+      selectionCount: g.group.selectionCount,
+      legsPerParlay: g.group.legsPerParlay,
+      stakePerBet: g.group.stakePerBet,
+      totalStake: g.totalStake,
+      totalPayout: g.totalPayout,
+      openCount: g.openCount,
+      status: g.status,
+      children: await toBetViews(db, g.bets),
+    });
+  }
+  return out;
+}
+
+/** Open futures markets for the Futures page. */
+export async function getFuturesBoard(): Promise<FuturesMarketView[]> {
+  const db = await getDbAfterTick();
+  const markets = await listFuturesMarkets(db, { statuses: ["open"] });
+  return markets.map((m) => ({
+    id: m.id,
+    league: m.league,
+    title: m.title,
+    closesAt: m.closesAt,
+    endsAt: m.endsAt,
+    selections: m.selections.map((s) => ({ id: s.id, team: s.team, americanOdds: s.americanOdds })),
+  }));
 }
 
 type ProfitView = Extract<LeaderboardView, { metric: "profit" }>;
@@ -530,6 +591,15 @@ export async function getSharedBet(betId: string): Promise<SharedBetView | null>
 const coinsText = (n: number) => `${n.toLocaleString("en-US")} coins`;
 const feedWhenFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
 const legsText = (n: number) => (n > 1 ? `${n}-leg parlay` : "single");
+/** What a feed headline calls the bet: its kind first (ADR 0008), else single / N-leg parlay. */
+function betNoun(p: { betKind?: unknown; roundRobin?: unknown; legCount?: unknown }): string {
+  const n = typeof p.legCount === "number" ? p.legCount : 0;
+  if (p.betKind === "sgp") return "same-game parlay";
+  if (p.betKind === "teaser") return n > 1 ? `${n}-leg teaser` : "teaser";
+  if (p.betKind === "future") return "futures bet";
+  if (p.roundRobin === true) return "round robin parlay";
+  return legsText(n);
+}
 
 function describeActivity(a: ActivityRow): { headline: string; href: string | null; achievementId: string | null } {
   const p = a.payload as Record<string, unknown>;
@@ -537,9 +607,9 @@ function describeActivity(a: ActivityRow): { headline: string; href: string | nu
   const str = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : "");
   switch (a.kind) {
     case "bet_win":
-      return { headline: `won ${coinsText(num("payout") - num("stake"))} on a ${legsText(num("legCount"))}`, href: `/bet/${str("betId")}`, achievementId: null };
+      return { headline: `won ${coinsText(num("payout") - num("stake"))} on a ${betNoun(p)}`, href: `/bet/${str("betId")}`, achievementId: null };
     case "bet_loss":
-      return { headline: `lost ${coinsText(num("stake"))} on a ${legsText(num("legCount"))}`, href: `/bet/${str("betId")}`, achievementId: null };
+      return { headline: `lost ${coinsText(num("stake"))} on a ${betNoun(p)}`, href: `/bet/${str("betId")}`, achievementId: null };
     case "duel_result": {
       const r = str("result");
       const opp = str("opponentName");
@@ -844,8 +914,7 @@ export async function getContestPage(contestId: string): Promise<ContestPageView
       isSelf,
       placedAt: b.placedAt,
       stake: b.stake,
-      // Contest pages have no "closed" label yet: show an early close by its result (UI TODO, ADR 0008).
-      status: b.status === "closed" ? ((b.payout ?? 0) > b.stake ? "won" : (b.payout ?? 0) < b.stake ? "lost" : "push") : b.status,
+      status: b.status,
       payout: b.payout,
       potentialPayout: anyHidden ? null : b.potentialPayout,
       legs,

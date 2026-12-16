@@ -1,6 +1,8 @@
 // Futures sync and settlement (ADR 0008). Kept free of other service imports so `tick` can use it.
-import { settleFuturesMarket, listFuturesMarkets, upsertFuturesMarkets, type Db } from "@alg/db";
+import { getBetWithLegs, schema, settleFuturesMarket, listFuturesMarkets, upsertFuturesMarkets, type Db } from "@alg/db";
+import { eq } from "drizzle-orm";
 import type { OddsProvider } from "@alg/odds";
+import { recordSettlements, type SettledBetInfo } from "./social-services";
 
 /** Pull the current and next month's "most wins" markets and prices from the provider. Returns markets synced. */
 export async function syncFutures(db: Db, provider: OddsProvider, now: Date): Promise<number> {
@@ -20,7 +22,25 @@ export async function settleFutures(db: Db, provider: OddsProvider, now: Date): 
   let settled = 0;
   for (const r of results) {
     if (!r.complete || !r.winnerTeam) continue;
-    settled += (await settleFuturesMarket(db, r.marketId, r.winnerTeam, now)).length;
+    const done = await settleFuturesMarket(db, r.marketId, r.winnerTeam, now);
+    settled += done.length;
+    // Feed items for notable futures results (same rules as other bets). Derived data: never blocks settlement.
+    try {
+      const infos: SettledBetInfo[] = [];
+      for (const d of done) {
+        const bet = await getBetWithLegs(db, d.betId);
+        if (!bet) continue;
+        infos.push({ bet, status: d.won ? "won" : "lost", payout: d.payout, futureOdds: await futureOdds(db, d.betId) });
+      }
+      await recordSettlements(db, infos, now);
+    } catch (e) {
+      console.error("[settle] futures social follow-ups failed", e);
+    }
   }
   return settled;
+}
+
+async function futureOdds(db: Db, betId: string): Promise<number | undefined> {
+  const [row] = await db.select({ o: schema.betFutures.americanOdds }).from(schema.betFutures).where(eq(schema.betFutures.betId, betId));
+  return row?.o;
 }

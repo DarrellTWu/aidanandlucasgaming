@@ -58,7 +58,7 @@ is called "cash out" (PRINCIPLES.md).
 - Futures as event-less markets inside `markets`: `bet_legs` requires an event and a selection; a separate path keeps every event query unchanged.
 
 ## Consequences / gaps
-- The UI is not built (separate change). Engine API: `apps/web/src/server/bet-services.ts`, actions `apps/web/src/app/bet-actions-v2.ts`, schemas in `apps/web/src/lib/schemas.ts`.
-- Feed items and achievements are not recorded for the new kinds or for closed bets yet.
+- UI built (slip modes, Live now, Futures, Close bet, round robin cards; see `docs/game-design/betting.md` "UI"). Engine API: `apps/web/src/server/bet-services.ts`, actions `apps/web/src/app/bet-actions-v2.ts`, schemas in `apps/web/src/lib/schemas.ts`.
+- Feed items are recorded for notable wins of SGP, teaser, round robin and futures bets; closed bets never produce feed items or "win" achievements.
 - Live bets need a recent provider snapshot; with a real provider this becomes a rate/cost concern (ADR 0003).
 - No teaser/SGP/round robin odds boosts, no if-bets, no live parlays.

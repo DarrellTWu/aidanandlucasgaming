@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getMyBets, getViewer } from "@/lib/data";
+import { getMyBetGroups, getMyBets, getViewer } from "@/lib/data";
 import { BetsTabs } from "@/components/bets-tabs";
 
 export const dynamic = "force-dynamic";
@@ -16,11 +16,11 @@ export default async function BetsPage() {
       </div>
     );
   }
-  const bets = await getMyBets();
+  const [bets, groups] = await Promise.all([getMyBets(), getMyBetGroups()]);
   return (
     <div>
       <h1 className="mb-4 text-3xl">My Bets</h1>
-      <BetsTabs bets={bets} />
+      <BetsTabs bets={bets} groups={groups} />
     </div>
   );
 }

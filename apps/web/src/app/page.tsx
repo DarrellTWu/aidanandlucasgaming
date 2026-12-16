@@ -1,17 +1,25 @@
 import { getFeedPreview, getUpcomingBoard } from "@/lib/data";
 import { FeedPanel } from "@/components/feed-panel";
 import { GameRow } from "@/components/game-row";
+import { BoardTabs } from "@/components/board-tabs";
+import { LiveBoard } from "@/components/live-board";
+import { getViewer } from "@/lib/data";
+import { getProvider } from "@/server/provider";
+import { listLiveBoard } from "@/server/bet-services";
 
 export const dynamic = "force-dynamic";
 
 export default async function BoardPage() {
-  const [board, feed] = await Promise.all([getUpcomingBoard(), getFeedPreview()]);
+  const [board, feed, viewer] = await Promise.all([getUpcomingBoard(), getFeedPreview(), getViewer()]);
+  const live = await listLiveBoard(getProvider(), new Date());
   return (
     <div className="space-y-10">
       <header>
         <h1 className="text-4xl">Today&apos;s matchups</h1>
-        <p className="mt-1 text-[15px] font-bold text-muted">Tap an odds button to build your parlay. One pick per game.</p>
+        <p className="mt-1 text-[15px] font-bold text-muted">Tap an odds button to build your parlay: one pick per game, or switch the slip to Same game to stack picks from one game.</p>
       </header>
+      <BoardTabs active="games" />
+      <LiveBoard initial={live} signedIn={viewer !== null} />
       {feed && <FeedPanel items={feed} />}
       {board.length === 0 && <p className="text-sm text-muted">No upcoming games right now. Check back soon.</p>}
       {board.map((league) => (

@@ -1,14 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import type { BetView } from "@/lib/types";
+import type { BetGroupView, BetView } from "@/lib/types";
 import { BetCard } from "./bet-card";
+import { RoundRobinCard } from "./round-robin-card";
 
-export function BetsTabs({ bets }: { bets: BetView[] }) {
+export function BetsTabs({ bets, groups = [] }: { bets: BetView[]; groups?: BetGroupView[] }) {
   const [tab, setTab] = useState<"open" | "settled">("open");
-  const open = bets.filter((b) => b.status === "open");
-  const settled = bets.filter((b) => b.status !== "open");
-  const shown = tab === "open" ? open : settled;
+  // Round robin parlays are listed under their parent, not on their own.
+  const single = bets.filter((b) => !b.groupId);
+  const openBets = single.filter((b) => b.status === "open");
+  const settledBets = single.filter((b) => b.status !== "open");
+  const openGroups = groups.filter((g) => g.status === "open");
+  const settledGroups = groups.filter((g) => g.status === "settled");
+  const open = { length: openBets.length + openGroups.length };
+  const settled = { length: settledBets.length + settledGroups.length };
+  const shownBets = tab === "open" ? openBets : settledBets;
+  const shownGroups = tab === "open" ? openGroups : settledGroups;
+  const shown = { length: shownBets.length + shownGroups.length };
   const tabs = [
     { id: "open" as const, label: "Open", n: open.length },
     { id: "settled" as const, label: "Settled", n: settled.length },
@@ -36,8 +45,11 @@ export function BetsTabs({ bets }: { bets: BetView[] }) {
           <p className="text-sm text-muted">No {tab} bets yet.</p>
         ) : (
           <ul className="space-y-3">
-            {shown.map((b) => (
-              <BetCard key={b.id} bet={b} />
+            {shownGroups.map((g) => (
+              <RoundRobinCard key={g.id} group={g} />
+            ))}
+            {shownBets.map((b) => (
+              <BetCard key={b.id} bet={b} closable={b.status === "open"} />
             ))}
           </ul>
         )}
