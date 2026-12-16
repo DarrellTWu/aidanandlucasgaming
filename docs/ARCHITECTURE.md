@@ -1,6 +1,6 @@
 # Architecture
 
-Status: Phase 1 (MVP: bet & climb) in progress. Decisions are recorded in [`docs/adr/`](adr/).
+Status: Phase 1 (MVP: bet & climb) in progress. Decisions are recorded in [`docs/adr/`](adr/). Game rules, economy, scoring and the tuning knob registry are documented in [`docs/game-design/`](game-design/README.md).
 
 ## Stack
 

@@ -50,7 +50,7 @@ The creator is rationalist-adjacent and values what prediction markets get right
 
 ## Status
 
-Pre-development. See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/PRINCIPLES.md`](docs/PRINCIPLES.md).
+Pre-development. See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`docs/PRINCIPLES.md`](docs/PRINCIPLES.md). How the game works (economy, betting, ranking, contests, tuning knobs): [`docs/game-design/README.md`](docs/game-design/README.md).
 
 ## Local demo
 

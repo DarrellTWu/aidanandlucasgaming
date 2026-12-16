@@ -2,7 +2,7 @@
 
 Play-money sportsbook designed as a healthy alternative to real-money sports betting. Read `README.md` and `docs/PRINCIPLES.md` first; the guardrails there are binding (no real money, no cash-out, no pay-to-win, no dark patterns).
 
-Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/adr/`. Status/next steps: `docs/STATUS.md`.
+Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/adr/`. Status/next steps: `docs/STATUS.md`. Game design (rules, economy, scoring, knobs): `docs/game-design/README.md`.
 
 ## Commands (pnpm workspaces, Node 22)
 - `pnpm install`
@@ -17,3 +17,6 @@ Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/adr/`. Status/next steps:
 - `packages/core` is pure (no I/O, no deps). Domain contract lives in `packages/core/src/types.ts`.
 - Coins are integers; payouts round down. Wallet balance changes only via ledger entries, inside a DB transaction.
 - Tests use PGlite (in-process Postgres); no external services needed.
+
+## Game design docs
+Any change to game rules, the economy, scoring/ranking, or a tunable value (constants, thresholds, limits, rate limits, simulated-odds parameters) must update `docs/game-design/` in the same change: the relevant topic doc, the knob registry `docs/game-design/tuning.md` (add or edit the row, including its code location), and a dated entry in `docs/game-design/CHANGELOG.md`. If code and an ADR disagree, record it under "Discrepancies found" in `tuning.md`.
