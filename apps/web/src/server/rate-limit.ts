@@ -14,6 +14,9 @@ export const POLICIES = {
   contestCreate: { name: "contest-create", capacity: 10, refillPerSec: 10 / 3600 },
   contestAccept: { name: "contest-accept", capacity: 20, refillPerSec: 20 / 600 },
   contestJoin: { name: "contest-join", capacity: 30, refillPerSec: 30 / 600 },
+  poolCreate: { name: "pool-create", capacity: 10, refillPerSec: 10 / 3600 },
+  poolJoin: { name: "pool-join", capacity: 30, refillPerSec: 30 / 600 },
+  poolPick: { name: "pool-pick", capacity: 60, refillPerSec: 1 }, // picks are cheap to edit; keep bursts generous
   joinPreview: { name: "join-preview", capacity: 30, refillPerSec: 30 / 600 },
   authApi: { name: "auth-api", capacity: 30, refillPerSec: 30 / 60 },
 } satisfies Record<string, RateLimitPolicy>;

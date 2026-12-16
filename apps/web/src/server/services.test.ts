@@ -12,6 +12,8 @@ import {
   getContestStandings,
   getDuelRating,
   joinContest,
+  joinPool,
+  saveSurvivorPick,
   getGroup,
   getLeaderboardRows,
   getWalletForDay,
@@ -23,7 +25,7 @@ import {
 } from "@alg/db";
 import { SimulatedOddsProvider } from "@alg/odds";
 import { dayIdFor, rankStandings, seasonIdFor, type SportEvent } from "@alg/core";
-import { ensureSystemTournaments, placeBetForUser, registerSignup, settleOpenBets, syncOdds, tick, type SlipRequest } from "./services";
+import { ensureSystemPools, ensureSystemTournaments, placeBetForUser, registerSignup, settleOpenBets, syncOdds, tick, type SlipRequest } from "./services";
 
 const NOW = new Date("2026-12-16T12:00:00Z");
 const HOUR = 3_600_000;
@@ -415,5 +417,42 @@ describe("contests", () => {
     // the tournament nobody entered finalized too; every season wallet still ties to its ledger
     expect((await getContest(db, nba.id))?.status).toBe("final");
     for (const w of await db.select().from(schema.wallets)) expect(await checkLedgerIntegrity(db, w.id)).toBe(true);
+  });
+});
+
+describe("pools", () => {
+  it("tick creates the NFL Survivor and weekly NBA Pick'em once, then plays a survivor pool to a result", async () => {
+    await ensureSystemPools(db, NOW);
+    const keys = async () => (await db.select().from(schema.pools)).map((p) => p.systemKey).sort();
+    const first = await keys();
+    expect(first.some((k) => k === `nfl-survivor:${season}`)).toBe(true);
+    expect(first.some((k) => k?.startsWith("nba-pickem:"))).toBe(true);
+    await ensureSystemPools(db, NOW);
+    expect(await keys()).toEqual(first);
+
+    const survivor = (await db.select().from(schema.pools)).find((p) => p.kind === "survivor")!;
+    expect(survivor).toMatchObject({ name: expect.stringContaining("NFL Survivor"), league: "NFL", visibility: "public", createdBy: null });
+    await addUser("bob");
+    await joinPool(db, survivor.id, "alice", NOW);
+    await joinPool(db, survivor.id, "bob", NOW);
+    const nfl = (await listUpcomingEvents(db, { now: NOW, limit: 100 })).filter((e) => e.league === "NFL");
+    await saveSurvivorPick(db, { poolId: survivor.id, userId: "alice", eventId: nfl[0]!.id, side: "home", now: NOW });
+    await saveSurvivorPick(db, { poolId: survivor.id, userId: "bob", eventId: nfl[0]!.id, side: "away", now: NOW });
+
+    const later = new Date(NOW.getTime() + 8 * DAY);
+    await tick(db, provider, later);
+    const picks = await db.select().from(schema.poolPicks);
+    expect(picks.every((p) => p.result !== null)).toBe(true);
+    const entries = await db.select().from(schema.poolEntries).where(eq(schema.poolEntries.poolId, survivor.id));
+    // opposite sides of one game: one survives (and wins), or a tie / cancellation leaves both alive or both out
+    const results = picks.map((p) => p.result).sort();
+    if (results.includes("won")) {
+      expect((await db.select().from(schema.pools).where(eq(schema.pools.id, survivor.id)))[0]!.status).toBe("final");
+      expect(entries.filter((e) => e.won)).toHaveLength(1);
+    }
+    // idempotent: another tick changes nothing
+    const before = JSON.stringify(await db.select().from(schema.poolEntries));
+    await tick(db, provider, new Date(later.getTime() + 1000));
+    expect(JSON.stringify(await db.select().from(schema.poolEntries))).toBe(before);
   });
 });

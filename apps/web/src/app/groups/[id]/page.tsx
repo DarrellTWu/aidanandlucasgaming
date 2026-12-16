@@ -5,7 +5,10 @@ import { LeaveGroupButton } from "@/components/group-forms";
 import { TournamentCard } from "@/components/contest-cards";
 import { GroupTournamentForm } from "@/components/contest-forms";
 import { LeaderboardTable } from "@/components/leaderboard-table";
+import { PoolCard } from "@/components/pool-cards";
+import { GroupPoolForm } from "@/components/pool-forms";
 import { getGroupPage } from "@/lib/data";
+import { getGroupPools } from "@/lib/pool-data";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Group" };
@@ -15,6 +18,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
   const group = await getGroupPage(id);
   if (!group) notFound();
   const lb = group.leaderboard;
+  const pools = await getGroupPools(group.id);
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-2">
@@ -58,6 +62,23 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
         <div className="rounded-lg border border-line bg-surface p-4">
           <h3 className="mb-3 text-sm font-medium">Create a tournament</h3>
           <GroupTournamentForm groupId={group.id} />
+        </div>
+      </section>
+
+      <section aria-labelledby="pools">
+        <h2 id="pools" className="mb-2 text-sm font-semibold">Pools</h2>
+        {pools.length === 0 ? (
+          <p className="mb-3 text-sm text-muted">No pools yet. Survivor, pick&apos;em and prop pick&apos;em are free to enter, with no coins at stake.</p>
+        ) : (
+          <ul className="mb-3 space-y-2">
+            {pools.map((p) => (
+              <PoolCard key={p.id} p={p} signedIn />
+            ))}
+          </ul>
+        )}
+        <div className="rounded-lg border border-line bg-surface p-4">
+          <h3 className="mb-3 text-sm font-medium">Create a pool</h3>
+          <GroupPoolForm groupId={group.id} />
         </div>
       </section>
 

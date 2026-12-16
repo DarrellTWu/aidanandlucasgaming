@@ -1,7 +1,7 @@
 // Input schemas shared by server actions, route handlers and services. Never trust client input:
 // everything entering the server is parsed here first.
 import { z } from "zod";
-import { MAX_PARLAY_LEGS } from "@alg/core";
+import { MAX_PARLAY_LEGS, POOL_NAME_MAX, PROP_ENTRY_MAX } from "@alg/core";
 import { DISPLAY_NAME_HELP, DISPLAY_NAME_RE } from "./validation";
 
 /** Opaque ids (events, markets, selections, bets, groups). Provider ids are not always UUIDs. */
@@ -82,3 +82,39 @@ export const formString = (fd: FormData, key: string): string | undefined => {
 export function firstIssue(e: z.ZodError): string {
   return e.issues[0]?.message ?? "Invalid input.";
 }
+
+// --- Pools (ADR 0006) ---
+
+export const roundKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid round.");
+export const pickSideSchema = z.enum(["home", "away"], { error: "Pick a team." });
+
+export const survivorPickSchema = z.object({ poolId: idSchema, eventId: idSchema, side: pickSideSchema });
+
+export const pickemSaveSchema = z.object({
+  poolId: idSchema,
+  roundKey: roundKeySchema,
+  picks: z
+    .array(
+      z.object({
+        eventId: idSchema,
+        side: pickSideSchema,
+        confidence: z.number().int().min(1).max(64).nullish(),
+      }),
+    )
+    .max(64),
+});
+
+export const propSaveSchema = z.object({
+  poolId: idSchema,
+  roundKey: roundKeySchema,
+  selectionIds: z.array(idSchema).max(PROP_ENTRY_MAX, `An entry can have at most ${PROP_ENTRY_MAX} picks.`),
+});
+
+export const groupPoolSchema = z.object({
+  groupId: idSchema,
+  name: z.string().trim().min(1, "Enter a pool name.").max(POOL_NAME_MAX, `Names are at most ${POOL_NAME_MAX} characters.`),
+  kind: z.enum(["survivor", "pickem", "prop_pickem"], { error: "Pick a pool type." }),
+  league: z.enum(["NFL", "NBA"], { error: "Pick a league." }),
+  window: z.enum(["week", "month"], { error: "Pick a duration." }),
+  confidence: z.boolean(),
+});

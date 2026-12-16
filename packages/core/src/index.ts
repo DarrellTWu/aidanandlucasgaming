@@ -6,3 +6,4 @@ export * from "./season";
 export * from "./leaderboard";
 export * from "./props";
 export * from "./contests";
+export * from "./pools";
