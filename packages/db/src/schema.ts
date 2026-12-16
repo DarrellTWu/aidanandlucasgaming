@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -9,6 +10,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
@@ -33,6 +35,10 @@ export const user = pgTable("user", {
   // extra columns
   displayName: text("display_name").notNull().unique(),
   ageAttestedAt: ts("age_attested_at"),
+  /** Group owner whose invite link brought this user in (recognition only, never a reward). */
+  referredByUserId: text("referred_by_user_id").references((): AnyPgColumn => user.id, { onDelete: "set null" }),
+  /** The group invite code used at sign-up, if any. */
+  signupInviteCode: text("signup_invite_code"),
 });
 
 export const session = pgTable("session", {
@@ -239,4 +245,32 @@ export const betLegs = pgTable(
     result: legResultEnum("result"),
   },
   (t) => [index("bet_legs_event_idx").on(t.eventId), index("bet_legs_bet_idx").on(t.betId)],
+);
+
+// ---------------------------------------------------------------------------
+// Groups (private leagues)
+// ---------------------------------------------------------------------------
+
+export const groups = pgTable("groups", {
+  id: text("id").primaryKey().$defaultFn(uuid),
+  name: text("name").notNull(),
+  ownerId: text("owner_id")
+    .notNull()
+    .references(() => user.id),
+  inviteCode: text("invite_code").notNull().unique(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const groupMembers = pgTable(
+  "group_members",
+  {
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    joinedAt: ts("joined_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index("group_members_user_idx").on(t.userId)],
 );

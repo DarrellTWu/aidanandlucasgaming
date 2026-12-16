@@ -37,6 +37,9 @@ function create() {
       additionalFields: {
         displayName: { type: "string", required: true },
         ageAttestedAt: { type: "date", required: false },
+        // Written server-side only (recordInviteSignup); never accepted from sign-up input.
+        referredByUserId: { type: "string", required: false, input: false },
+        signupInviteCode: { type: "string", required: false, input: false },
       },
     },
     databaseHooks: {

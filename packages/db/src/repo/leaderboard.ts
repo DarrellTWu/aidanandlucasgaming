@@ -11,7 +11,15 @@ export interface LeaderboardRow {
 }
 
 /** One aggregate query. settledBets counts won/lost/push (void bets don't count toward eligibility). */
-export async function getLeaderboardRows(db: Db, seasonId: string): Promise<LeaderboardRow[]> {
+export async function getLeaderboardRows(
+  db: Db,
+  seasonId: string,
+  opts: { groupId?: string } = {},
+): Promise<LeaderboardRow[]> {
+  // Optional filter: only members of one group (same row shape, same aggregate).
+  const groupFilter = opts.groupId
+    ? sql`and w.user_id in (select gm.user_id from group_members gm where gm.group_id = ${opts.groupId})`
+    : sql``;
   const res = await db.execute(sql`
     select
       u.id as "userId",
@@ -24,6 +32,7 @@ export async function getLeaderboardRows(db: Db, seasonId: string): Promise<Lead
     join "user" u on u.id = w.user_id
     left join bets b on b.wallet_id = w.id
     where w.season_id = ${seasonId}
+    ${groupFilter}
     group by u.id, u.display_name, w.id, w.balance, w.granted
     order by u.display_name
   `);

@@ -1,0 +1,60 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { InviteLink } from "@/components/invite-link";
+import { LeaveGroupButton } from "@/components/group-forms";
+import { LeaderboardTable } from "@/components/leaderboard-table";
+import { getGroupPage } from "@/lib/data";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Group" };
+
+export default async function GroupPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const group = await getGroupPage(id);
+  if (!group) notFound();
+  const lb = group.leaderboard;
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold">{group.name}</h1>
+          <p className="mt-1 text-sm text-muted">{lb.seasonLabel} season &middot; {group.members.length} {group.members.length === 1 ? "member" : "members"}</p>
+        </div>
+        <LeaveGroupButton groupId={group.id} />
+      </header>
+
+      <section aria-labelledby="invite" className="rounded-lg border border-line bg-surface p-4">
+        <h2 id="invite" className="mb-2 text-sm font-semibold">Invite friends</h2>
+        <InviteLink code={group.inviteCode} />
+        <p className="mt-2 text-xs text-muted">Anyone with this link can join. Up to 500 members.</p>
+      </section>
+
+      <section aria-labelledby="ranked">
+        <h2 id="ranked" className="mb-2 text-sm font-semibold">Ranked</h2>
+        <LeaderboardTable rows={lb.ranked} ranked caption={`Ranked members of ${group.name}`} />
+      </section>
+      {lb.unranked.length > 0 && (
+        <section aria-labelledby="unranked">
+          <h2 id="unranked" className="mb-2 text-sm font-semibold">
+            Unranked (fewer than {lb.minSettledBets} settled bets)
+          </h2>
+          <LeaderboardTable rows={lb.unranked} ranked={false} caption={`Unranked members of ${group.name}`} />
+        </section>
+      )}
+
+      <section aria-labelledby="members">
+        <h2 id="members" className="mb-2 text-sm font-semibold">Members</h2>
+        <ul className="divide-y divide-line rounded-lg border border-line bg-surface text-sm">
+          {group.members.map((m) => (
+            <li key={m.userId} className="flex items-center justify-between px-4 py-2">
+              <Link href={`/u/${encodeURIComponent(m.displayName)}`} className="hover:text-accent hover:underline">
+                {m.displayName}
+              </Link>
+              {m.isOwner && <span className="text-xs text-muted">Owner</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
