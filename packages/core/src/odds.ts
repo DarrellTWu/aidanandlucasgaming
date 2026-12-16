@@ -39,3 +39,9 @@ export function probabilityToAmerican(p: number): number {
     ? Math.min(-100, Math.round((-100 * p) / (1 - p)))
     : Math.max(100, Math.round((100 * (1 - p)) / p));
 }
+
+/** Total return (stake included) for a winning bet at American odds, rounded down, in exact integer arithmetic. */
+export function americanPayout(stake: number, american: number): number {
+  assertValid(american);
+  return american > 0 ? Math.floor((stake * (100 + american)) / 100) : Math.floor((stake * (100 - american)) / -american);
+}

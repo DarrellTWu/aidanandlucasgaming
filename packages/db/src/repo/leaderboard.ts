@@ -50,7 +50,7 @@ export async function getLeaderboardRows(
       w.balance::float8 as "balance",
       coalesce(sum(b.stake) filter (where b.status = 'open'), 0)::float8 as "openStakes",
       w.granted::float8 as "granted",
-      (count(b.id) filter (where b.status in ('won','lost','push')))::int as "settledBets"
+      (count(b.id) filter (where b.status in ('won','lost','push','closed')))::int as "settledBets"
     from wallets w
     join "user" u on u.id = w.user_id
     left join bets b on b.wallet_id = w.id
@@ -86,7 +86,7 @@ export async function getPeriodLeaderboardRows(
   const from = opts.settledFrom ? sql`and b.settled_at >= ${opts.settledFrom.toISOString()}::timestamptz` : sql``;
   const to = opts.settledTo ? sql`and b.settled_at < ${opts.settledTo.toISOString()}::timestamptz` : sql``;
   const league = opts.league
-    ? sql`and not exists (
+    ? sql`and exists (select 1 from bet_legs bl0 where bl0.bet_id = b.id) and not exists (
         select 1 from bet_legs bl join events e on e.id = bl.event_id
         where bl.bet_id = b.id and e.league <> ${opts.league}::league
       )`
@@ -102,7 +102,7 @@ export async function getPeriodLeaderboardRows(
     join "user" u on u.id = w.user_id
     left join bets b
       on b.wallet_id = w.id
-      and b.status in ('won','lost','push')
+      and b.status in ('won','lost','push','closed')
       ${from} ${to} ${league}
     where w.season_id = ${seasonId} and w.contest_id is null
     ${groupFilter}
@@ -139,9 +139,10 @@ export async function getYearProfitRows(
       from "user" u
       left join bets b
         on b.user_id = u.id and b.contest_id is null
-        and b.status in ('won','lost','push')
+        and b.status in ('won','lost','push','closed')
         and b.settled_at >= ${opts.settledFrom.toISOString()}::timestamptz
         and b.settled_at < ${opts.settledTo.toISOString()}::timestamptz
+        and exists (select 1 from bet_legs bl0 where bl0.bet_id = b.id)
         and not exists (
           select 1 from bet_legs bl join events e on e.id = bl.event_id
           where bl.bet_id = b.id and e.league <> ${opts.league}::league
@@ -164,7 +165,7 @@ export async function getYearProfitRows(
     left join lateral (
       select
         sum(b.stake) filter (where b.status = 'open') as open_stakes,
-        count(*) filter (where b.status in ('won','lost','push')) as settled
+        count(*) filter (where b.status in ('won','lost','push','closed')) as settled
       from bets b where b.wallet_id = w.id
     ) x on true
     where w.season_id like ${seasonLike} and w.contest_id is null
@@ -203,7 +204,7 @@ export async function getSkillRows(
       from bet_legs bl
       join bets b on b.id = bl.bet_id
       ${leagueJoin}
-      where bl.result in ('won','lost') and b.status in ('won','lost','push') and b.settled_at is not null
+      where bl.result in ('won','lost') and b.status in ('won','lost','push') and b.kind <> 'teaser' and b.settled_at is not null
       order by b.user_id, bl.selection_id, b.placed_at, b.id, bl.id
     ),
     legs as (

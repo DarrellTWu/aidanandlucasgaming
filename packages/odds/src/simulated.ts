@@ -1,5 +1,24 @@
-import type { EventStatus, League, Market, PlayerStatLine, PropType, Selection, SportEvent } from "@alg/core";
-import type { OddsProvider, ProviderSnapshot } from "./provider";
+import {
+  FUTURES_MIN_PROB,
+  FUTURES_OVERROUND,
+  futuresMarketId,
+  futuresSelectionId,
+  futuresTitle,
+  noVigProbabilities,
+  seasonBounds,
+  seasonIdFor,
+  type EventStatus,
+  type FuturesMarketSnapshot,
+  type FuturesResult,
+  type League,
+  type LiveState,
+  type Market,
+  type PlayerStatLine,
+  type PropType,
+  type Selection,
+  type SportEvent,
+} from "@alg/core";
+import type { LegProbabilityQuery, OddsProvider, ProviderSnapshot } from "./provider";
 import { rngFor, type Rng } from "./prng";
 
 // Every output of this provider is a pure function of (seed, event id, now) — plus the
@@ -83,6 +102,9 @@ const LEAGUE_CONFIG: Record<
     durationMs: 2 * HOUR_MS + 30 * MINUTE_MS,
   },
 };
+
+/** Exported so tests can assert core's SGP model mirrors the feed. */
+export const SIM_LEAGUE_CONFIG = LEAGUE_CONFIG;
 
 const LEAGUES: readonly League[] = ["NFL", "NBA"];
 const BOOK_OVERROUND = 1.045; // ~4.5% total vig on the moneyline, split proportionally
@@ -278,7 +300,125 @@ function toSportEvent(seed: string, f: Fixture, nowMs: number): SportEvent {
     homeScore: score?.homeScore ?? null,
     awayScore: score?.awayScore ?? null,
     playerStats: score ? finalPlayerStats(seed, f, score) : null,
+    ...(status === "live" ? { live: liveStateAt(seed, f, nowMs) } : {}),
   };
+}
+
+// ---------- live (in-play) ----------
+
+const LIVE_STEPS: Record<League, number> = { NBA: 48, NFL: 60 }; // scoring updates: one per game minute
+const LIVE_PRICE_BUCKET_MS = 5_000; // live prices are constant inside each 5 s bucket
+const LIVE_SUSPEND_ELAPSED = 0.95; // live markets suspend in the last 5% of the game
+const LIVE_MIN_REMAINING = 0.01;
+
+/** Cumulative share of a side's final score reached after each step (monotone, 0 -> 1). */
+function cumulativePath(seed: string, f: Fixture, side: "home" | "away"): number[] {
+  const steps = LIVE_STEPS[f.league];
+  const rng = rngFor(`${seed}|livepath|${f.id}|${side}`);
+  const w = Array.from({ length: steps }, () => 0.25 + rng.next());
+  const total = w.reduce((a, b) => a + b, 0);
+  const cum = [0];
+  for (const x of w) cum.push(cum[cum.length - 1]! + x / total);
+  cum[steps] = 1;
+  return cum;
+}
+
+function fractionElapsed(f: Fixture, nowMs: number): number {
+  const dur = LEAGUE_CONFIG[f.league].durationMs;
+  return clamp((nowMs - f.startsAt.getTime()) / dur, 0, 1);
+}
+
+/** Score at a given fraction of the game; always <= the final score and monotone in time. */
+function liveScoreAt(seed: string, f: Fixture, fraction: number): { home: number; away: number } {
+  const fin = finalScore(seed, f);
+  if (fraction >= 1) return { home: fin.homeScore, away: fin.awayScore };
+  const steps = LIVE_STEPS[f.league];
+  const i = Math.min(steps - 1, Math.floor(fraction * steps));
+  return {
+    home: Math.round(fin.homeScore * cumulativePath(seed, f, "home")[i]!),
+    away: Math.round(fin.awayScore * cumulativePath(seed, f, "away")[i]!),
+  };
+}
+
+function liveStateAt(seed: string, f: Fixture, nowMs: number): LiveState {
+  const elapsed = fractionElapsed(f, nowMs);
+  const score = liveScoreAt(seed, f, elapsed);
+  const minutesTotal = f.league === "NBA" ? 48 : 60;
+  const periodMin = minutesTotal / 4;
+  const played = elapsed * minutesTotal;
+  const period = Math.min(3, Math.floor(played / periodMin));
+  const left = Math.max(0, periodMin - (played - period * periodMin));
+  const mm = Math.floor(left);
+  const ss = Math.floor((left - mm) * 60);
+  return {
+    homeScore: score.home,
+    awayScore: score.away,
+    elapsed,
+    period: `Q${period + 1}`,
+    clock: `${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`,
+  };
+}
+
+interface LiveModel {
+  /** current score */
+  h: number;
+  a: number;
+  /** fraction of the game still to play (bucketed to 5 s, floored) */
+  r: number;
+  suspended: boolean;
+}
+
+function liveModel(seed: string, f: Fixture, nowMs: number): LiveModel {
+  const dur = LEAGUE_CONFIG[f.league].durationMs;
+  const bucketed = Math.floor((nowMs - f.startsAt.getTime()) / LIVE_PRICE_BUCKET_MS) * LIVE_PRICE_BUCKET_MS;
+  const elapsed = clamp(bucketed / dur, 0, 1);
+  const score = liveScoreAt(seed, f, fractionElapsed(f, nowMs));
+  return { h: score.home, a: score.away, r: Math.max(LIVE_MIN_REMAINING, 1 - elapsed), suspended: elapsed >= LIVE_SUSPEND_ELAPSED };
+}
+
+/** P(home wins) given the live state (no clamp). */
+function liveHomeWinProb(f: Fixture, m: LiveModel): number {
+  const cfg = LEAGUE_CONFIG[f.league];
+  return normalCdf((m.h - m.a + f.expectedMargin * m.r) / (cfg.marginSd * Math.sqrt(m.r)));
+}
+
+/** P(home covers `line`) given the live state. */
+function liveSpreadProb(f: Fixture, m: LiveModel, side: "home" | "away", line: number): number {
+  const cfg = LEAGUE_CONFIG[f.league];
+  const margin = m.h - m.a + f.expectedMargin * m.r;
+  const sd = cfg.marginSd * Math.sqrt(m.r);
+  return normalCdf(((side === "home" ? margin : -margin) + line) / sd);
+}
+
+function liveTotalMean(f: Fixture, m: LiveModel): number {
+  return m.h + m.a + f.expectedTotal * m.r;
+}
+function liveOverProb(f: Fixture, m: LiveModel, line: number): number {
+  const sd = LEAGUE_CONFIG[f.league].totalSd * Math.sqrt(m.r);
+  return 1 - normalCdf((line - liveTotalMean(f, m)) / sd);
+}
+
+function clampQ(q: number): number {
+  return clamp(q, 0.015, 0.97);
+}
+
+function liveMoneyline(seed: string, f: Fixture, marketId: string, m: LiveModel): Selection[] {
+  const pHome = clamp(liveHomeWinProb(f, m), 0.02, 0.98);
+  const qHome = clampQ(pHome * BOOK_OVERROUND);
+  const qAway = clampQ((1 - pHome) * BOOK_OVERROUND);
+  return [
+    { id: `${marketId}-home`, marketId, side: "home", americanOdds: toAmerican(qHome), line: null },
+    { id: `${marketId}-away`, marketId, side: "away", americanOdds: toAmerican(qAway), line: null },
+  ];
+}
+
+function liveTotal(f: Fixture, marketId: string, m: LiveModel): Selection[] {
+  const line = Math.floor(liveTotalMean(f, m)) + 0.5;
+  const pOver = clamp(liveOverProb(f, m, line), 0.03, 0.97);
+  return [
+    { id: `${marketId}-over`, marketId, side: "over", americanOdds: toAmerican(clampQ(pOver * BOOK_OVERROUND)), line },
+    { id: `${marketId}-under`, marketId, side: "under", americanOdds: toAmerican(clampQ((1 - pOver) * BOOK_OVERROUND)), line },
+  ];
 }
 
 // ---------- markets ----------
@@ -350,6 +490,17 @@ function buildMarkets(seed: string, f: Fixture, nowMs: number): Market[] {
     ],
     status: marketStatus,
   };
+
+  if (status === "live") {
+    const m = liveModel(seed, f, nowMs);
+    const liveStatus: Market["status"] = m.suspended ? "suspended" : "open";
+    moneyline.selections = liveMoneyline(seed, f, mlId, m);
+    moneyline.status = liveStatus;
+    moneyline.live = true;
+    total.selections = liveTotal(f, totalId, m);
+    total.status = liveStatus;
+    total.live = true;
+  }
 
   return [moneyline, spread, total, ...propMarkets(seed, f, marketStatus)];
 }
@@ -473,6 +624,7 @@ function propMarkets(seed: string, f: Fixture, marketStatus: Market["status"]): 
       type: "player_prop" as const,
       propType: p.propType,
       playerName: p.name,
+      playerTeam: p.team,
       selections: [
         { id: `${id}-over`, marketId: id, side: "over" as const, americanOdds: over, line },
         { id: `${id}-under`, marketId: id, side: "under" as const, americanOdds: under, line },
@@ -480,6 +632,182 @@ function propMarkets(seed: string, f: Fixture, marketStatus: Market["status"]): 
       status: marketStatus,
     };
   });
+}
+
+// ---------- leg probabilities (close bet) ----------
+
+/** Fair win probability of a leg at its own line, from the model; null when it cannot be priced. */
+function modelLegProbability(seed: string, f: Fixture, leg: LegProbabilityQuery, nowMs: number): number | null {
+  const cfg = LEAGUE_CONFIG[f.league];
+  const status = statusAt(f, nowMs);
+  if (status === "final" || status === "cancelled") return null;
+  const line = leg.line ?? 0;
+  if (status === "live") {
+    const m = liveModel(seed, f, nowMs);
+    switch (leg.marketType) {
+      case "moneyline":
+        return leg.side === "home" ? liveHomeWinProb(f, m) : 1 - liveHomeWinProb(f, m);
+      case "spread":
+        return liveSpreadProb(f, m, leg.side === "home" ? "home" : "away", line);
+      case "total": {
+        const over = liveOverProb(f, m, line);
+        return leg.side === "over" ? over : 1 - over;
+      }
+      default:
+        return null; // player props are not priced in play
+    }
+  }
+  switch (leg.marketType) {
+    case "moneyline": {
+      const p = normalCdf(f.expectedMargin / cfg.marginSd);
+      return leg.side === "home" ? p : 1 - p;
+    }
+    case "spread":
+      return normalCdf(((leg.side === "home" ? f.expectedMargin : -f.expectedMargin) + line) / cfg.marginSd);
+    case "total": {
+      const over = 1 - normalCdf((line - f.expectedTotal) / cfg.totalSd);
+      return leg.side === "over" ? over : 1 - over;
+    }
+    case "player_prop": {
+      const player = playersFor(seed, f).find((p) => p.name === leg.playerName && p.propType === leg.propType);
+      if (!player) return null;
+      const over = 1 - normalCdf((line - player.expected) / player.slot.noiseSd);
+      return leg.side === "over" ? over : 1 - over;
+    }
+  }
+}
+
+function legFairProbability(seed: string, leg: LegProbabilityQuery, nowMs: number): number | null {
+  const f = findFixture(seed, leg.eventId);
+  if (!f) return null;
+  if (statusAt(f, nowMs) === "scheduled") {
+    // Pregame: use the posted market (no-vig) whenever the leg's line is still on the board.
+    for (const m of buildMarkets(seed, f, nowMs)) {
+      const idx = m.selections.findIndex((s) => s.id === leg.selectionId);
+      if (idx >= 0 && m.selections[idx]!.line === leg.line)
+        return noVigProbabilities(m.selections.map((s) => s.americanOdds))[idx]!;
+    }
+  }
+  return modelLegProbability(seed, f, leg, nowMs);
+}
+
+// ---------- futures: most wins in a book month ----------
+
+interface TeamMonth {
+  wins: number;
+  diff: number;
+  /** win probability of each game still to be decided */
+  pending: number[];
+}
+
+function monthFixtures(seed: string, league: League, periodKey: string): Fixture[] {
+  const { start, end } = seasonBounds(periodKey);
+  const out: Fixture[] = [];
+  for (let day = dayStartMs(start.getTime()) - DAY_MS; day <= end.getTime() + DAY_MS; day += DAY_MS)
+    for (const f of fixturesForDay(seed, league, day)) {
+      const t = f.startsAt.getTime();
+      if (t >= start.getTime() && t < end.getTime()) out.push(f);
+    }
+  return out;
+}
+
+function monthStandings(seed: string, league: League, periodKey: string, nowMs: number): { teams: TeamMonth[]; complete: boolean } {
+  const names = TEAM_NAMES[league];
+  const cfg = LEAGUE_CONFIG[league];
+  const teams: TeamMonth[] = names.map(() => ({ wins: 0, diff: 0, pending: [] }));
+  let complete = true;
+  for (const f of monthFixtures(seed, league, periodKey)) {
+    const status = statusAt(f, nowMs);
+    if (status === "cancelled") continue;
+    if (status === "final") {
+      const s = finalScore(seed, f);
+      teams[f.homeIdx]!.diff += s.homeScore - s.awayScore;
+      teams[f.awayIdx]!.diff += s.awayScore - s.homeScore;
+      if (s.homeScore > s.awayScore) teams[f.homeIdx]!.wins++;
+      else if (s.awayScore > s.homeScore) teams[f.awayIdx]!.wins++;
+      continue;
+    }
+    complete = false;
+    const pHome = clamp(normalCdf(f.expectedMargin / cfg.marginSd), PROB_MIN, PROB_MAX);
+    teams[f.homeIdx]!.pending.push(pHome);
+    teams[f.awayIdx]!.pending.push(1 - pHome);
+  }
+  return { teams, complete };
+}
+
+/** Distribution of the extra wins from independent games (Poisson binomial), index = extra wins. */
+function winsPmf(pending: number[]): number[] {
+  let pmf = [1];
+  for (const p of pending) {
+    const next = new Array<number>(pmf.length + 1).fill(0);
+    for (let k = 0; k < pmf.length; k++) {
+      next[k] = next[k]! + pmf[k]! * (1 - p);
+      next[k + 1] = next[k + 1]! + pmf[k]! * p;
+    }
+    pmf = next;
+  }
+  return pmf;
+}
+
+/**
+ * Probability each team finishes the month with the most wins. Independent per-team win totals
+ * (a standard approximation); a team tied at the top counts half toward each rival it ties, and the
+ * result is normalised. Ties in the real result are broken by point differential (see futuresWinner).
+ */
+function mostWinsProbabilities(teams: TeamMonth[]): number[] {
+  const maxWins = Math.max(...teams.map((t) => t.wins + t.pending.length));
+  const pmfs = teams.map((t) => {
+    const extra = winsPmf(t.pending);
+    const pmf = new Array<number>(maxWins + 2).fill(0);
+    extra.forEach((p, k) => (pmf[t.wins + k] = (pmf[t.wins + k] ?? 0) + p));
+    return pmf;
+  });
+  const cdf = pmfs.map((pmf) => {
+    let acc = 0;
+    return pmf.map((p) => (acc += p));
+  });
+  const raw = pmfs.map((pmf, i) => {
+    let total = 0;
+    for (let k = 0; k <= maxWins; k++) {
+      if (pmf[k] === 0) continue;
+      let beat = 1;
+      for (let j = 0; j < pmfs.length; j++) if (j !== i) beat *= (k > 0 ? cdf[j]![k - 1]! : 0) + 0.5 * pmfs[j]![k]!;
+      total += pmf[k]! * beat;
+    }
+    return total;
+  });
+  const sum = raw.reduce((a, b) => a + b, 0) || 1;
+  return raw.map((r) => r / sum);
+}
+
+function futuresWinner(league: League, teams: TeamMonth[]): string {
+  const names = TEAM_NAMES[league];
+  const order = teams.map((t, i) => i).sort((a, b) => teams[b]!.wins - teams[a]!.wins || teams[b]!.diff - teams[a]!.diff || names[a]!.localeCompare(names[b]!));
+  return names[order[0]!]!;
+}
+
+function futuresMarket(seed: string, league: League, periodKey: string, nowMs: number): FuturesMarketSnapshot {
+  const id = futuresMarketId(league, periodKey);
+  const names = TEAM_NAMES[league];
+  const { teams } = monthStandings(seed, league, periodKey, nowMs);
+  const probs = mostWinsProbabilities(teams);
+  return {
+    id,
+    league,
+    periodKey,
+    title: futuresTitle(league),
+    selections: names.map((team, i) => ({
+      id: futuresSelectionId(id, team),
+      team,
+      americanOdds: toAmerican(clamp(Math.max(FUTURES_MIN_PROB, probs[i]!) * FUTURES_OVERROUND, 0.01, 0.97)),
+    })),
+  };
+}
+
+function parseFuturesId(id: string): { league: League; periodKey: string } | null {
+  const m = /^fut-(nba|nfl)-wins-(\d{4}-\d{2})$/.exec(id);
+  if (!m) return null;
+  return { league: m[1] === "nba" ? "NBA" : "NFL", periodKey: m[2]! };
 }
 
 // ---------- provider ----------
@@ -527,5 +855,42 @@ export class SimulatedOddsProvider implements OddsProvider {
       if (f) events.push(toSportEvent(this.seed, f, nowMs));
     }
     return events;
+  }
+
+  async getSnapshots(ids: string[], now: Date): Promise<ProviderSnapshot[]> {
+    const nowMs = now.getTime();
+    const out: ProviderSnapshot[] = [];
+    for (const id of ids) {
+      const f = findFixture(this.seed, id);
+      if (f) out.push({ event: toSportEvent(this.seed, f, nowMs), markets: buildMarkets(this.seed, f, nowMs) });
+    }
+    return out;
+  }
+
+  async legFairProbability(leg: LegProbabilityQuery, now: Date): Promise<number | null> {
+    return legFairProbability(this.seed, leg, now.getTime());
+  }
+
+  async listFutures(now: Date): Promise<FuturesMarketSnapshot[]> {
+    const nowMs = now.getTime();
+    const thisMonth = seasonIdFor(now);
+    const nextMonth = seasonIdFor(seasonBounds(thisMonth).end);
+    const out: FuturesMarketSnapshot[] = [];
+    for (const periodKey of [thisMonth, nextMonth])
+      for (const league of LEAGUES) out.push(futuresMarket(this.seed, league, periodKey, nowMs));
+    return out;
+  }
+
+  async getFuturesResults(marketIds: string[], now: Date): Promise<FuturesResult[]> {
+    const out: FuturesResult[] = [];
+    for (const marketId of marketIds) {
+      const parsed = parseFuturesId(marketId);
+      if (!parsed) continue;
+      const { teams, complete } = monthStandings(this.seed, parsed.league, parsed.periodKey, now.getTime());
+      const over = now.getTime() >= seasonBounds(parsed.periodKey).end.getTime();
+      const done = complete && over;
+      out.push({ marketId, complete: done, winnerTeam: done ? futuresWinner(parsed.league, teams) : null });
+    }
+    return out;
   }
 }

@@ -12,6 +12,8 @@ _Last updated: 2026-12-16 by the project-lead agent._
 
 - **Social loops implemented:** tail / fade (opt-in "share my open picks with group members", default off; server-verified legs, current prices, `N tailed · M faded`), settled-only activity feed `/feed` + board panel (`activity` table, idempotent keys, cursor pagination), reactions (fire/clap/laugh/ice SVG icons, one per user per item), follows, 12 skill/variety achievements (`user_achievements`, granted idempotently on settlement / contest finalize / tail / sign-up) shown as profile badges and feed items, shareable season recap `/u/[name]/recap/[season]`. Migration 0005 (`social_loops`).
 
+- **Advanced bet types engine (ADR 0008):** same-game parlays, teasers, round robins, monthly futures, live betting, Close bet are built and tested in core/odds/db/server (`apps/web/src/server/bet-services.ts`, actions in `app/bet-actions-v2.ts`). **UI is not built.** Migration 0006. Gaps: no feed items/achievements for the new kinds or closed bets; live bets are singles only; no if-bets.
+
 ## Known gaps
 - Social: tail/fade only applies to bets whose games have not started, so in practice only shared open bets; no notifications; feed items are written at settlement/finalize time (a crash between the two loses that item, achievements self-heal on the next evaluation). Podium requires 4+ entrants.
 - Rate limiting is in-memory token buckets (`apps/web/src/server/rate-limit.ts`): **per process**, so on serverless/multi-instance hosting limits are looser and reset on cold start. Swap in a Redis/Upstash `RateLimiter` before scaling out. No email verification.

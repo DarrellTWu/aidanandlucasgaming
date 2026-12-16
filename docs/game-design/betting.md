@@ -1,6 +1,6 @@
 # Betting
 
-Source of truth: `packages/core/src/{types,slip,grading,odds,props}.ts`, `apps/web/src/server/services.ts`, `packages/odds/src/simulated.ts`.
+Source of truth: `packages/core/src/{types,slip,grading,odds,props,sgp,teaser,roundrobin,futures,live,close}.ts`, `apps/web/src/server/services.ts`, `packages/odds/src/simulated.ts`.
 
 ## Bet types
 
@@ -12,6 +12,11 @@ Source of truth: `packages/core/src/{types,slip,grading,odds,props}.ts`, `apps/w
 | Player prop | `player_prop` | over / under | Stat line, always x.5 in the simulated feed | One market per (event, stat, player). Stats: NBA `points`; NFL `pass_yds`, `rush_yds` |
 | Single | any one selection | | | 1 leg |
 | Parlay | 2 to 10 selections | | | Payout multiplies the decimal odds of all legs. Each leg on a different event |
+| Same-game parlay (SGP) | 2 to 6 selections on **one** game | | | Correlation-adjusted price, see "Advanced bet types" |
+| Teaser | 2 to 6 spread/total legs, one league | | Moved 6 (NFL) / 4 (NBA) in the bettor's favour | Fixed payout table |
+| Round robin | 3 to 8 selections, every k-leg parlay | | | One stake per parlay, settled independently |
+| Future | "Most wins this month", per league | one pick | | Not combinable with anything |
+| Live bet | Moneyline or total of a game in play | | | Re-priced server-side |
 
 Odds are American and never in (-100, 100). Decimal conversion: positive `1 + a/100`, negative `1 + 100/|a|`.
 
@@ -24,7 +29,7 @@ Odds are American and never in (-100, 100). Decimal conversion: positive `1 + a/
 | Maximum stake | None. Must not exceed balance | `insufficient_balance` |
 | At least one leg | | `no_legs` |
 | Max legs | 10 (`MAX_PARLAY_LEGS`) | `too_many_legs` (carries `max`) |
-| One selection per event | No same-game parlays; also blocks prop + game line, or two props, on one event | `duplicate_event` |
+| One selection per event | Normal slips only (SGPs lift this, below); also blocks prop + game line, or two props, on one event | `duplicate_event` |
 | Event exists | | `event_not_found` |
 | Event not started | Event must be `scheduled` and `startsAt` in the future | `event_started` |
 | Selection exists | The server derives each leg's event from the stored selection; a client `eventId` that disagrees is rejected | `selection_not_found` |
@@ -82,7 +87,9 @@ Settling the bet:
 
 A bet is settled only when **every** leg has a result. Settlement is idempotent (a bet settles once) and runs on the tick (cron `GET /api/cron/tick`, plus lazily on page loads).
 
-Effects elsewhere: `push` counts toward leaderboard eligibility (settled = won/lost/push); `void` does not.
+Effects elsewhere: `push` counts toward leaderboard eligibility (settled = won/lost/push, and `closed`); `void` does not.
+
+Grading by bet kind (`settleBetOfKind`): `standard` as above. `sgp`: all legs won pays the price locked at placement; any lost leg loses; a pushed/void leg (no loss) refunds the stake. `teaser`: see below. `future`: settled by its market, not by legs.
 
 ## Odds source
 
@@ -111,15 +118,65 @@ Everything is a pure function of (seed, event id, now). Values from `packages/od
 
 Measured on the simulated feed (2026-12-16 script, not committed): average overround moneyline 4.5%, spread 4.75%, total 4.76%, props 4.73%. Realized ROI of betting every selection: spread -4.4%, total -4.6%, props -4.5%.
 
+## Advanced bet types (ADR 0008)
+
+Source: `packages/core/src/{sgp,teaser,roundrobin,futures,live,close,normal}.ts`, `apps/web/src/server/{bet-services,futures-services}.ts`, `packages/odds/src/simulated.ts`. Knobs are in [tuning.md](tuning.md) section 12.
+
+### Same-game parlays
+All legs on one game, 2 to 6 (`MAX_SGP_LEGS`). Price = product of leg decimals / max(1, correlation factor) x (1 - 5% `SGP_EXTRA_MARGIN`), payout floored, locked at placement. Refused if the adjusted decimal is under 1.05 (`price_too_short`).
+
+Correlation model (closed form): margin `U` and total `V` are independent standard normals (the simulated feed's model). Latent loadings per leg:
+
+| Leg | Loads on (margin U, total V) |
+|---|---|
+| Moneyline / spread, home (away) | (+1, 0) ((-1, 0)) |
+| Total over (under) | (0, +1) (0, -1) |
+| Player prop over, team t | `c` x (+/- marginSd, totalSd) / hypot(marginSd, totalSd); sign on U is + for the home team, - for away; under flips both |
+
+`c` = `SGP_PROP_SCORE_CORR`: points 0.325, pass_yds 0.73, rush_yds 0.47 (correlation of the stat with his team's score). `marginSd, totalSd` = `SGP_MODEL`: NBA 12 / 17, NFL 13.5 / 10. Correlation of two legs = dot product. Resulting base correlations:
+
+| Pair | NBA | NFL |
+|---|---|---|
+| Moneyline / spread vs total | 0 | 0 |
+| Team ML (or spread) vs own star over | +0.19 (points) | +0.58 (QB yards), +0.38 (RB yards) |
+| Team ML vs opposing star over | -0.19 | -0.58 / -0.38 |
+| Total over vs star over | +0.27 | +0.44 (QB), +0.28 (RB) |
+| Two teammates over | +0.11 | +0.34 (QB + RB: 0.73 x 0.47) |
+
+Joint probability of a pair uses the tetrachoric series on the legs' no-vig probabilities; the joint of many legs is the independent product times the product of pairwise ratios, capped at the least likely leg. Negative correlation is **not** rewarded (floor at 1), so middles price as plain parlays.
+
+Forbidden: both sides of a market; same selection twice (`duplicate_selection`); ML + spread same side (`redundant_legs`); ML on X + spread on Y when Y lays points or is pick'em (`contradictory_legs`); legs from several games (`sgp_multiple_events`); props whose team is unknown. Error codes are in `SlipError`.
+
+### Teasers
+Lines move: spread +points for the picked side, over total -points, under +points. Points: NFL 6, NBA 4. All legs one league, distinct games, spreads/totals only. Payout by legs that count (stake included, floored):
+
+| Legs | NFL | NBA |
+|---|---|---|
+| 2 | -120 | +130 |
+| 3 | +150 | +260 |
+| 4 | +240 | +500 |
+| 5 | +360 | +850 |
+| 6 | +520 | +1400 |
+
+Settle: any loss loses. Pushed/void legs drop out and the bet pays the tier for the winners left; with fewer than two winners left the stake is refunded (`push`, or `void` if every leg was void). Legs are graded at their teased lines.
+
+### Round robins
+N selections (3 to 8, distinct games) by k (2 to N-1): C(N,k) parlays, `stakePerBet` each (min 10), total debit stake x C(N,k), atomic. Children are `standard` parlays tied by `bets.group_id`; each settles on its own.
+
+### Futures: "Most wins this month"
+One market per league and book month (current and next shown). Winner: most wins in games starting that month (cancelled games excluded); ties by point differential, then team name. Settles after the month's last game finishes. Price = P(finishing top) with ties split and normalised, x `FUTURES_OVERROUND` (1.20, about 17% vig), probability floor 0.4%, rounded to 5; moves as games finish. Betting closes 7 days before month end. Season wallet only; no parlays, no Close bet.
+
+### Live betting
+Live state: `elapsed`, score, period/clock; score path deterministic from the final score. Live moneyline and total re-priced from score and time left (5 s buckets; 4.5% vig); suspended in the last 5% of the game; spreads and props stay shut. Placement: client sends price and `quotedAt`; rejected if the quote is over 5 s old (`quote_stale`) or the re-derived price/line differ (`odds_changed` / `line_changed`, with the current values). Live bets are singles and settle normally.
+
+### Close bet
+Open `standard` single/parlay (also round robin children, contest bets until the contest ends): `floor(stake x product(won legs' decimal) x product(open legs' decimal x fair prob) x 0.95)`. Fair prob: posted no-vig price pregame, live model in play (clamped 1% to 99%); props in play are unpriced. Unavailable if a leg lost, a leg is unpriced, all legs are decided, or the value is under 1 coin. Ledger `bet_close`; status `closed`. SGPs, teasers, futures cannot be closed. Counts for profit and eligibility; excluded from skill.
+
 ## Not supported yet
 
 | Feature | Status |
 |---|---|
-| Same-game parlays / bet builder | Not supported; blocked by `duplicate_event`. Needs correlation-aware pricing (FEATURES.md) |
-| Live / in-play betting | Not supported; markets suspend at kickoff. Needs a live feed and a bet delay |
-| Teasers, round robins, if-bets | Not supported |
-| Futures | Not supported |
-| Cash out / "Close bet" | Not supported (will be play-money only if built) |
+| If-bets | Not supported |
 | Odds boosts | Not supported (any boost must be free and the same for everyone) |
 | Tail / fade a bet | Not supported |
 | Other leagues, other prop stats (rebounds, receptions) | Not supported; a new stat is one `PropType` entry plus provider output (ADR 0004) |

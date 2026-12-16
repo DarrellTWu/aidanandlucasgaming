@@ -1,4 +1,5 @@
 import { americanToDecimal } from "./odds";
+import { MAX_SGP_LEGS, MIN_SGP_LEGS } from "./tuning";
 import {
   MAX_PARLAY_LEGS,
   MIN_STAKE,
@@ -24,6 +25,17 @@ export type SlipError =
   | { code: "no_legs"; message: string }
   | { code: "too_many_legs"; message: string; max: number }
   | { code: "duplicate_event"; message: string; eventId: string }
+  | { code: "too_few_legs"; message: string; min: number }
+  | { code: "sgp_multiple_events"; message: string }
+  | { code: "duplicate_selection"; message: string }
+  | { code: "contradictory_legs"; message: string }
+  | { code: "redundant_legs"; message: string }
+  | { code: "unknown_player_team"; message: string }
+  | { code: "price_too_short"; message: string }
+  | { code: "teaser_invalid"; message: string }
+  | { code: "round_robin_invalid"; message: string }
+  | { code: "quote_stale"; message: string }
+  | { code: "not_live"; message: string }
   | { code: "event_not_found"; message: string; eventId: string }
   | { code: "event_started"; message: string; eventId: string }
   | { code: "market_unavailable"; message: string; selectionId: string }
@@ -46,6 +58,10 @@ export type SlipError =
 export type SlipValidation = { ok: true } | { ok: false; errors: SlipError[] };
 
 export interface SlipInput {
+  /** "sgp": legs may share an event (all of them must; checked by the SGP rules); default "standard" */
+  mode?: "standard" | "sgp";
+  /** In-play bet: every event must be live (not scheduled); the board's stored prices are not used for the price check. */
+  live?: boolean;
   stake: number;
   balance: number;
   legs: BetLegInput[];
@@ -60,6 +76,8 @@ export interface SlipInput {
 
 export function validateSlip(input: SlipInput): SlipValidation {
   const { stake, balance, legs, now, events, markets } = input;
+  const sgp = input.mode === "sgp";
+  const maxLegs = sgp ? MAX_SGP_LEGS : MAX_PARLAY_LEGS;
   const errors: SlipError[] = [];
 
   if (!Number.isInteger(stake)) {
@@ -72,11 +90,13 @@ export function validateSlip(input: SlipInput): SlipValidation {
   }
 
   if (legs.length === 0) errors.push({ code: "no_legs", message: "Add at least one selection." });
-  if (legs.length > MAX_PARLAY_LEGS)
+  if (sgp && legs.length > 0 && legs.length < MIN_SGP_LEGS)
+    errors.push({ code: "too_few_legs", message: `A same-game parlay needs at least ${MIN_SGP_LEGS} legs.`, min: MIN_SGP_LEGS });
+  if (legs.length > maxLegs)
     errors.push({
       code: "too_many_legs",
-      message: `A slip can have at most ${MAX_PARLAY_LEGS} legs.`,
-      max: MAX_PARLAY_LEGS,
+      message: `A slip can have at most ${maxLegs} legs.`,
+      max: maxLegs,
     });
 
   const selectionIndex = new Map<string, { selection: Selection; market: Market }>();
@@ -88,7 +108,7 @@ export function validateSlip(input: SlipInput): SlipValidation {
   const startedReported = new Set<string>();
 
   for (const leg of legs) {
-    if (seenEvents.has(leg.eventId)) {
+    if (!sgp && seenEvents.has(leg.eventId)) {
       if (!dupReported.has(leg.eventId)) {
         dupReported.add(leg.eventId);
         errors.push({
@@ -103,6 +123,11 @@ export function validateSlip(input: SlipInput): SlipValidation {
     const event = events.get(leg.eventId);
     if (!event) {
       errors.push({ code: "event_not_found", message: "Event not found.", eventId: leg.eventId });
+    } else if (input.live) {
+      if ((event.status !== "live" || event.startsAt.getTime() > now.getTime()) && !startedReported.has(leg.eventId)) {
+        startedReported.add(leg.eventId);
+        errors.push({ code: "not_live", message: `${event.awayTeam} @ ${event.homeTeam} is not in play.` });
+      }
     } else if (
       (event.status !== "scheduled" || event.startsAt.getTime() <= now.getTime()) &&
       !startedReported.has(leg.eventId)

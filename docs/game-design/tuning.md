@@ -47,7 +47,7 @@ How to read it:
 
 | Knob | Current value | Location | Affects | Rationale | Signal to change | Mid-season risk |
 |---|---|---|---|---|---|---|
-| One selection per event | Enforced (no SGP) | `duplicate_event` in `validateSlip`, `slip.ts` | Parlay construction; props + line on same game blocked | Correlation not priced yet | Demand for SGP once pricing exists | Low |
+| One selection per event | Enforced for normal parlays; SGP mode (`mode: "sgp"`) lifts it for one game | `duplicate_event` in `validateSlip`, `slip.ts` | Parlay construction; props + line on same game blocked outside SGPs | Correlation priced only in SGP mode (ADR 0008) | Exploits found in SGP pricing | Low |
 | Odds / line tolerance on slip | Exact match required | `validateSlip` (`odds_changed`, `line_changed`) | Slip rejections on drift | Simplicity | Many rejections right at drift boundaries (every 6 h) | Low |
 | Tie / push rules | Moneyline tie = push; spread/total/prop exactly on line = push | `gradeLeg` in `packages/core/src/grading.ts` | Settlement | Standard | n/a | Medium (changes outcomes of open bets) |
 | Void on missing player stats | Void if player or stat missing | `gradeLeg` | Prop refunds | ADR 0004 | Many DNP voids | Medium |
@@ -183,6 +183,35 @@ Mid-season risk for all rate limits: Low.
 | Prop Star | 3 prop legs | `PROP_STAR_LEGS` in `tuning.ts` | Badge | | | Low |
 | Badge definitions (ids, names, tiers) | 12 badges | `ACHIEVEMENTS` in `achievements.ts` | Recognition | | | Low |
 | Share open picks | Default off, opt-in | `user.share_open_picks` default in `schema.ts` | Privacy | PRINCIPLES | | n/a |
+
+## 12. Advanced bet types (ADR 0008; see [betting.md](betting.md))
+
+| Knob | Current value | Location | Affects | Rationale | Signal to change | Mid-season risk |
+|---|---|---|---|---|---|---|
+| SGP legs | min 2, max 6 | `MIN_SGP_LEGS`, `MAX_SGP_LEGS` in `packages/core/src/tuning.ts` (zod `sgpSlipSchema`) | Longest SGP | Correlation error compounds with legs | SGP payouts exploited at 5-6 legs | Low (placement only) |
+| SGP extra margin | 5% off the final decimal | `SGP_EXTRA_MARGIN` (`tuning.ts`) | SGP expected return (on top of leg vig and correlation) | Cover model error in the closed form | Realized SGP ROI above plain parlays | Low |
+| SGP minimum price | 1.05 decimal | `SGP_MIN_DECIMAL` | Rejects combinations that are nearly certain | Avoids coin-printing combos | Many `price_too_short` refusals | Low |
+| SGP latent model | NBA margin/total SD 12 / 17; NFL 13.5 / 10 | `SGP_MODEL` (`tuning.ts`); must equal the feed's `marginSd`/`totalSd` in `packages/odds/src/simulated.ts` (test enforces) | Correlation between ML/spread/total/props | Derived from the simulated result model | Provider model changes (or a real provider replaces it): recompute | Low |
+| Prop vs team-score correlation | points 0.325, pass_yds 0.73, rush_yds 0.47 | `SGP_PROP_SCORE_CORR` | How strongly own-team legs and props correlate | Derived from stat sensitivity vs noise in `simulated.ts` (`scoreElasticity`, `noiseSd`) | New prop stat added: needs a value (TypeScript forces it) | Low |
+| Negative correlation reward | none (factor floored at 1) | `sgpPrice` in `packages/core/src/sgp.ts` | Middles (ML + opposite underdog spread) price as plain parlays | Conservative; avoids boosting a rare combo off an approximate model | Players ask for middle pricing | Low |
+| Forbidden SGP pairs | both sides, duplicates, ML+spread same side, ML+opposite spread that lays points | `sgpPairIssue` (`sgp.ts`) | Which combos are legal | Logical implication / impossibility | New market types | Low |
+| Teaser legs | 2 to 6 | `MIN_TEASER_LEGS`, `MAX_TEASER_LEGS` (`tuning.ts`; zod `teaserSlipSchema`) | Teaser size | Matches table | n/a | Low |
+| Teaser points | NFL 6, NBA 4 | `TEASER_POINTS` | Line moved in the bettor's favour | Industry standard | Teaser ROI above target | Medium (open teasers keep their stored teased lines) |
+| Teaser payout table | NFL -120/+150/+240/+360/+520; NBA +130/+260/+500/+850/+1400 for 2..6 legs | `TEASER_PAYOUT_AMERICAN` | Teaser expected return; calibrated so even the best-case leg type is below 1.0 EV | Simulated results have no key numbers; table is priced to the normal model | Realized teaser ROI > -3% | Medium (stored `potentialPayout` for open bets; pushes re-tier from the CURRENT table at settlement) |
+| Round robin selections | 3 to 8 (k from 2 to N-1; max 70 parlays) | `RR_MIN_SELECTIONS`, `RR_MAX_SELECTIONS` (`tuning.ts`; zod `roundRobinSchema`) | Size of a round robin | Bound the number of bets per action | Players want bigger groups | Low |
+| Futures overround | 1.20 | `FUTURES_OVERROUND` (`tuning.ts`) | Futures vig (about 17% of fair value) | Futures are priced with heavy margin elsewhere | Futures ROI above target | Medium (applies at the next price sync; open bets keep their price) |
+| Futures probability floor | 0.004 | `FUTURES_MIN_PROB` | Longest futures price (about +20,700 after vig, rounded) | Avoid absurd odds | n/a | Low |
+| Futures betting window | closes 7 days before month end | `FUTURES_CLOSE_DAYS_BEFORE_END` | When a monthly futures market stops taking bets and freezes | Late bets know the month is nearly decided | n/a | Low |
+| Futures winner tie-break | most wins, then point differential, then team name | `futuresWinner` in `packages/odds/src/simulated.ts` — **NOT CENTRALIZED** | Settlement of ties | Deterministic | n/a | Medium |
+| Futures price model | Poisson-binomial wins, independent teams, ties split, normalised | `mostWinsProbabilities` in `simulated.ts` — **NOT CENTRALIZED** | Futures odds | Closed-form and cheap | Prices inconsistent with simulated outcomes | Low |
+| Live quote max age | 5,000 ms | `LIVE_MAX_QUOTE_AGE_MS` (`tuning.ts`) | How stale a client price can be at placement | Server-side bet delay (ADR 0008) | Many `quote_stale` on slow clients | Low |
+| Live price bucket / suspend point | 5 s buckets; markets suspend after 95% of the game | `LIVE_PRICE_BUCKET_MS`, `LIVE_SUSPEND_ELAPSED` in `simulated.ts` — **NOT CENTRALIZED** | How often live prices change; end-of-game exposure | Reproducible quotes; avoids garbage-time exploits | n/a | Low |
+| Live scoring path | 48 steps (NBA), 60 (NFL); weights 0.25-1.25 | `LIVE_STEPS` in `simulated.ts` — **NOT CENTRALIZED** | How scores progress in play | Deterministic, ends on the final score | n/a | Low |
+| Live price model and vig | remaining margin ~ N(expected x r, sd x sqrt(r)), vig 4.5% (`BOOK_OVERROUND`), probability clamp 2% to 98% (ML) / 3% to 97% (total) | `liveMoneyline`, `liveTotal` in `simulated.ts` — **NOT CENTRALIZED** | Live price quality | Same overround as pregame ML | Live ROI far from -4.5% | Low |
+| Live markets offered | moneyline and total only | `LIVE_MARKET_TYPES` (`live.ts`); spreads/props stay suspended | What can be bet in play | Spread/props need richer state | Demand for live spreads | Low |
+| Close bet margin | 5% | `CLOSE_MARGIN` (`tuning.ts`) | Cost of closing early; discourages closing at fair value | Play money; mirrors typical margin | Players close nearly every bet or never | Low |
+| Close fair-probability clamp | [0.01, 0.99] | `CLOSE_PROB_MIN`, `CLOSE_PROB_MAX` | Value of near-certain/near-dead legs | Avoid zero/full values | n/a | Low |
+| Close eligibility | open `standard` singles/parlays; not SGP, teaser, future; contest bets until the contest ends; props unpriced in play | `quoteCloseBet` in `apps/web/src/server/bet-services.ts` — **NOT CENTRALIZED** | Which bets can be closed | Fair value is only defined per independent leg | n/a | Low |
 
 ## 9. Not tunable today (hardcoded rules, listed for completeness)
 

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { CONTEST_BANKROLL, ELO_START } from "@alg/core";
-import type { ActivityKind, League, MarketType, PlayerStatLine, PropType, ReactionKind, ReactionTarget, SelectionSide } from "@alg/core";
+import type { ActivityKind, BetKind, League, MarketType, PlayerStatLine, PropType, ReactionKind, ReactionTarget, SelectionSide } from "@alg/core";
 import {
   type AnyPgColumn,
   bigint,
@@ -97,13 +97,14 @@ export const ledgerKindEnum = pgEnum("ledger_kind", [
   "bet_refund",
   "daily_topup",
   "contest_grant",
+  "bet_close",
 ]);
 export const eventStatusEnum = pgEnum("event_status", ["scheduled", "live", "final", "cancelled"]);
 export const leagueEnum = pgEnum("league", ["NFL", "NBA"]);
 export const marketTypeEnum = pgEnum("market_type", ["moneyline", "spread", "total", "player_prop"]);
 export const marketStatusEnum = pgEnum("market_status", ["open", "suspended", "settled"]);
 export const sideEnum = pgEnum("selection_side", ["home", "away", "over", "under"]);
-export const betStatusEnum = pgEnum("bet_status", ["open", "won", "lost", "push", "void"]);
+export const betStatusEnum = pgEnum("bet_status", ["open", "won", "lost", "push", "void", "closed"]);
 export const contestKindEnum = pgEnum("contest_kind", ["duel", "tournament"]);
 export const contestVisibilityEnum = pgEnum("contest_visibility", ["public", "group", "invite"]);
 export const contestStatusEnum = pgEnum("contest_status", ["pending", "open", "live", "final", "cancelled"]);
@@ -195,6 +196,10 @@ export const markets = pgTable(
     /** player_prop markets only (see docs/adr/0004-player-props.md) */
     propType: text("prop_type").$type<PropType>(),
     playerName: text("player_name"),
+    /** In-play market (ADR 0008): its stored prices are only a display snapshot; bets are re-priced server-side. */
+    live: boolean("live").notNull().default(false),
+    /** player_prop markets only: 'home' | 'away' (same-game-parlay correlation) */
+    playerTeam: text("player_team").$type<"home" | "away">(),
   },
   (t) => [
     // One game-line market per type per event; many prop markets, one per (stat, player).
@@ -245,8 +250,15 @@ export const bets = pgTable(
     /** Set when this bet copies (tail) or bets against (fade) another player's bet. */
     tailedFromBetId: text("tailed_from_bet_id").references((): AnyPgColumn => bets.id, { onDelete: "set null" }),
     tailMode: tailModeEnum("tail_mode"),
+    /** standard | sgp | teaser | future (ADR 0008) */
+    kind: text("kind").$type<BetKind>().notNull().default("standard"),
+    /** Round robin this bet is one parlay of (bet_groups.id); null otherwise. */
+    groupId: text("group_id").references((): AnyPgColumn => betGroups.id),
+    /** Placed in play at a re-derived live price. */
+    isLive: boolean("is_live").notNull().default(false),
   },
   (t) => [
+    index("bets_group_idx").on(t.groupId),
     index("bets_tailed_from_idx").on(t.tailedFromBetId),
     index("bets_user_season_idx").on(t.userId, t.seasonId),
     index("bets_status_idx").on(t.status),
@@ -254,6 +266,25 @@ export const bets = pgTable(
     index("bets_contest_idx").on(t.contestId),
     check("bets_stake_pos", sql`${t.stake} > 0`),
   ],
+);
+
+/** A round robin: N selections played as every k-leg parlay; the parlays are ordinary bets pointing here. */
+export const betGroups = pgTable(
+  "bet_groups",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id),
+    kind: text("kind").$type<"round_robin">().notNull().default("round_robin"),
+    contestId: text("contest_id").references((): AnyPgColumn => contests.id),
+    /** selections in the round robin, legs per parlay, and the stake on each parlay */
+    selectionCount: integer("selection_count").notNull(),
+    legsPerParlay: integer("legs_per_parlay").notNull(),
+    stakePerBet: bigint("stake_per_bet", { mode: "number" }).notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("bet_groups_user_idx").on(t.userId)],
 );
 
 export const betLegs = pgTable(
@@ -282,6 +313,61 @@ export const betLegs = pgTable(
   },
   (t) => [index("bet_legs_event_idx").on(t.eventId), index("bet_legs_bet_idx").on(t.betId)],
 );
+
+// ---------------------------------------------------------------------------
+// Futures (ADR 0008)
+// ---------------------------------------------------------------------------
+
+export const futuresStatusEnum = pgEnum("futures_status", ["open", "closed", "settled"]);
+
+/** "Most wins this month" for one league and book month. Not tied to a single event. */
+export const futuresMarkets = pgTable(
+  "futures_markets",
+  {
+    id: text("id").primaryKey(),
+    league: leagueEnum("league").notNull(),
+    /** 'YYYY-MM' */
+    periodKey: text("period_key").notNull(),
+    title: text("title").notNull(),
+    status: futuresStatusEnum("status").notNull().default("open"),
+    closesAt: ts("closes_at").notNull(),
+    endsAt: ts("ends_at").notNull(),
+    winnerSelectionId: text("winner_selection_id"),
+    settledAt: ts("settled_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("futures_markets_league_period_uq").on(t.league, t.periodKey)],
+);
+
+export const futuresSelections = pgTable(
+  "futures_selections",
+  {
+    id: text("id").primaryKey(),
+    marketId: text("market_id")
+      .notNull()
+      .references(() => futuresMarkets.id, { onDelete: "cascade" }),
+    team: text("team").notNull(),
+    americanOdds: integer("american_odds").notNull(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("futures_selections_market_idx").on(t.marketId)],
+);
+
+/** The pick of a futures bet (bets.kind = 'future'); exactly one row per such bet. */
+export const betFutures = pgTable("bet_futures", {
+  betId: text("bet_id")
+    .primaryKey()
+    .references(() => bets.id, { onDelete: "cascade" }),
+  marketId: text("market_id")
+    .notNull()
+    .references(() => futuresMarkets.id),
+  selectionId: text("selection_id")
+    .notNull()
+    .references(() => futuresSelections.id),
+  team: text("team").notNull(),
+  americanOdds: integer("american_odds").notNull(),
+  result: legResultEnum("result"),
+});
 
 // ---------------------------------------------------------------------------
 // Groups (private leagues)

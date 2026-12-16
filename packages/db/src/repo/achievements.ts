@@ -42,7 +42,7 @@ export async function listSettledSeasonBetsWithLegs(db: Db, userId: string, seas
       and(
         eq(bets.userId, userId),
         sql`${bets.contestId} is null`,
-        sql`${bets.status} <> 'open'`,
+        sql`${bets.status} not in ('open', 'closed')`,
         seasonId ? eq(bets.seasonId, seasonId) : undefined,
       ),
     )

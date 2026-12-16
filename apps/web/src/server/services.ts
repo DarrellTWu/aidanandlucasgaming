@@ -9,13 +9,14 @@ import {
   noVigProbabilities,
   potentialPayout,
   seasonIdFor,
-  settleBet as coreSettleBet,
+  settleBetOfKind,
   validateSlip,
   type BetLegInput,
   type LegResult,
   type Market,
   type SlipError,
   type SportEvent,
+  type BetKind,
 } from "@alg/core";
 import {
   InsufficientBalanceError,
@@ -39,6 +40,7 @@ import {
 } from "@alg/db";
 import type { OddsProvider } from "@alg/odds";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { settleFutures, syncFutures } from "./futures-services";
 import { slipSchema } from "../lib/schemas";
 import {
   grantAchievementsFor,
@@ -108,6 +110,7 @@ export async function settleOpenBets(db: Db, provider: OddsProvider, now: Date):
   let settled = 0;
   const settledInfo: SettledBetInfo[] = [];
   for (const bet of open) {
+    if (bet.kind === "future" || bet.legs.length === 0) continue; // futures settle through their market
     const results: { legId: string; result: LegResult }[] = [];
     let complete = true;
     for (const leg of bet.legs) {
@@ -135,19 +138,22 @@ export async function settleOpenBets(db: Db, provider: OddsProvider, now: Date):
     }
     if (!complete) continue;
 
-    const outcome = coreSettleBet(
-      bet.stake,
-      bet.legs.map((l) => ({ americanOdds: l.americanOdds, result: results.find((r) => r.legId === l.id)!.result })),
-    );
+    const outcome = settleBetOfKind({
+      kind: bet.kind as BetKind,
+      stake: bet.stake,
+      potentialPayout: bet.potentialPayout,
+      league: freshById.get(bet.legs[0]!.eventId)?.league,
+      results: bet.legs.map((l) => ({ americanOdds: l.americanOdds, result: results.find((r) => r.legId === l.id)!.result })),
+    });
     const done = await dbSettleBet(db, {
       betId: bet.id,
       legResults: results,
-      status: outcome.status as Exclude<typeof outcome.status, "open">,
+      status: outcome.status,
       payout: outcome.payout,
     });
     if (done) {
       settled++;
-      settledInfo.push({ bet, status: outcome.status as SettledBetInfo["status"], payout: outcome.payout });
+      settledInfo.push({ bet, status: outcome.status, payout: outcome.payout });
     }
   }
   if (settledInfo.length > 0) {
@@ -189,6 +195,111 @@ const fail = (errors: SlipError[]): PlaceBetResult => ({
 
 /** Contest-level refusals (not a slip problem): carried as `code` instead of a SlipError. */
 const failContest = (code: string, message: string): PlaceBetResult => ({ ok: false, errors: [], message, code });
+
+export type SlipContextEntry = Awaited<ReturnType<typeof getSelectionsWithContext>>[number];
+
+export type SlipContext =
+  | {
+      ok: true;
+      contexts: SlipContextEntry[];
+      ctxById: Map<string, SlipContextEntry>;
+      markets: Map<string, Market>;
+      events: Map<string, SportEvent>;
+      /** the legs as stored (event/market/side derived from the selection, price from the client) */
+      legs: BetLegInput[];
+    }
+  | { ok: false; errors: SlipError[] };
+
+/**
+ * Loads everything validateSlip needs for a set of requested legs. The event a leg belongs to is derived
+ * from the stored selection, never from the client; a client eventId that disagrees is rejected (it could
+ * otherwise dodge the one-per-event and started checks).
+ */
+export async function loadSlipContext(db: Db, reqLegs: SlipLegRequest[]): Promise<SlipContext> {
+  const contexts = await getSelectionsWithContext(db, reqLegs.map((l) => l.selectionId));
+  const ctxById = new Map(contexts.map((c) => [c.selection.id, c]));
+
+  // Load every selection of each touched market (needed for no-vig probabilities).
+  const marketIds = [...new Set(contexts.map((c) => c.market.id))];
+  const allSelections = marketIds.length
+    ? await db.select().from(schema.selections).where(inArray(schema.selections.marketId, marketIds))
+    : [];
+
+  const markets = new Map<string, Market>();
+  for (const c of contexts) {
+    if (markets.has(c.market.id)) continue;
+    markets.set(c.market.id, {
+      id: c.market.id,
+      eventId: c.market.eventId,
+      type: c.market.type,
+      status: c.market.status,
+      propType: c.market.propType,
+      playerName: c.market.playerName,
+      live: c.market.live,
+      playerTeam: c.market.playerTeam,
+      selections: allSelections
+        .filter((s) => s.marketId === c.market.id)
+        .map((s) => ({ id: s.id, marketId: s.marketId, side: s.side, americanOdds: s.americanOdds, line: s.line })),
+    });
+  }
+  const events = new Map<string, SportEvent>();
+  for (const c of contexts) events.set(c.event.id, toSportEvent(c.event));
+
+  const mismatched = reqLegs.filter((l) => {
+    const ctx = ctxById.get(l.selectionId);
+    return ctx !== undefined && ctx.event.id !== l.eventId;
+  });
+  if (mismatched.length > 0) {
+    return {
+      ok: false,
+      errors: mismatched.map((l) => ({ code: "selection_not_found" as const, message: "Selection not found.", selectionId: l.selectionId })),
+    };
+  }
+
+  const legs: BetLegInput[] = reqLegs.map((l) => {
+    const ctx = ctxById.get(l.selectionId);
+    return {
+      selectionId: l.selectionId,
+      eventId: ctx?.event.id ?? l.eventId,
+      marketType: ctx?.market.type ?? "moneyline",
+      side: ctx?.selection.side ?? "home",
+      americanOdds: l.americanOdds,
+      line: l.line,
+      propType: ctx?.market.propType ?? null,
+      playerName: ctx?.market.playerName ?? null,
+    };
+  });
+  return { ok: true, contexts, ctxById, markets, events, legs };
+}
+
+/** The wallet a bet is placed from: the season wallet, or the contest wallet after the contest checks. */
+export async function resolveBetWallet(
+  db: Db,
+  userId: string,
+  contestId: string | null,
+  contexts: { event: { league: "NFL" | "NBA"; startsAt: Date } }[],
+  now: Date,
+): Promise<{ ok: true; wallet: { balance: number } } | { ok: false; result: PlaceBetResult }> {
+  if (contestId) {
+    const contest = await getContest(db, contestId);
+    const entry = contest ? await getContestEntry(db, contestId, userId) : null;
+    if (!contest) return { ok: false, result: failContest("contest_not_found", "That contest does not exist.") };
+    if (!entry) return { ok: false, result: failContest("not_entered", "Enter this contest before betting in it.") };
+    const refusal = contestBetError(
+      contest,
+      contexts.map((c) => ({ league: c.event.league, startsAt: c.event.startsAt })),
+      now,
+    );
+    if (refusal) return { ok: false, result: failContest(refusal.code, refusal.message) };
+    const [w] = await db.select().from(schema.wallets).where(eq(schema.wallets.id, entry.walletId));
+    return { ok: true, wallet: w! };
+  }
+  return { ok: true, wallet: await getWalletForDay(db, userId, seasonIdFor(now), dayIdFor(now)) };
+}
+
+/** Structured failure for slip validation errors (shared by every bet-placement service). */
+export const failSlip = (errors: SlipError[]): PlaceBetResult => fail(errors);
+export const failWith = failContest;
 
 /** Maps a malformed slip to the closest structured SlipErrors (the schema itself carries no codes). */
 function slipIssues(slip: SlipRequest): SlipError[] {
@@ -237,74 +348,13 @@ export async function placeBetForUser(
     originalOwnerId = check.originalOwnerId;
   }
 
-  const contexts = await getSelectionsWithContext(db, slip.legs.map((l) => l.selectionId));
-  const ctxById = new Map(contexts.map((c) => [c.selection.id, c]));
+  const loaded = await loadSlipContext(db, slip.legs);
+  if (!loaded.ok) return fail(loaded.errors);
+  const { contexts, ctxById, markets, events, legs } = loaded;
 
-  // Load every selection of each touched market (needed for no-vig probabilities).
-  const marketIds = [...new Set(contexts.map((c) => c.market.id))];
-  const allSelections = marketIds.length
-    ? await db.select().from(schema.selections).where(inArray(schema.selections.marketId, marketIds))
-    : [];
-
-  const markets = new Map<string, Market>();
-  for (const c of contexts) {
-    if (markets.has(c.market.id)) continue;
-    markets.set(c.market.id, {
-      id: c.market.id,
-      eventId: c.market.eventId,
-      type: c.market.type,
-      status: c.market.status,
-      propType: c.market.propType,
-      playerName: c.market.playerName,
-      selections: allSelections
-        .filter((s) => s.marketId === c.market.id)
-        .map((s) => ({ id: s.id, marketId: s.marketId, side: s.side, americanOdds: s.americanOdds, line: s.line })),
-    });
-  }
-  const events = new Map<string, SportEvent>();
-  for (const c of contexts) events.set(c.event.id, toSportEvent(c.event));
-
-  // The event a leg belongs to is derived from the stored selection, never from the client. A client
-  // eventId that disagrees is rejected (otherwise it could dodge the one-per-event and started checks).
-  const mismatched = slip.legs.filter((l) => {
-    const ctx = ctxById.get(l.selectionId);
-    return ctx !== undefined && ctx.event.id !== l.eventId;
-  });
-  if (mismatched.length > 0) {
-    return fail(mismatched.map((l) => ({ code: "selection_not_found" as const, message: "Selection not found.", selectionId: l.selectionId })));
-  }
-
-  const legs: BetLegInput[] = slip.legs.map((l) => {
-    const ctx = ctxById.get(l.selectionId);
-    return {
-      selectionId: l.selectionId,
-      eventId: ctx?.event.id ?? l.eventId,
-      marketType: ctx?.market.type ?? "moneyline",
-      side: ctx?.selection.side ?? "home",
-      americanOdds: l.americanOdds,
-      line: l.line,
-      propType: ctx?.market.propType ?? null,
-      playerName: ctx?.market.playerName ?? null,
-    };
-  });
-
-  let wallet: { balance: number };
-  if (contestId) {
-    const contest = await getContest(db, contestId);
-    const entry = contest ? await getContestEntry(db, contestId, userId) : null;
-    if (!contest) return failContest("contest_not_found", "That contest does not exist.");
-    if (!entry) return failContest("not_entered", "Enter this contest before betting in it.");
-    const refusal = contestBetError(
-      contest,
-      contexts.map((c) => ({ league: c.event.league, startsAt: c.event.startsAt })),
-      now,
-    );
-    if (refusal) return failContest(refusal.code, refusal.message);
-    const [w] = await db.select().from(schema.wallets).where(eq(schema.wallets.id, entry.walletId));
-    wallet = w!;
-  } else {
-    wallet = await getWalletForDay(db, userId, seasonId, dayId);
-  }
+  const walletRes = await resolveBetWallet(db, userId, contestId, contexts, now);
+  if (!walletRes.ok) return walletRes.result;
+  const wallet = walletRes.wallet;
   const validation = validateSlip({ stake: slip.stake, balance: wallet.balance, legs, now, events, markets });
   if (!validation.ok) return fail(validation.errors);
 
@@ -452,7 +502,9 @@ export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
       await syncOdds(db, provider, now);
       lastSync.set(db, now.getTime());
     }
+    await syncFutures(db, provider, now);
     await settleOpenBets(db, provider, now);
+    await settleFutures(db, provider, now);
     await ensureSystemTournaments(db, now);
     const ticked = await tickContests(db, now);
     for (const id of ticked.finalizedIds) {

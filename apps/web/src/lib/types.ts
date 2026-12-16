@@ -35,7 +35,8 @@ export interface BetView {
   stake: number;
   /** Combined decimal odds locked at placement */
   potentialPayout: number;
-  status: "open" | "won" | "lost" | "push" | "void";
+  /** "closed" = settled early via Close bet (ADR 0008) */
+  status: "open" | "won" | "lost" | "push" | "void" | "closed";
   /** Coins returned when settled (0 for a loss) */
   payout: number | null;
   legs: BetLegView[];

@@ -1,3 +1,4 @@
+import type { League, PropType } from "./types";
 // Centralized game tunables (numeric parameters). Changing a value here is a game-design change:
 // update docs/game-design/tuning.md and CHANGELOG.md in the same change (see root CLAUDE.md).
 // Economy and betting constants (SEASON_START_BANKROLL, DAILY_ALLOWANCE, MIN_STAKE, MAX_PARLAY_LEGS,
@@ -82,3 +83,61 @@ export const TASTEMAKER_TAILERS = 5;
 export const PODIUM_MIN_ENTRANTS = 4;
 /** Prop Star: all-prop parlay legs needed. */
 export const PROP_STAR_LEGS = 3;
+
+// --- Advanced bet types (ADR 0008) -----------------------------------------------------------
+
+/** Same-game parlay: leg limits (all legs on one game). */
+export const MIN_SGP_LEGS = 2;
+export const MAX_SGP_LEGS = 6;
+/** Extra house margin on every SGP: final decimal price is multiplied by (1 - this). */
+export const SGP_EXTRA_MARGIN = 0.05;
+/** An SGP whose adjusted decimal price is below this is refused (`price_too_short`). */
+export const SGP_MIN_DECIMAL = 1.05;
+/**
+ * Latent model behind SGP correlation, mirroring the simulated feed (packages/odds/src/simulated.ts):
+ * final margin and final total are independent normals with these SDs. Keep in sync with the feed
+ * (a test in packages/odds asserts it).
+ */
+export const SGP_MODEL: Readonly<Record<League, { marginSd: number; totalSd: number }>> = {
+  NBA: { marginSd: 12, totalSd: 17 },
+  NFL: { marginSd: 13.5, totalSd: 10 },
+};
+/**
+ * Correlation between a player's final stat and his own team's final score, per stat. Derived from
+ * the simulated model (stat sensitivity to team score vs. individual noise); see betting.md.
+ */
+export const SGP_PROP_SCORE_CORR: Readonly<Record<PropType, number>> = {
+  points: 0.325,
+  pass_yds: 0.73,
+  rush_yds: 0.47,
+};
+
+/** Teasers: legs allowed, and points each line moves in the bettor's favour. */
+export const MIN_TEASER_LEGS = 2;
+export const MAX_TEASER_LEGS = 6;
+export const TEASER_POINTS: Readonly<Record<League, number>> = { NFL: 6, NBA: 4 };
+/**
+ * Fixed teaser payout, American odds by number of legs that count (pushed legs drop out and the bet
+ * pays the shorter tier). All legs of a teaser must be in one league.
+ */
+export const TEASER_PAYOUT_AMERICAN: Readonly<Record<League, Readonly<Record<number, number>>>> = {
+  NFL: { 2: -120, 3: 150, 4: 240, 5: 360, 6: 520 },
+  NBA: { 2: 130, 3: 260, 4: 500, 5: 850, 6: 1400 },
+};
+
+/** Round robins: selections allowed. `k` (legs per parlay) runs from 2 to N-1. */
+export const RR_MIN_SELECTIONS = 3;
+export const RR_MAX_SELECTIONS = 8;
+
+/** Futures ("Most wins this month"): book overround, probability floor, and when betting closes. */
+export const FUTURES_OVERROUND = 1.2;
+export const FUTURES_MIN_PROB = 0.004;
+export const FUTURES_CLOSE_DAYS_BEFORE_END = 7;
+
+/** Live betting: the client's price quote may be at most this old when the bet arrives. */
+export const LIVE_MAX_QUOTE_AGE_MS = 5_000;
+
+/** Close bet: house margin taken off the fair value, and the probability clamp used for open legs. */
+export const CLOSE_MARGIN = 0.05;
+export const CLOSE_PROB_MIN = 0.01;
+export const CLOSE_PROB_MAX = 0.99;
