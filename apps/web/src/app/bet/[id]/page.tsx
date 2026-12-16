@@ -54,11 +54,15 @@ export default async function BetPage({ params }: Props) {
           &apos;s bet
         </h1>
         {shared.bet.status === "open" && (
-          <p className="mt-1 text-sm text-muted">Only you can see this while it&apos;s open. It becomes public once it settles.</p>
+          <p className="mt-1 text-sm text-muted">
+            {shared.isOwner
+              ? "Only you (and group members, if you turned on sharing in your profile) can see this while it's open. It becomes public once it settles."
+              : `${shared.bettorName} shared this open pick with their groups. It becomes public once it settles.`}
+          </p>
         )}
       </header>
       <ul>
-        <BetCard bet={shared.bet} />
+        <BetCard bet={shared.bet} bettorName={shared.bettorName} signedIn={shared.signedIn} />
       </ul>
       <p className="text-xs text-muted">Play money only. Coins have no cash value.</p>
     </div>

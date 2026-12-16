@@ -7,3 +7,5 @@ export * from "./leaderboard";
 export * from "./props";
 export * from "./contests";
 export * from "./pools";
+export * from "./social";
+export * from "./achievements";

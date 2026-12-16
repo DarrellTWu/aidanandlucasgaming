@@ -36,6 +36,13 @@
       "when": 1797415145613,
       "tag": "0004_pools",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797415999380,
+      "tag": "0005_social_loops",
+      "breakpoints": true
     }
   ]
 }

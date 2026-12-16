@@ -18,7 +18,7 @@ export function BetSlip({
   seasonBalance: number | null;
 }) {
   const router = useRouter();
-  const { selections, stake, setStake, remove, clear, wallets, target, setTarget, activeContest } = useSlip();
+  const { selections, stake, setStake, remove, clear, wallets, target, setTarget, activeContest, origin, clearOrigin } = useSlip();
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -38,6 +38,8 @@ export function BetSlip({
     startTransition(async () => {
       const res = await placeBetAction({
         contestId: betTarget,
+        tailedFromBetId: !betTarget && origin ? origin.betId : null,
+        tailMode: !betTarget && origin ? origin.mode : null,
         stake: stakeNum,
         legs: selections.map((s) => ({
           selectionId: s.selectionId,
@@ -57,6 +59,8 @@ export function BetSlip({
       } else {
         setMessage({ kind: "error", text: res.error });
         if (res.code === "odds_changed") router.refresh();
+        // The pick is no longer tailable (unshared, started, edited): keep the legs as a normal bet.
+        if (res.code === "tail_invalid") clearOrigin();
       }
     });
   }
@@ -86,6 +90,12 @@ export function BetSlip({
         </div>
       </div>
 
+
+      {origin && selections.length > 0 && (
+        <p className="border-b border-line bg-accent/10 px-4 py-2 text-xs text-accent" data-testid="slip-origin">
+          {origin.mode === "tail" ? "Tailing" : "Fading"} {origin.bettorName}. Priced at the current odds; you pick the stake.
+        </p>
+      )}
 
       {signedIn && (
         <div className="border-b border-line px-4 py-3">

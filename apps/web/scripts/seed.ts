@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { createDb, migrate, schema, type Db } from "@alg/db";
+import { createDb, createGroup, followUser, joinGroupByCode, listUpcomingEvents, migrate, schema, setShareOpenPicks, type Db } from "@alg/db";
 import { SimulatedOddsProvider } from "@alg/odds";
 import { dayIdFor, seasonIdFor } from "@alg/core";
 import { placeBetForUser, settleOpenBets, syncOdds, type SlipLegRequest } from "../src/server/services";
@@ -144,6 +144,39 @@ async function createDemoUsers(db: Db, now: Date): Promise<{ created: string[]; 
   return { created: toCreate, skipped: DEMO_NAMES.filter((n) => taken.has(n)) };
 }
 
+/**
+ * A demo circle so the social loops have something to show: one group, follows, and two players
+ * who share their open picks (with a couple of open bets on upcoming games). Idempotent.
+ */
+async function seedSocial(db: Db, now: Date) {
+  const names = DEMO_NAMES.slice(0, 8);
+  const rows = await db.select({ id: schema.user.id, displayName: schema.user.displayName }).from(schema.user).where(inArray(schema.user.displayName, names));
+  const byName = new Map(rows.map((r) => [r.displayName, r.id]));
+  const owner = byName.get(names[0]!);
+  if (!owner) return;
+  const GROUP = "Demo Crew";
+  let [group] = await db.select().from(schema.groups).where(and(eq(schema.groups.name, GROUP), eq(schema.groups.ownerId, owner)));
+  if (!group) group = await createGroup(db, { name: GROUP, ownerId: owner });
+  for (const id of byName.values()) await joinGroupByCode(db, id, group.inviteCode);
+  for (const id of byName.values()) if (id !== owner) await followUser(db, id, owner);
+  await followUser(db, owner, byName.get(names[1]!)!);
+
+  const upcoming = (await listUpcomingEvents(db, { now, limit: 40 })).filter((e) => e.markets.some((m) => m.type === "moneyline"));
+  for (const [i, name] of names.slice(0, 2).entries()) {
+    const id = byName.get(name)!;
+    await setShareOpenPicks(db, id, true);
+    const [open] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.bets).where(and(eq(schema.bets.userId, id), eq(schema.bets.status, "open")));
+    if ((open?.n ?? 0) > 0) continue;
+    const evs = upcoming.slice(i * 3, i * 3 + 2);
+    const legs = evs.map((e) => {
+      const sel = e.markets.find((m) => m.type === "moneyline")!.selections.find((x) => x.side === "home")!;
+      return { selectionId: sel.id, eventId: e.id, americanOdds: sel.americanOdds, line: sel.line };
+    });
+    if (legs.length > 0) await placeBetForUser(db, id, { stake: 200, legs }, now);
+  }
+  console.log(`[seed] social: group "${GROUP}" (${byName.size} members), ${names[0]} and ${names[1]} share open picks`);
+}
+
 async function main() {
   const db = openDatabase();
   const migrationsFolder = process.env.MIGRATIONS_DIR ?? path.resolve(process.cwd(), "../../packages/db/drizzle");
@@ -240,6 +273,8 @@ async function main() {
     `[seed] settled: ${settled} this run; ${counts!.total - counts!.open} of ${counts!.total} bets settled overall, ${counts!.open} still open`,
   );
   console.log(`[seed] season ${seasonIdFor(realNow)} (today ${dayIdFor(realNow)}). Sign in as ${emailFor("SharpShooter22")} / ${PASSWORD}`);
+
+  await seedSocial(db, realNow);
 
   const client = (db as unknown as { $client?: { close?: () => Promise<void> } }).$client;
   await client?.close?.();

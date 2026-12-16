@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import type { League, MarketType, PlayerStatLine, PropType, SelectionSide } from "@alg/core";
+import type { ActivityKind, League, MarketType, PlayerStatLine, PropType, ReactionKind, ReactionTarget, SelectionSide } from "@alg/core";
 import {
   type AnyPgColumn,
   bigint,
@@ -41,6 +41,8 @@ export const user = pgTable("user", {
   referredByUserId: text("referred_by_user_id").references((): AnyPgColumn => user.id, { onDelete: "set null" }),
   /** The group invite code used at sign-up, if any. */
   signupInviteCode: text("signup_invite_code"),
+  /** Opt-in: group co-members may see (and tail / fade) this user's open season bets. Default off. */
+  shareOpenPicks: boolean("share_open_picks").notNull().default(false),
 });
 
 export const session = pgTable("session", {
@@ -107,6 +109,7 @@ export const contestStatusEnum = pgEnum("contest_status", ["pending", "open", "l
 export const poolKindEnum = pgEnum("pool_kind", ["survivor", "pickem", "prop_pickem"]);
 export const poolVisibilityEnum = pgEnum("pool_visibility", ["public", "group"]);
 export const poolStatusEnum = pgEnum("pool_status", ["open", "live", "final", "cancelled"]);
+export const tailModeEnum = pgEnum("tail_mode", ["tail", "fade"]);
 export const legResultEnum = pgEnum("leg_result", ["won", "lost", "push", "void"]);
 
 // ---------------------------------------------------------------------------
@@ -238,8 +241,12 @@ export const bets = pgTable(
     payout: bigint("payout", { mode: "number" }),
     placedAt: ts("placed_at").notNull().defaultNow(),
     settledAt: ts("settled_at"),
+    /** Set when this bet copies (tail) or bets against (fade) another player's bet. */
+    tailedFromBetId: text("tailed_from_bet_id").references((): AnyPgColumn => bets.id, { onDelete: "set null" }),
+    tailMode: tailModeEnum("tail_mode"),
   },
   (t) => [
+    index("bets_tailed_from_idx").on(t.tailedFromBetId),
     index("bets_user_season_idx").on(t.userId, t.seasonId),
     index("bets_status_idx").on(t.status),
     index("bets_wallet_idx").on(t.walletId),
@@ -463,4 +470,74 @@ export const poolPicks = pgTable(
     index("pool_picks_pool_round_idx").on(t.poolId, t.roundKey),
     index("pool_picks_event_idx").on(t.eventId),
   ],
+);
+// Social: follows, activity feed, reactions, achievements
+// ---------------------------------------------------------------------------
+
+export const follows = pgTable(
+  "follows",
+  {
+    followerId: text("follower_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    followeeId: text("followee_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.followerId, t.followeeId] }),
+    index("follows_followee_idx").on(t.followeeId),
+    check("follows_not_self", sql`${t.followerId} <> ${t.followeeId}`),
+  ],
+);
+
+/** Settled-info feed items. `key` makes every write idempotent (e.g. "bet:<id>", "ach:<user>:<id>"). */
+export const activity = pgTable(
+  "activity",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    actorId: text("actor_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<ActivityKind>().notNull(),
+    key: text("key").notNull().unique(),
+    /** Set for group-scoped items (group joins, group tournaments): only that group's members see them. */
+    groupId: text("group_id").references(() => groups.id, { onDelete: "cascade" }),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    occurredAt: ts("occurred_at").notNull(),
+  },
+  (t) => [index("activity_occurred_idx").on(t.occurredAt, t.id), index("activity_actor_idx").on(t.actorId, t.occurredAt)],
+);
+
+/** One reaction per user per item; picking another kind replaces it. */
+export const reactions = pgTable(
+  "reactions",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    targetType: text("target_type").$type<ReactionTarget>().notNull(),
+    targetId: text("target_id").notNull(),
+    kind: text("kind").$type<ReactionKind>().notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.targetType, t.targetId] }),
+    index("reactions_target_idx").on(t.targetType, t.targetId),
+  ],
+);
+
+export const userAchievements = pgTable(
+  "user_achievements",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** An id from core ACHIEVEMENTS */
+    achievementId: text("achievement_id").notNull(),
+    earnedAt: ts("earned_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("user_achievements_uq").on(t.userId, t.achievementId)],
 );

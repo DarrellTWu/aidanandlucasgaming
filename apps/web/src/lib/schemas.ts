@@ -1,7 +1,7 @@
 // Input schemas shared by server actions, route handlers and services. Never trust client input:
 // everything entering the server is parsed here first.
 import { z } from "zod";
-import { MAX_PARLAY_LEGS, POOL_NAME_MAX, PROP_ENTRY_MAX } from "@alg/core";
+import { MAX_PARLAY_LEGS, POOL_NAME_MAX, PROP_ENTRY_MAX, REACTION_KINDS, REACTION_TARGETS, TAIL_MODES } from "@alg/core";
 import { DISPLAY_NAME_HELP, DISPLAY_NAME_RE } from "./validation";
 
 /** Opaque ids (events, markets, selections, bets, groups). Provider ids are not always UUIDs. */
@@ -31,7 +31,25 @@ export const slipSchema = z.object({
 });
 
 /** Betting from a contest wallet: same slip plus the contest id (omitted/null = season wallet). */
-export const placeBetSchema = slipSchema.extend({ contestId: idSchema.nullish() });
+export const tailModeSchema = z.enum(TAIL_MODES as unknown as [string, ...string[]]) as z.ZodType<"tail" | "fade">;
+
+/** Optionally marks the slip as a tail / fade of another bet: both fields or neither (the server re-verifies). */
+export const placeBetSchema = slipSchema
+  .extend({ contestId: idSchema.nullish(), tailedFromBetId: idSchema.nullish(), tailMode: tailModeSchema.nullish() })
+  .refine((v) => (v.tailedFromBetId == null) === (v.tailMode == null), { message: "Invalid bet slip." });
+
+export const tailRequestSchema = z.object({ betId: idSchema, mode: tailModeSchema });
+
+export const reactionSchema = z.object({
+  targetType: z.enum(REACTION_TARGETS as unknown as [string, ...string[]]) as z.ZodType<"activity" | "bet">,
+  targetId: idSchema,
+  kind: z.enum(REACTION_KINDS as unknown as [string, ...string[]]) as z.ZodType<(typeof REACTION_KINDS)[number]>,
+});
+
+export const seasonIdSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Invalid season.");
+
+/** Opaque feed cursor from a previous page; malformed values are treated as "first page" by the caller. */
+export const feedCursorSchema = z.string().max(200).optional();
 
 export const windowPresetSchema = z.enum(["tonight", "weekend", "week"], { error: "Pick a time window." });
 export const leagueFilterSchema = z.enum(["all", "NBA", "NFL"], { error: "Pick a league." });

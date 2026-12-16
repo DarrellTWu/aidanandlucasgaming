@@ -9,7 +9,10 @@ _Last updated: 2026-12-16 by the project-lead agent._
 - **Pools (ADR 0006) implemented:** survivor, pick'em (optional confidence, spread locked per pick) and prop pick'em (2-6 picks, fixed points table); system "NFL Survivor" (monthly) and weekly "NBA Pick'em" created by the tick job, group pools from group pages, `/pools` lobby + `/pools/[id]` with per-game lock state, standings and hidden-until-kickoff pick history. No coins at stake.
 - **Phase 2 so far:** player props (ADR 0004), weekly and per-league leaderboard views (ADR 0002 addendum); groups/private leagues with invite links + referral tracking, public profiles, shareable bet pages; mobile tab bar; dev seed data.
 
+- **Social loops implemented:** tail / fade (opt-in "share my open picks with group members", default off; server-verified legs, current prices, `N tailed · M faded`), settled-only activity feed `/feed` + board panel (`activity` table, idempotent keys, cursor pagination), reactions (fire/clap/laugh/ice SVG icons, one per user per item), follows, 12 skill/variety achievements (`user_achievements`, granted idempotently on settlement / contest finalize / tail / sign-up) shown as profile badges and feed items, shareable season recap `/u/[name]/recap/[season]`. Migration 0004 (`social_loops`; renumber at merge if pools also add one).
+
 ## Known gaps
+- Social: tail/fade only applies to bets whose games have not started, so in practice only shared open bets; no notifications; feed items are written at settlement/finalize time (a crash between the two loses that item, achievements self-heal on the next evaluation). Podium requires 4+ entrants.
 - Rate limiting is in-memory token buckets (`apps/web/src/server/rate-limit.ts`): **per process**, so on serverless/multi-instance hosting limits are looser and reset on cold start. Swap in a Redis/Upstash `RateLimiter` before scaling out. No email verification.
 - Lazy in-request odds sync/settlement; production should hit `/api/cron/tick` every minute or two (Vercel cron).
 - Migrations folder path assumes the web app runs with cwd `apps/web` (override with `MIGRATIONS_DIR`) — verify on first deploy.

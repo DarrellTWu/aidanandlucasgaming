@@ -626,6 +626,8 @@ export interface ContestTickResult {
   expired: number;
   live: number;
   finalized: number;
+  /** Ids finalized by this run (callers write feed items / achievements for them). */
+  finalizedIds: string[];
 }
 
 /**
@@ -633,7 +635,7 @@ export interface ContestTickResult {
  * duels at startsAt, opens -> live, and finalizes finished contests. Safe to run repeatedly.
  */
 export async function tickContests(db: Db, now: Date): Promise<ContestTickResult> {
-  const result: ContestTickResult = { expired: 0, live: 0, finalized: 0 };
+  const result: ContestTickResult = { expired: 0, live: 0, finalized: 0, finalizedIds: [] };
   const active = await db.select().from(contests).where(inArray(contests.status, ["pending", "open", "live"]));
   for (const c of active) {
     const needsBets = c.status !== "pending" && now.getTime() >= c.endsAt.getTime();
@@ -653,7 +655,10 @@ export async function tickContests(db: Db, now: Date): Promise<ContestTickResult
       await db.update(contests).set({ status: "live" }).where(and(eq(contests.id, c.id), eq(contests.status, "open")));
       result.live++;
     }
-    if (next === "final" && (await finalizeContest(db, c.id, now))) result.finalized++;
+    if (next === "final" && (await finalizeContest(db, c.id, now))) {
+      result.finalized++;
+      result.finalizedIds.push(c.id);
+    }
   }
   return result;
 }

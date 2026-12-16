@@ -1,6 +1,8 @@
 import type { BetView } from "@/lib/types";
 import { formatOdds } from "@/lib/odds-math";
+import { ReactionBar } from "./reaction-bar";
 import { ShareButton } from "./share-button";
+import { TailButtons } from "./tail-buttons";
 
 const badge: Record<string, string> = {
   open: "bg-surface-2 text-muted",
@@ -18,7 +20,7 @@ export function StatusBadge({ status }: { status: string }) {
 
 const fmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
 
-export function BetCard({ bet }: { bet: BetView }) {
+export function BetCard({ bet, bettorName, signedIn = false }: { bet: BetView; /** Needed to offer Tail / Fade */ bettorName?: string; signedIn?: boolean }) {
   const isParlay = bet.legs.length > 1;
   return (
     <li className="rounded-lg border border-line bg-surface p-4">
@@ -33,6 +35,11 @@ export function BetCard({ bet }: { bet: BetView }) {
         </div>
       </div>
       <div className="mt-0.5 text-xs text-muted">Placed {fmt.format(bet.placedAt)} ET</div>
+      {bet.tailedFrom && (
+        <p className="mt-1 text-xs text-accent" data-testid="tailed-from">
+          {bet.tailedFrom.mode === "tail" ? "Tailed" : "Faded"} {bet.tailedFrom.bettorName}
+        </p>
+      )}
       <ul className="mt-3 space-y-2">
         {bet.legs.map((l, i) => (
           <li key={i} className="flex items-start justify-between gap-3 text-sm">
@@ -61,6 +68,17 @@ export function BetCard({ bet }: { bet: BetView }) {
           </dd>
         </div>
       </dl>
+      {bet.tailCounts && (bet.tailCounts.tailed > 0 || bet.tailCounts.faded > 0) && (
+        <p className="mt-3 text-xs text-muted tabular-nums" data-testid="tail-counts">
+          {bet.tailCounts.tailed} tailed &middot; {bet.tailCounts.faded} faded
+        </p>
+      )}
+      {bet.canTail && bettorName && <TailButtons betId={bet.id} bettorName={bettorName} />}
+      {bet.reactions && (
+        <div className="mt-3 border-t border-line pt-3">
+          <ReactionBar targetType="bet" targetId={bet.id} summary={bet.reactions} signedIn={signedIn} />
+        </div>
+      )}
     </li>
   );
 }

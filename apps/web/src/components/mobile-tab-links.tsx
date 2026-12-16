@@ -14,7 +14,7 @@ export function MobileTabLinks({ links }: { links: { href: string; label: string
             <Link
               href={l.href}
               aria-current={active ? "page" : undefined}
-              className={`flex flex-1 items-center justify-center whitespace-nowrap px-2 hover:text-ink ${
+              className={`flex flex-1 items-center justify-center whitespace-nowrap px-0.5 text-[11px] hover:text-ink sm:px-2 sm:text-sm ${
                 active ? "font-semibold text-accent" : "text-muted"
               }`}
             >

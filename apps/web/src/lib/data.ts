@@ -1,15 +1,16 @@
 // Data-access layer used by pages. Server-only: reads the database and the Better Auth session.
 import "server-only";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { cache } from "react";
 import { headers } from "next/headers";
 import {
+  ACHIEVEMENTS,
   LEADERBOARD_MIN_SETTLED_BETS,
   WEEKLY_MIN_SETTLED_BETS,
   dayIdFor,
+  decodeFeedCursor,
+  encodeFeedCursor,
   isPickVisible,
-  propName,
-  propPickLabel,
   rankPeriodScores,
   rankStandings,
   weekBounds,
@@ -21,6 +22,19 @@ import {
   type SportEvent,
 } from "@alg/core";
 import {
+  canViewBet,
+  getFeedPage,
+  getFollowCounts,
+  getReactionSummaries,
+  getSeasonRecapData,
+  getShareOpenPicks,
+  getTailCounts,
+  isFollowing,
+  listSeasonsForUser,
+  listSharedOpenBets,
+  listUserAchievements,
+  type ActivityRow,
+  type ReactionSummary,
   getContestStandings,
   getContestWithEntrants,
   getDuelRating,
@@ -62,8 +76,9 @@ import { getAuth } from "@/server/auth";
 import { getReadyDb } from "@/server/db";
 import { getDbAfterTick } from "@/server/runtime";
 import { POLICIES, limitByIp } from "@/server/rate-limit";
-import { formatLine } from "./odds-math";
-import { idSchema, inviteCodeSchema } from "./schemas";
+import { marketLabelFor, pickLabelFor } from "./labels";
+import { feedCursorSchema, idSchema, inviteCodeSchema, seasonIdSchema } from "./schemas";
+import { canTailBet } from "@/server/social-services";
 import { DISPLAY_NAME_RE } from "./validation";
 import type {
   BetView,
@@ -83,8 +98,13 @@ import type {
   LeaderboardLeague,
   LeaderboardPeriod,
   LeaderboardView,
+  AchievementView,
+  FeedItemView,
+  FeedView,
   ProfileView,
+  RecapView,
   SharedBetView,
+  SharedPickView,
   WalletView,
 } from "./types";
 
@@ -165,44 +185,58 @@ export async function getUpcomingBoard(): Promise<BoardLeague[]> {
   return [...leagues.values()];
 }
 
+interface BetViewOpts {
+  viewerId?: string | null;
+  /** Attach reaction counts (bet pages) */
+  reactions?: boolean;
+  /** Compute whether the viewer may tail / fade each bet */
+  tailability?: boolean;
+}
+
 /** Turns stored bets into display models (labels from the stored events). */
-async function toBetViews(db: Db, bets: BetWithLegs[]): Promise<BetView[]> {
+async function toBetViews(db: Db, bets: BetWithLegs[], opts: BetViewOpts = {}): Promise<BetView[]> {
   const eventRows = await getEventsByIds(db, [...new Set(bets.flatMap((b) => b.legs.map((l) => l.eventId)))]);
   const eventById = new Map(eventRows.map((e) => [e.id, e]));
-  return bets.map((b) => ({
-    id: b.id,
-    placedAt: b.placedAt,
-    stake: b.stake,
-    potentialPayout: b.potentialPayout,
-    status: b.status,
-    payout: b.payout,
-    legs: b.legs.map((l) => {
-      const ev = eventById.get(l.eventId);
-      const team = l.side === "home" ? ev?.homeTeam : ev?.awayTeam;
-      const line = l.line;
-      const isProp = l.marketType === "player_prop" && l.propType && l.playerName;
-      const pickLabel = isProp
-        ? propPickLabel({ playerName: l.playerName!, propType: l.propType!, side: l.side, line })
-        : l.marketType === "moneyline"
-          ? (team ?? l.side)
-          : l.marketType === "spread"
-            ? `${team ?? l.side} ${line === null ? "" : formatLine(line, true)}`.trim()
-            : `${l.side === "over" ? "Over" : "Under"} ${line ?? ""}`.trim();
-      return {
-        eventLabel: ev ? `${ev.awayTeam} @ ${ev.homeTeam}` : l.eventId,
-        pickLabel,
-        marketLabel: isProp
-          ? `Player prop \u00b7 ${propName(l.propType!)}`
-          : l.marketType === "moneyline"
-            ? "Moneyline"
-            : l.marketType === "spread"
-              ? "Spread"
-              : "Total",
-        americanOdds: l.americanOdds,
-        result: l.result ?? "open",
-      };
-    }),
-  }));
+  const tailCounts = await getTailCounts(db, bets.map((b) => b.id));
+  const originIds = [...new Set(bets.map((b) => b.tailedFromBetId).filter((x): x is string => !!x))];
+  const origins = new Map<string, string>();
+  if (originIds.length > 0) {
+    const rows = await db
+      .select({ id: schema.bets.id, name: schema.user.displayName })
+      .from(schema.bets)
+      .innerJoin(schema.user, eq(schema.user.id, schema.bets.userId))
+      .where(inArray(schema.bets.id, originIds));
+    for (const r of rows) origins.set(r.id, r.name);
+  }
+  const reactions = opts.reactions
+    ? await getReactionSummaries(db, "bet", bets.map((b) => b.id), opts.viewerId ?? null)
+    : null;
+  const now = new Date();
+  return Promise.all(
+    bets.map(async (b): Promise<BetView> => ({
+      id: b.id,
+      placedAt: b.placedAt,
+      stake: b.stake,
+      potentialPayout: b.potentialPayout,
+      status: b.status,
+      payout: b.payout,
+      tailCounts: tailCounts.get(b.id) ?? { tailed: 0, faded: 0 },
+      tailedFrom:
+        b.tailedFromBetId && b.tailMode ? { betId: b.tailedFromBetId, mode: b.tailMode, bettorName: origins.get(b.tailedFromBetId) ?? "a player" } : null,
+      canTail: opts.tailability ? await canTailBet(db, opts.viewerId ?? null, b, now) : false,
+      reactions: reactions?.get(b.id),
+      legs: b.legs.map((l) => {
+        const ev = eventById.get(l.eventId);
+        return {
+          eventLabel: ev ? `${ev.awayTeam} @ ${ev.homeTeam}` : l.eventId,
+          pickLabel: pickLabelFor(l, ev ?? {}),
+          marketLabel: marketLabelFor(l),
+          americanOdds: l.americanOdds,
+          result: l.result ?? "open",
+        };
+      }),
+    })),
+  );
 }
 
 export async function getMyBets(): Promise<BetView[]> {
@@ -335,6 +369,25 @@ export async function getJoinPreview(code: string): Promise<JoinPreview | null> 
 // Profiles & shared bets
 // ---------------------------------------------------------------------------
 
+const achievementViews = (earned: { achievementId: string; earnedAt: Date }[], includeLocked: boolean): AchievementView[] => {
+  const byId = new Map(earned.map((e) => [e.achievementId, e.earnedAt]));
+  return ACHIEVEMENTS.filter((a) => includeLocked || byId.has(a.id)).map((a) => ({
+    id: a.id,
+    name: a.name,
+    description: a.description,
+    tier: a.tier,
+    earned: byId.has(a.id),
+    earnedAt: byId.get(a.id) ?? null,
+  }));
+};
+
+const toReactionView = (s: ReactionSummary | undefined) => s ?? { counts: { fire: 0, clap: 0, laugh: 0, ice: 0 }, mine: null };
+
+async function toSharedPicks(db: Db, viewerId: string, rows: Awaited<ReturnType<typeof listSharedOpenBets>>): Promise<SharedPickView[]> {
+  const views = await toBetViews(db, rows, { viewerId, tailability: true });
+  return views.map((bet, i) => ({ bet, bettorName: rows[i]!.displayName }));
+}
+
 export async function getProfile(displayName: string): Promise<ProfileView | null> {
   if (!DISPLAY_NAME_RE.test(displayName)) return null;
   const viewer = await getViewer();
@@ -345,32 +398,46 @@ export async function getProfile(displayName: string): Promise<ProfileView | nul
   const standings = rankStandings(await getLeaderboardRows(db, seasonIdFor(now)));
   const mine = standings.find((r) => r.userId === u.id);
   const isSelf = viewer?.id === u.id;
-  const [record, settled, common, friends, rating, finishes] = await Promise.all([
+  const [record, settled, common, friends, rating, finishes, counts, following, earned, seasons, sharing, sharedRows] = await Promise.all([
     getBetRecord(db, u.id),
     listSettledBetsForUser(db, u.id, 20),
     viewer && !isSelf ? listCommonGroups(db, viewer.id, u.id) : Promise.resolve([]),
     isSelf ? countReferrals(db, u.id) : Promise.resolve(null),
     getDuelRating(db, u.id),
     listTournamentFinishes(db, u.id, 8),
+    getFollowCounts(db, u.id),
+    viewer && !isSelf ? isFollowing(db, viewer.id, u.id) : Promise.resolve(false),
+    listUserAchievements(db, u.id),
+    listSeasonsForUser(db, u.id),
+    isSelf ? getShareOpenPicks(db, u.id) : Promise.resolve(null),
+    viewer && !isSelf ? listSharedOpenBets(db, viewer.id, { authorId: u.id, limit: 10 }) : Promise.resolve([]),
   ]);
   return {
     displayName: u.displayName,
+    userId: u.id,
     isSelf,
     seasonLabel: seasonLabel(now),
     profit: mine ? mine.profit : null,
     rank: mine ? mine.rank : null,
     seasonSettledBets: mine ? mine.settledBets : 0,
     record,
-    recent: await toBetViews(db, settled),
+    recent: await toBetViews(db, settled, { viewerId: viewer?.id ?? null }),
     commonGroups: common.map((g) => ({ id: g.id, name: g.name })),
     friendsBroughtIn: friends,
     signedIn: viewer !== null,
     duel: { rating: rating.rating, tier: tierForRating(rating.rating), wins: rating.wins, losses: rating.losses, draws: rating.draws },
     tournamentFinishes: finishes.map((f) => ({ contestId: f.contestId, name: f.name, finalRank: f.finalRank, entrants: f.entrants })),
+    followers: counts.followers,
+    following: counts.following,
+    isFollowing: following,
+    achievements: achievementViews(earned, isSelf),
+    shareOpenPicks: sharing,
+    sharedPicks: viewer ? await toSharedPicks(db, viewer.id, sharedRows) : [],
+    recapSeasons: seasons.map((id) => ({ id, label: monthFmt.format(seasonBounds(id).start) })),
   };
 }
 
-/** A bet for the public share page: visible once settled, or to its owner at any time. */
+/** A bet for the public share page: visible once settled, or to its owner (and, if they opted in, group co-members) while open. */
 export async function getSharedBet(betId: string): Promise<SharedBetView | null> {
   if (!idSchema.safeParse(betId).success) return null;
   const viewer = await getViewer();
@@ -378,14 +445,146 @@ export async function getSharedBet(betId: string): Promise<SharedBetView | null>
   const bet = await getBetWithLegs(db, betId);
   if (!bet) return null;
   const isOwner = viewer?.id === bet.userId;
-  if (bet.status === "open" && !isOwner) return null;
+  if (!(await canViewBet(db, viewer?.id ?? null, bet))) return null;
   const owner = await db
     .select({ displayName: schema.user.displayName })
     .from(schema.user)
     .where(eq(schema.user.id, bet.userId))
     .limit(1);
-  const [view] = await toBetViews(db, [bet]);
-  return { bet: view!, bettorName: owner[0]?.displayName ?? "A player", isOwner };
+  const [view] = await toBetViews(db, [bet], { viewerId: viewer?.id ?? null, reactions: true, tailability: true });
+  return { bet: view!, bettorName: owner[0]?.displayName ?? "A player", isOwner, signedIn: viewer !== null };
+}
+
+// ---------------------------------------------------------------------------
+// Activity feed
+// ---------------------------------------------------------------------------
+
+const coinsText = (n: number) => `${n.toLocaleString("en-US")} coins`;
+const feedWhenFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+const legsText = (n: number) => (n > 1 ? `${n}-leg parlay` : "single");
+
+function describeActivity(a: ActivityRow): { headline: string; href: string | null; achievementId: string | null } {
+  const p = a.payload as Record<string, unknown>;
+  const num = (k: string) => (typeof p[k] === "number" ? (p[k] as number) : 0);
+  const str = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : "");
+  switch (a.kind) {
+    case "bet_win":
+      return { headline: `won ${coinsText(num("payout") - num("stake"))} on a ${legsText(num("legCount"))}`, href: `/bet/${str("betId")}`, achievementId: null };
+    case "bet_loss":
+      return { headline: `lost ${coinsText(num("stake"))} on a ${legsText(num("legCount"))}`, href: `/bet/${str("betId")}`, achievementId: null };
+    case "duel_result": {
+      const r = str("result");
+      const opp = str("opponentName");
+      const headline = r === "won" ? `beat ${opp} in a duel` : r === "lost" ? `lost a duel to ${opp}` : `drew a duel with ${opp}`;
+      return { headline, href: `/contests/${str("contestId")}`, achievementId: null };
+    }
+    case "tournament_finish":
+      return { headline: `finished #${num("rank")} of ${num("entrants")} in ${str("name")}`, href: `/contests/${str("contestId")}`, achievementId: null };
+    case "achievement": {
+      const id = str("achievementId");
+      return { headline: `earned the ${str("name") || id} badge`, href: `/u/${encodeURIComponent(a.actorName)}`, achievementId: id };
+    }
+    case "group_join":
+      return { headline: `joined ${str("groupName") || "a group"}`, href: `/groups/${str("groupId")}`, achievementId: null };
+  }
+}
+
+async function toFeedItems(db: Db, rows: ActivityRow[], viewerId: string): Promise<FeedItemView[]> {
+  const reactions = await getReactionSummaries(db, "activity", rows.map((r) => r.id), viewerId);
+  return rows.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    actorName: r.actorName,
+    ...describeActivity(r),
+    whenLabel: feedWhenFmt.format(r.occurredAt),
+    reactions: toReactionView(reactions.get(r.id)),
+  }));
+}
+
+/** The signed-in viewer's feed page (null when signed out). `rawCursor` comes from ?cursor=. */
+export async function getFeed(rawCursor?: string): Promise<FeedView | null> {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const db = await getDbAfterTick();
+  const parsedCursor = feedCursorSchema.safeParse(rawCursor);
+  const cursor = parsedCursor.success && parsedCursor.data ? decodeFeedCursor(parsedCursor.data) : null;
+  const page = await getFeedPage(db, viewer.id, { cursor, limit: 20 });
+  const shared = cursor ? [] : await listSharedOpenBets(db, viewer.id, { limit: 10 });
+  return {
+    signedIn: true,
+    items: await toFeedItems(db, page.items, viewer.id),
+    nextCursor: page.next ? encodeFeedCursor(page.next) : null,
+    sharedPicks: await toSharedPicks(db, viewer.id, shared),
+    sharingEnabled: await getShareOpenPicks(db, viewer.id),
+  };
+}
+
+/** The latest few feed items for the board's compact panel (null when signed out). */
+export async function getFeedPreview(limit = 5): Promise<FeedItemView[] | null> {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const db = await getReadyDb();
+  const page = await getFeedPage(db, viewer.id, { limit });
+  return toFeedItems(db, page.items, viewer.id);
+}
+
+/** Open picks shared by members of one group (viewer must be a member). */
+export async function getGroupSharedPicks(groupId: string): Promise<SharedPickView[]> {
+  const viewer = await getViewer();
+  if (!viewer || !idSchema.safeParse(groupId).success) return [];
+  const db = await getReadyDb();
+  if (!(await isGroupMember(db, groupId, viewer.id))) return [];
+  return toSharedPicks(db, viewer.id, await listSharedOpenBets(db, viewer.id, { groupId, limit: 10 }));
+}
+
+// ---------------------------------------------------------------------------
+// Season recap
+// ---------------------------------------------------------------------------
+
+/** Public recap for one player and season. Null for unknown players, malformed or future seasons, or no play that season. */
+export async function getRecap(displayName: string, seasonId: string): Promise<RecapView | null> {
+  if (!DISPLAY_NAME_RE.test(displayName) || !seasonIdSchema.safeParse(seasonId).success) return null;
+  const now = new Date();
+  if (seasonId > seasonIdFor(now)) return null;
+  const db = await getDbAfterTick();
+  const u = await getUserByDisplayName(db, displayName);
+  if (!u) return null;
+  const bounds = seasonBounds(seasonId);
+  const standings = rankStandings(await getLeaderboardRows(db, seasonId));
+  const mine = standings.find((r) => r.userId === u.id);
+  if (!mine) return null;
+  const [data, earned] = await Promise.all([
+    getSeasonRecapData(db, u.id, seasonId, bounds),
+    listUserAchievements(db, u.id, bounds),
+  ]);
+  let biggestHit: RecapView["biggestHit"] = null;
+  if (data.biggestHit) {
+    const bet = await getBetWithLegs(db, data.biggestHit.betId);
+    if (bet) {
+      const [view] = await toBetViews(db, [bet]);
+      const legs = view!.legs;
+      biggestHit = {
+        betId: bet.id,
+        profit: data.biggestHit.profit,
+        pickLabel: legs.length > 1 ? `${legs.length}-leg parlay` : (legs[0]?.pickLabel ?? "Single"),
+      };
+    }
+  }
+  const best = data.sports[0];
+  return {
+    displayName: u.displayName,
+    seasonId,
+    seasonLabel: monthFmt.format(bounds.start),
+    profit: mine.profit,
+    rank: mine.rank,
+    rankedOf: standings.filter((r) => r.rank !== null).length,
+    record: data.record,
+    biggestHit,
+    bestSport: best && best.profit > 0 ? { league: best.league, profit: best.profit } : null,
+    duels: data.duels,
+    achievements: achievementViews(earned, false),
+    isCurrentSeason: seasonId === seasonIdFor(now),
+  };
 }
 
 /** Balance for the signed-in user (credits any owed daily allowance); null when signed out. */

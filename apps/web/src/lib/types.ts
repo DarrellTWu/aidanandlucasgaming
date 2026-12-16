@@ -1,4 +1,4 @@
-import type { Market, SportEvent } from "@alg/core";
+import type { AchievementTier, ActivityKind, Market, ReactionKind, SportEvent } from "@alg/core";
 
 export interface BoardGame {
   event: SportEvent;
@@ -23,6 +23,11 @@ export interface BetLegView {
   result: "open" | "won" | "lost" | "push" | "void";
 }
 
+export interface ReactionSummaryView {
+  counts: Record<ReactionKind, number>;
+  mine: ReactionKind | null;
+}
+
 export interface BetView {
   id: string;
   placedAt: Date;
@@ -33,6 +38,13 @@ export interface BetView {
   /** Coins returned when settled (0 for a loss) */
   payout: number | null;
   legs: BetLegView[];
+  /** Distinct people who tailed / faded this bet (shown only when someone did) */
+  tailCounts?: { tailed: number; faded: number };
+  /** Set when this bet copies or bets against another player's bet */
+  tailedFrom?: { betId: string; mode: "tail" | "fade"; bettorName: string } | null;
+  /** The viewer may tail / fade this bet right now (visible, unstarted, not theirs) */
+  canTail?: boolean;
+  reactions?: ReactionSummaryView;
 }
 
 /** What every board table needs. Season rows add the balance breakdown below. */
@@ -116,6 +128,69 @@ export interface ProfileView {
   signedIn: boolean;
   duel: { rating: number; tier: string; wins: number; losses: number; draws: number };
   tournamentFinishes: { contestId: string; name: string; finalRank: number | null; entrants: number }[];
+  userId: string;
+  followers: number;
+  following: number;
+  /** Viewer follows this player (false when signed out or on your own profile) */
+  isFollowing: boolean;
+  achievements: AchievementView[];
+  /** Own profile only: "Share my open picks with friends" setting */
+  shareOpenPicks: boolean | null;
+  /** Open picks this player shares with the viewer's groups (tail / fade offered) */
+  sharedPicks: SharedPickView[];
+  /** Seasons with a recap, newest first */
+  recapSeasons: { id: string; label: string }[];
+}
+
+export interface AchievementView {
+  id: string;
+  name: string;
+  description: string;
+  tier: AchievementTier;
+  earned: boolean;
+  earnedAt: Date | null;
+}
+
+export interface SharedPickView {
+  bet: BetView;
+  bettorName: string;
+}
+
+export interface FeedItemView {
+  id: string;
+  kind: ActivityKind;
+  actorName: string;
+  /** Sentence continuing the actor's name, e.g. "won 1,250 coins on a 3-leg parlay" */
+  headline: string;
+  href: string | null;
+  whenLabel: string;
+  achievementId: string | null;
+  reactions: ReactionSummaryView;
+}
+
+export interface FeedView {
+  signedIn: boolean;
+  items: FeedItemView[];
+  /** Pass back as ?cursor= for the next page */
+  nextCursor: string | null;
+  /** Open picks group co-members chose to share (first page only) */
+  sharedPicks: SharedPickView[];
+  sharingEnabled: boolean;
+}
+
+export interface RecapView {
+  displayName: string;
+  seasonId: string;
+  seasonLabel: string;
+  profit: number | null;
+  rank: number | null;
+  rankedOf: number;
+  record: { won: number; lost: number; push: number };
+  biggestHit: { betId: string; profit: number; pickLabel: string } | null;
+  bestSport: { league: string; profit: number } | null;
+  duels: { won: number; lost: number; draw: number };
+  achievements: AchievementView[];
+  isCurrentSeason: boolean;
 }
 
 // --- Contests (ADR 0005) ---
@@ -259,4 +334,5 @@ export interface SharedBetView {
   bet: BetView;
   bettorName: string;
   isOwner: boolean;
+  signedIn: boolean;
 }

@@ -8,6 +8,7 @@ import type { Viewer } from "@/lib/data";
 // bottom tab bar below sm, so adding a link here shows it in both places.
 export const links = [
   { href: "/", label: "Board" },
+  { href: "/feed", label: "Feed" },
   { href: "/bets", label: "My Bets" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/contests", label: "Contests" },

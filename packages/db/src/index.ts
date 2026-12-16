@@ -8,3 +8,5 @@ export * from "./repo/leaderboard";
 export * from "./repo/groups";
 export * from "./repo/contests";
 export * from "./repo/pools";
+export * from "./repo/social";
+export * from "./repo/achievements";
