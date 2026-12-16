@@ -15,6 +15,9 @@ _Last updated: 2026-12-16 by the project-lead agent._
 
 - Contests gaps: no knockout brackets / weekly-matchup leagues yet; no notifications for challenges; duel/contest names are auto-generated; flagship tournament prizes await the Phase 3 prize program; a contest only finalizes once its bets settle (it never waits on games nobody bet on).
 
+## Design
+- Mockup canvas (private to the owner): https://claude.ai/artifact/V7fDTU4415q4xrTZai3gTB — three visual directions (A Night Game, B Arcade League, C Sports Section) + Competitions page. **Awaiting owner pick/comments**; the built app uses direction A until then.
+
 ## Needs the owner (blocking launch, not blocking development)
 Everything below has a local stand-in so development continues without it.
 
