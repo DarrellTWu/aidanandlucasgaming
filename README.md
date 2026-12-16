@@ -1,8 +1,21 @@
 # Aidan & Lucas Gaming
 
+> **Note:** "Aidan & Lucas Gaming" is a **placeholder name**. Once the product is further along, we'll develop a proper brand designed to maximize engagement.
+
 **A play-money sportsbook that is so fun it makes real-money gambling unnecessary.**
 
 Named for Aidan and Lucas, who we want to grow up in a world with fewer hostile money and psychological traps.
+
+## Mission
+
+**Maximize player engagement.** Every bet someone places on our platform is a bet that is not gambled away for real money. The more people we pull into a game they love, the more harm we displace.
+
+Success is measured by:
+- the number of **engaged users** on the platform,
+- how much **time** they spend on it,
+- how many **new people they bring into the circle**.
+
+It is **not** measured primarily by subscriptions or revenue. Revenue exists to keep the mission sustainable, not to be the goal.
 
 ## The problem
 
@@ -14,7 +27,7 @@ Take everything that makes modern sportsbooks compelling and rebuild it as a con
 
 - **No real money is ever wagered.** Play money only, with no cash-out and no real-money deposits.
 - **It is possible to win.** Success is measured in standing, not in dollars lost.
-- **It costs a simple, flat subscription** — not thousands of dollars. The business model is not aligned with players losing.
+- **It's cheap or free.** There will be a **free tier** to maximize reach, plus an optional simple, flat subscription — never thousands of dollars. The business model is not aligned with players losing.
 - **Prizes feel better than money**: sports experiences, meeting players, and other things money can't easily buy, awarded to leaderboard leaders.
 
 The product bet: the excitement of sports betting comes from stakes, social proof, and skill expression — not from the money itself. Give people those things without the financial ruin.
@@ -24,7 +37,7 @@ The product bet: the excitement of sports betting comes from stakes, social proo
 1. **Full-fidelity betting experience** — moneyline, spreads, totals, props, live betting, parlays, same-game parlays, teasers, and the wild long-shot bets, with realistic odds and slips.
 2. **Leaderboards** — all-time, monthly, weekly, sport-specific, league-specific, friends/groups. Rankings are the primary reward loop.
 3. **Real prizes for leaders** — experiences and access, not cash.
-4. **Honest economics** — one simple subscription. Play-money bankroll rules are designed so skill (calibration, price discovery, "skin in the game" in the sense of reputation and standing) is rewarded over luck and over spending.
+4. **Honest economics** — a free tier plus one simple subscription, with no pay-to-win. Play-money bankroll rules are designed so skill (calibration, price discovery, "skin in the game" in the sense of reputation and standing) is rewarded over luck and over spending.
 
 ## Philosophy
 
@@ -32,7 +45,7 @@ The creator is rationalist-adjacent and values what prediction markets get right
 
 ## Scope
 
-- **Now:** core sports betting (play money, leaderboards, subscriptions).
+- **Now:** core sports betting (play money, leaderboards, free tier + subscription).
 - **Later:** broader prediction-market activities (politics, economics, culture, etc.).
 
 ## Status
