@@ -12,8 +12,8 @@ import {
 } from "@/app/pool-actions";
 import type { GameView, PropGameView } from "@/lib/pool-data";
 
-const button = "rounded-md bg-accent px-4 py-2 text-sm font-semibold text-bg disabled:opacity-50";
-const field = "w-full rounded-md border border-line bg-bg px-3 py-2 text-sm";
+const button = "btn btn-primary";
+const field = "w-full field";
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
@@ -35,7 +35,7 @@ export function JoinPoolButton({ id, label = "Join (free)" }: { id: string; labe
       >
         {pending ? "Joining..." : label}
       </button>
-      {error && <span role="alert" className="mt-1 text-xs text-red-400">{error}</span>}
+      {error && <span role="alert" className="mt-1 text-xs text-danger">{error}</span>}
     </span>
   );
 }
@@ -53,7 +53,7 @@ function useSave() {
 
 function Status({ message }: { message?: { ok: boolean; text: string } }) {
   return (
-    <p role={message && !message.ok ? "alert" : "status"} className={`min-h-5 text-sm ${message?.ok ? "text-accent" : "text-red-400"}`}>
+    <p role={message && !message.ok ? "alert" : "status"} className={`min-h-5 text-sm ${message?.ok ? "text-accent" : "text-danger"}`}>
       {message?.text}
     </p>
   );
@@ -81,11 +81,11 @@ export function SurvivorPicker({ poolId, games, usedTeams }: { poolId: string; g
                 disabled={disabled}
                 aria-pressed={chosen}
                 onClick={() => s.run(() => survivorPickAction({ poolId, eventId: g.eventId, side: which }), `Picked ${team}.`)}
-                className={`flex-1 rounded-md border px-3 py-2 text-left text-sm disabled:opacity-50 ${
-                  chosen ? "border-accent bg-accent/15 text-ink" : "border-line bg-bg hover:bg-surface-2"
+                className={`flex-1 rounded-chip border px-3 py-2 text-left text-sm ${
+                  chosen ? "border-accent bg-surface-2 text-ink" : "border-line bg-bg hover:bg-surface-2"
                 }`}
               >
-                <span className="block font-medium">{team}</span>
+                <span className="block font-bold">{team}</span>
                 <span className="block text-xs text-muted">
                   {chosen ? "Your pick" : used.has(team) ? "Already used" : which === "home" ? "Home" : "Away"}
                 </span>
@@ -93,7 +93,7 @@ export function SurvivorPicker({ poolId, games, usedTeams }: { poolId: string; g
             );
           };
           return (
-            <li key={g.eventId} className="rounded-lg border border-line bg-surface p-3">
+            <li key={g.eventId} className="rounded-panel border-3 border-line bg-surface shadow-btn p-3">
               <div className="mb-2 flex items-baseline justify-between gap-2 text-xs text-muted">
                 <span>{g.label}</span>
                 <span>{g.statusText}</span>
@@ -143,8 +143,8 @@ export function PickemForm({ poolId, roundKey, games, confidence }: { poolId: st
             return (
               <label
                 key={which}
-                className={`flex flex-1 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
-                  checked ? "border-accent bg-accent/15" : "border-line bg-bg"
+                className={`flex flex-1 cursor-pointer items-center gap-2 rounded-chip border px-3 py-2 text-sm ${
+                  checked ? "border-accent bg-surface-2" : "border-line bg-bg"
                 } ${g.open ? "" : "cursor-default opacity-70"}`}
               >
                 <input
@@ -155,14 +155,14 @@ export function PickemForm({ poolId, roundKey, games, confidence }: { poolId: st
                   onChange={() => setSides((p) => ({ ...p, [g.eventId]: which }))}
                   className="accent-[var(--accent)]"
                 />
-                <span className="font-medium">{team}</span>
+                <span className="font-bold">{team}</span>
                 <span className="ml-auto tabular-nums text-muted">{line === null ? "no line" : signed(line)}</span>
               </label>
             );
           };
           const mineLocked = !g.open && g.mine;
           return (
-            <li key={g.eventId} className="rounded-lg border border-line bg-surface p-3">
+            <li key={g.eventId} className="rounded-panel border-3 border-line bg-surface shadow-btn p-3">
               <div className="mb-2 flex items-baseline justify-between gap-2 text-xs text-muted">
                 <span>{g.label}</span>
                 <span>{g.statusText}</span>
@@ -177,7 +177,7 @@ export function PickemForm({ poolId, roundKey, games, confidence }: { poolId: st
                         <select
                           value={conf[g.eventId] ?? ""}
                           onChange={(e) => setConf((p) => ({ ...p, [g.eventId]: e.target.value ? Number(e.target.value) : undefined }))}
-                          className="rounded-md border border-line bg-bg px-2 py-1 text-sm text-ink"
+                          className="field text-ink"
                           aria-label={`Confidence for ${g.label}`}
                         >
                           <option value="">-</option>
@@ -240,12 +240,12 @@ export function PropsForm({
   return (
     <div>
       <p className="mb-2 text-sm">
-        <span className="font-medium tabular-nums">{chosen.length}</span> of {max} picks
+        <span className="font-bold tabular-nums">{chosen.length}</span> of {max} picks
         {chosen.length < min && <span className="text-muted"> &middot; at least {min} are needed to score</span>}
       </p>
       <div className="space-y-3">
         {games.map((g) => (
-          <section key={g.eventId} className="rounded-lg border border-line bg-surface p-3">
+          <section key={g.eventId} className="rounded-panel border-3 border-line bg-surface shadow-btn p-3">
             <div className="mb-2 flex items-baseline justify-between gap-2 text-xs text-muted">
               <span>{g.label}</span>
               <span>{g.open ? `Locks ${g.startsLabel}` : "Started"}</span>
@@ -267,8 +267,8 @@ export function PropsForm({
                             aria-pressed={on}
                             disabled={locked || !g.open}
                             onClick={() => toggle(o.selectionId)}
-                            className={`rounded-md border px-3 py-1.5 text-xs tabular-nums disabled:opacity-50 ${
-                              on ? "border-accent bg-accent/15 text-ink" : "border-line bg-bg text-muted hover:bg-surface-2 hover:text-ink"
+                            className={`rounded-chip border px-3 py-1.5 text-xs tabular-nums ${
+                              on ? "border-accent bg-surface-2 text-ink" : "border-line bg-bg text-muted hover:bg-surface-2 hover:text-ink"
                             }`}
                           >
                             {o.side === "over" ? "More" : "Less"} {o.line}
@@ -346,7 +346,7 @@ export function GroupPoolForm({ groupId }: { groupId: string }) {
         <p className="text-xs text-muted">Survivor: entry closes at the first kickoff, and anyone without a pick by a round&apos;s first kickoff is out for that round.</p>
       )}
       <button type="submit" disabled={pending} className={button}>{pending ? "Creating..." : "Create pool"}</button>
-      <p role="alert" className="min-h-5 text-sm text-red-400">{state.error}</p>
+      <p role="alert" className="min-h-5 text-sm text-danger">{state.error}</p>
     </form>
   );
 }

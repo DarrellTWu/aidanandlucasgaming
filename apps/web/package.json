@@ -16,6 +16,8 @@
     "@alg/db": "workspace:*",
     "@alg/odds": "workspace:*",
     "@electric-sql/pglite": "^0.6.3",
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.2",

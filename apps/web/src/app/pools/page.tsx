@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ContestTabs } from "@/components/contest-cards";
 import { PoolCard } from "@/components/pool-cards";
 import { getPoolLobby } from "@/lib/pool-data";
 
@@ -10,14 +11,15 @@ export default async function PoolsPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-xl font-semibold">Pools</h1>
+        <h1 className="text-3xl">Pools</h1>
         <p className="mt-1 text-sm text-muted">
           Survivor, pick&apos;em and prop pick&apos;em. Free to enter, no coins at stake: just your picks against everyone else&apos;s.
         </p>
       </header>
+      <ContestTabs active="pools" />
 
       <section aria-labelledby="featured">
-        <h2 id="featured" className="mb-2 text-sm font-semibold">Featured pools</h2>
+        <h2 id="featured" className="mb-2 text-xl">Featured pools</h2>
         {lobby.featured.length === 0 ? (
           <p className="text-sm text-muted">No featured pools right now. They appear when the next games are on the board.</p>
         ) : (
@@ -26,7 +28,7 @@ export default async function PoolsPage() {
       </section>
 
       <section aria-labelledby="groups">
-        <h2 id="groups" className="mb-2 text-sm font-semibold">Group pools</h2>
+        <h2 id="groups" className="mb-2 text-xl">Group pools</h2>
         {lobby.group.length === 0 ? (
           <p className="text-sm text-muted">
             None yet. Start one from a <Link href="/groups" className="text-accent underline">group</Link> page.
@@ -37,7 +39,7 @@ export default async function PoolsPage() {
       </section>
 
       <section aria-labelledby="mine">
-        <h2 id="mine" className="mb-2 text-sm font-semibold">My pools</h2>
+        <h2 id="mine" className="mb-2 text-xl">My pools</h2>
         {!lobby.signedIn ? (
           <p className="text-sm text-muted">
             <Link href="/sign-in?next=%2Fpools" className="text-accent underline">Sign in</Link> to join pools.

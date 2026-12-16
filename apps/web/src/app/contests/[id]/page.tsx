@@ -14,9 +14,9 @@ const RESULT_TEXT = { won: "Won", lost: "Lost", push: "Push", void: "Void", open
 function BetItem({ b }: { b: ContestBetView }) {
   const allHidden = b.legs.every((l) => l.hidden);
   return (
-    <li className="rounded-lg border border-line bg-surface p-3 text-sm">
+    <li className="rounded-panel border-3 border-line bg-surface shadow-btn p-3 text-sm">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-medium">{b.isSelf ? "You" : b.displayName}</span>
+        <span className="font-bold">{b.isSelf ? "You" : b.displayName}</span>
         <span className="text-xs text-muted tabular-nums">
           {RESULT_TEXT[b.status]} &middot; stake {b.stake.toLocaleString("en-US")}
           {b.status !== "open" && b.payout !== null ? ` · returned ${b.payout.toLocaleString("en-US")}` : ""}
@@ -54,7 +54,7 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
     <div className="space-y-6">
       <header>
         <p className="text-xs text-muted"><Link href={back.href} className="hover:text-ink hover:underline">&larr; {back.label}</Link></p>
-        <h1 className="mt-1 text-xl font-semibold">{c.name}</h1>
+        <h1 className="mt-1 text-3xl">{c.name}</h1>
         <p className="mt-1 text-sm text-muted">
           {c.leaguesLabel} &middot; {c.windowLabel} &middot; {c.visibilityLabel}
           {c.groupName ? ` · ${c.groupName}` : ""}
@@ -80,7 +80,7 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
         </p>
       )}
       {c.result && (
-        <p className="rounded-lg border border-line bg-surface p-3 text-sm" data-testid="duel-result">
+        <p className="rounded-panel border-3 border-line bg-surface shadow-btn p-3 text-sm" data-testid="duel-result">
           {c.result.winnerName ? `${c.result.winnerName} won this duel.` : "This duel ended in a draw."}
         </p>
       )}
@@ -89,7 +89,7 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
         <section aria-labelledby="h2h" className="grid grid-cols-2 gap-3">
           <h2 id="h2h" className="sr-only">Head to head</h2>
           {[first, second].map((s) => (
-            <div key={s.userId} className="rounded-lg border border-line bg-surface p-4">
+            <div key={s.userId} className="rounded-panel border-3 border-line bg-surface shadow-btn p-4">
               <div className="text-xs text-muted">{s.isSelf ? "You" : s.displayName}</div>
               <div className="mt-1 text-lg font-semibold tabular-nums">{coins(s.score)}</div>
               <div className="mt-1 text-xs text-muted tabular-nums">
@@ -103,14 +103,14 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
         </section>
       ) : (
         <section aria-labelledby="standings">
-          <h2 id="standings" className="mb-2 text-sm font-semibold">Standings</h2>
+          <h2 id="standings" className="mb-2 text-xl">Standings</h2>
           {c.standings.length === 0 ? (
             <p className="text-sm text-muted">No entrants yet.</p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-line">
+            <div className="overflow-x-auto rounded-panel border-3 border-line">
               <table className="w-full text-left text-sm">
                 <caption className="sr-only">Standings for {c.name}</caption>
-                <thead className="border-b border-line text-xs text-muted">
+                <thead className="border-b-3 border-line text-xs text-muted">
                   <tr>
                     <th scope="col" className="px-3 py-2 font-normal">Rank</th>
                     <th scope="col" className="px-3 py-2 font-normal">Player</th>
@@ -140,7 +140,7 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
 
       {c.status !== "pending" && c.status !== "cancelled" && (
         <section aria-labelledby="bets">
-          <h2 id="bets" className="mb-2 text-sm font-semibold">Bets</h2>
+          <h2 id="bets" className="mb-2 text-xl">Bets</h2>
           <p className="mb-2 text-xs text-muted">Other players&apos; picks stay hidden until their games start. Yours are always visible to you.</p>
           {c.bets.length === 0 ? (
             <p className="text-sm text-muted">No bets placed yet.</p>

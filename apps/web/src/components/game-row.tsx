@@ -16,6 +16,19 @@ const timeFmt = new Intl.DateTimeFormat("en-US", {
 function find(markets: Market[], type: Market["type"]) {
   return markets.find((m) => m.type === type);
 }
+const AVATAR_COLORS = ["#3fa37a", "#3b9bd0", "#e08a35", "#9aa6ba", "#d9644e"];
+function avatarColor(name: string) {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+function initials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+}
+function code(name: string) {
+  return name.replace(/[^A-Za-z ]/g, "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 3).toUpperCase();
+}
+
 function pick(m: Market | undefined, side: Selection["side"]) {
   return m?.selections.find((s) => s.side === side);
 }
@@ -50,53 +63,62 @@ export function GameRow({ game }: { game: BoardGame }) {
   ];
 
   return (
-    <article className="rounded-lg border border-line bg-surface p-3 sm:p-4" aria-label={matchLabel}>
-      <div className="mb-2 text-xs text-muted">
-        {timeFmt.format(event.startsAt)}
+    <article className="card flex flex-col gap-3.5 p-4" aria-label={matchLabel}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="chip">{event.league}</span>
+        <span className="text-[13px] font-bold text-muted">{timeFmt.format(event.startsAt)}</span>
         <ContestNote league={event.league} startsAtMs={event.startsAt.getTime()} />
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,4.6rem))] items-center gap-x-2 gap-y-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,7.5rem))]">
-        <div />
-        <div className="text-center text-[11px] uppercase tracking-wide text-muted">Spread</div>
-        <div className="text-center text-[11px] uppercase tracking-wide text-muted">Total</div>
-        <div className="text-center text-[11px] uppercase tracking-wide text-muted">Money</div>
-        {teams.map(({ side, name }) => {
-          const sp = pick(spread, side);
-          const tot = pick(total, side === "away" ? "over" : "under");
-          const m = pick(ml, side);
-          return (
-            <Row key={side}>
-              <div className="text-sm font-medium leading-tight">{name}</div>
-              {spread && sp && sp.line !== null ? (
-                <OddsButton
-                  selection={toSlip(spread, sp, "Spread", `${name} ${formatLine(sp.line, true)}`)}
-                  topLabel={formatLine(sp.line, true)}
-                />
-              ) : (
-                <Unavailable />
-              )}
-              {total && tot && tot.line !== null ? (
-                <OddsButton
-                  selection={toSlip(
-                    total,
-                    tot,
-                    "Total",
-                    `${side === "away" ? "Over" : "Under"} ${tot.line}`,
-                  )}
-                  topLabel={`${side === "away" ? "O" : "U"} ${tot.line}`}
-                />
-              ) : (
-                <Unavailable />
-              )}
-              {ml && m ? (
-                <OddsButton selection={toSlip(ml, m, "Moneyline", name)} />
-              ) : (
-                <Unavailable />
-              )}
-            </Row>
-          );
-        })}
+      <div className="flex items-center gap-2.5">
+        {teams.map(({ side, name }, idx) => (
+          <div key={side} className="contents">
+            {idx === 1 && <span className="font-display text-sm font-bold text-muted">VS</span>}
+            <div className="flex flex-1 flex-col items-center gap-1.5 text-center">
+              <span
+                aria-hidden="true"
+                className="inline-flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[30%] border-3 border-line font-display text-[17px] font-bold text-ink"
+                style={{ background: avatarColor(name) }}
+              >
+                {initials(name)}
+              </span>
+              <span className="font-display text-[15px] font-semibold leading-tight">{name}</span>
+            </div>
+          </div>
+        ))}
       </div>
+      {spread && (
+        <MarketBlock title="Spread">
+          {teams.map(({ side, name }) => {
+            const sp = pick(spread, side);
+            return sp && sp.line !== null ? (
+              <OddsButton key={side} label={code(name)} selection={toSlip(spread, sp, "Spread", `${name} ${formatLine(sp.line, true)}`)} topLabel={formatLine(sp.line, true)} />
+            ) : (
+              <Unavailable key={side} />
+            );
+          })}
+        </MarketBlock>
+      )}
+      {total && (
+        <MarketBlock title="Total">
+          {(["over", "under"] as const).map((side) => {
+            const t = pick(total, side);
+            const word = side === "over" ? "Over" : "Under";
+            return t && t.line !== null ? (
+              <OddsButton key={side} label={word} selection={toSlip(total, t, "Total", `${word} ${t.line}`)} topLabel={String(t.line)} />
+            ) : (
+              <Unavailable key={side} />
+            );
+          })}
+        </MarketBlock>
+      )}
+      {ml && (
+        <MarketBlock title="Moneyline">
+          {teams.map(({ side, name }) => {
+            const m = pick(ml, side);
+            return m ? <OddsButton key={side} label={code(name)} selection={toSlip(ml, m, "Moneyline", name)} /> : <Unavailable key={side} />;
+          })}
+        </MarketBlock>
+      )}
       <PlayerProps
         matchLabel={matchLabel}
         markets={markets.filter((m) => m.type === "player_prop")}
@@ -107,10 +129,15 @@ export function GameRow({ game }: { game: BoardGame }) {
   );
 }
 
-function Row({ children }: { children: React.ReactNode }) {
-  return <div className="contents">{children}</div>;
+function Unavailable() {
+  return <div className="flex min-h-[52px] items-center justify-center rounded-row border-3 border-dashed border-muted bg-surface-2 text-sm font-bold text-muted">N/A</div>;
 }
 
-function Unavailable() {
-  return <div className="text-center text-sm text-muted">N/A</div>;
+function MarketBlock({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="mb-1.5 ml-1 text-xs font-extrabold uppercase tracking-[0.08em] text-muted">{title}</div>
+      <div className="grid grid-cols-2 gap-2.5 pb-1">{children}</div>
+    </div>
+  );
 }

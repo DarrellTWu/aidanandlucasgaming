@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FeedItemRow, SharedPicks } from "@/components/feed";
+import { SocialTabs } from "@/components/social-tabs";
 import { getFeed } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,8 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
   if (!feed) {
     return (
       <div className="space-y-3">
-        <h1 className="text-xl font-semibold">Feed</h1>
+        <h1 className="text-3xl">Social</h1>
+        <SocialTabs active="feed" />
         <p className="text-sm text-muted">
           <Link href="/sign-in?next=%2Ffeed" className="text-accent underline">Sign in</Link> to see results from people you follow and your groups.
         </p>
@@ -21,20 +23,21 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-xl font-semibold">Feed</h1>
+        <h1 className="text-3xl">Social</h1>
         <p className="mt-1 text-sm text-muted">
           Settled results from people you follow and the members of your groups. Open picks stay private unless a friend chooses to share them.
         </p>
       </header>
+      <SocialTabs active="feed" />
 
       <SharedPicks picks={feed.sharedPicks} signedIn />
 
       <section aria-labelledby="recent-activity" className="space-y-3">
-        <h2 id="recent-activity" className="text-sm font-semibold">
+        <h2 id="recent-activity" className="text-xl">
           Recent activity
         </h2>
         {feed.items.length === 0 ? (
-          <p className="rounded-lg border border-line bg-surface p-4 text-sm text-muted">
+          <p className="rounded-panel border-3 border-line bg-surface shadow-btn p-4 text-sm text-muted">
             Nothing here yet. Follow players from their profile page, or <Link href="/groups" className="text-accent underline">join a group</Link>.
             Big wins, duel results, tournament finishes, badges and new members show up as they happen.
           </p>
@@ -46,7 +49,7 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
           </ul>
         )}
         {feed.nextCursor && (
-          <Link href={`/feed?cursor=${encodeURIComponent(feed.nextCursor)}`} className="inline-block rounded-md border border-line bg-surface px-3 py-1.5 text-sm hover:bg-surface-2">
+          <Link href={`/feed?cursor=${encodeURIComponent(feed.nextCursor)}`} className="inline-block btn btn-secondary btn-sm">
             Older activity
           </Link>
         )}

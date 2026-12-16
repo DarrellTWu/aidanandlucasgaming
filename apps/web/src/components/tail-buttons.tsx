@@ -37,9 +37,9 @@ export function TailButtons({ betId, bettorName }: { betId: string; bettorName: 
     });
   }
 
-  const btn = "rounded-md border border-line bg-surface-2 px-3 py-1.5 text-xs font-medium hover:border-accent hover:text-accent disabled:opacity-50";
+  const btn = "btn btn-secondary btn-sm";
   return (
-    <div className="mt-3 border-t border-line pt-3">
+    <div className="mt-3 border-t-2 border-line pt-3">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => go("tail")} disabled={pending} className={btn}>
           Tail
@@ -47,10 +47,10 @@ export function TailButtons({ betId, bettorName }: { betId: string; bettorName: 
         <button type="button" onClick={() => go("fade")} disabled={pending} className={btn}>
           Fade
         </button>
-        <span className="text-xs text-muted">Copy these picks, or bet the other side. You set the stake.</span>
+        <span className="text-xs font-bold text-muted">Copy these picks, or bet the other side. You set the stake.</span>
       </div>
       {message && (
-        <p role="status" className={`mt-2 text-xs ${message.kind === "error" ? "text-red-400" : "text-accent"}`}>
+        <p role="status" className={`mt-2 text-xs ${message.kind === "error" ? "text-danger" : "text-ink"}`}>
           {message.text}
         </p>
       )}

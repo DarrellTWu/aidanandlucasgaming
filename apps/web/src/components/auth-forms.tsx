@@ -6,11 +6,11 @@ import { Field } from "./auth-form";
 
 const initial: AuthFormState = {};
 const button =
-  "w-full rounded-md bg-accent px-3 py-2.5 text-sm font-semibold text-bg disabled:opacity-50";
+  "w-full btn btn-primary";
 
 function ErrorText({ error }: { error?: string }) {
   return (
-    <p role="alert" className="min-h-5 text-sm text-red-400">
+    <p role="alert" className="min-h-5 text-sm text-danger">
       {error}
     </p>
   );

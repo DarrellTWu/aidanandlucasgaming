@@ -25,9 +25,9 @@ export function InviteLink({ code }: { code: string }) {
         aria-label="Invite link"
         value={url}
         onFocus={(e) => e.currentTarget.select()}
-        className="min-w-0 flex-1 rounded-md border border-line bg-bg px-3 py-2 text-sm"
+        className="min-w-0 flex-1 field"
       />
-      <button type="button" onClick={copy} className="shrink-0 rounded-md bg-accent px-3 py-2 text-sm font-semibold text-bg">
+      <button type="button" onClick={copy} className="shrink-0 btn btn-primary">
         <span aria-live="polite">{state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : "Copy link"}</span>
       </button>
     </div>

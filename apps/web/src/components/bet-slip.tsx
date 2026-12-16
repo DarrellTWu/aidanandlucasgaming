@@ -29,7 +29,8 @@ export function BetSlip({
   const ineligible = selections.filter((s) => !isEligibleIn(activeContest, s));
   const stakeValid = Number.isInteger(stakeNum) && stakeNum >= MIN_STAKE && ineligible.length === 0;
   const payout = stakeValid ? potentialPayout(stakeNum, odds) : null;
-  const combinedAmerican = selections.length ? decimalToAmerican(parlayDecimalOdds(odds)) : null;
+  const combinedDecimal = selections.length ? parlayDecimalOdds(odds) : null;
+  const combinedAmerican = combinedDecimal !== null ? decimalToAmerican(combinedDecimal) : null;
 
   function submit() {
     if (!stakeValid) return;
@@ -65,42 +66,48 @@ export function BetSlip({
     });
   }
 
+  const statusText = message ? (
+    <p role="status" className={`rounded-chip border-3 border-line px-3 py-2 text-sm font-bold ${message.kind === "error" ? "bg-surface text-danger" : "bg-surface text-ink"}`}>
+      {message.text}
+    </p>
+  ) : (
+    <p role="status" className="sr-only" />
+  );
+
   return (
-    <section className="rounded-lg border border-line bg-surface" aria-labelledby="slip-title">
-      <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 id="slip-title" className="text-sm font-semibold">
-          Bet slip{" "}
+    <section
+      className="on-purple flex flex-col gap-3 rounded-card border-3 border-line bg-purple p-4 text-white shadow-card"
+      aria-labelledby="slip-title"
+    >
+      <div className="flex items-center gap-2.5">
+        <h2 id="slip-title" className="text-2xl text-white">Bet slip</h2>
+        {selections.length > 0 && (
+          <span className="badge">{selections.length} {selections.length === 1 ? "leg" : "legs"}</span>
+        )}
+        <div className="ml-auto flex items-center gap-1">
           {selections.length > 0 && (
-            <span className="ml-1 rounded bg-surface-2 px-1.5 py-0.5 text-xs text-muted">
-              {isParlay ? `Parlay (${selections.length} legs)` : "Single"}
-            </span>
-          )}
-        </h2>
-        <div className="flex items-center gap-2">
-          {selections.length > 0 && (
-            <button type="button" onClick={clear} className="rounded px-2 py-1 text-xs text-muted hover:text-ink">
+            <button type="button" onClick={clear} className="inline-flex min-h-11 items-center rounded-chip px-2 text-sm font-bold text-white underline underline-offset-2">
               Clear all
             </button>
           )}
           {onClose && (
-            <button type="button" onClick={onClose} className="rounded px-2 py-1 text-xs text-muted hover:text-ink">
+            <button type="button" onClick={onClose} className="inline-flex min-h-11 items-center rounded-chip px-2 text-sm font-bold text-white underline underline-offset-2">
               Close
             </button>
           )}
         </div>
       </div>
 
-
       {origin && selections.length > 0 && (
-        <p className="border-b border-line bg-accent/10 px-4 py-2 text-xs text-accent" data-testid="slip-origin">
+        <p className="rounded-row border-3 border-line bg-surface-2 px-3 py-2 text-sm font-bold text-ink" data-testid="slip-origin">
           {origin.mode === "tail" ? "Tailing" : "Fading"} {origin.bettorName}. Priced at the current odds; you pick the stake.
         </p>
       )}
 
       {signedIn && (
-        <div className="border-b border-line px-4 py-3">
-          <label htmlFor="slip-wallet" className="mb-1 block text-xs text-muted">
-            Betting from
+        <div className="flex flex-col gap-1.5 rounded-row border-3 border-line bg-bg px-3 py-2.5 text-ink">
+          <label htmlFor="slip-wallet" className="text-xs font-extrabold text-muted">
+            Betting from:
           </label>
           <select
             id="slip-wallet"
@@ -109,7 +116,7 @@ export function BetSlip({
               setMessage(null);
               setTarget(e.target.value);
             }}
-            className="w-full rounded-md border border-line bg-bg px-3 py-2 text-sm"
+            className="field w-full font-display text-base"
           >
             <option value={SEASON_WALLET}>Season</option>
             {wallets.map((w) => (
@@ -118,7 +125,7 @@ export function BetSlip({
               </option>
             ))}
           </select>
-          <p className="mt-1 text-xs text-muted tabular-nums" data-testid="slip-balance">
+          <p className="text-xs font-bold text-muted tabular-nums" data-testid="slip-balance">
             {activeContest ? `${activeContest.label} bankroll` : "Season balance"}:{" "}
             {balance === null ? "-" : `${balance.toLocaleString("en-US")} coins`}
           </p>
@@ -126,95 +133,103 @@ export function BetSlip({
       )}
 
       {selections.length === 0 ? (
-        <div className="px-4 py-6 text-sm">
-          <p className="text-muted">Your slip is empty. Tap any odds on the board to add a pick.</p>
-          <p role="status" className={`mt-3 ${message?.kind === "error" ? "text-red-400" : "text-accent"}`}>
-            {message?.text}
-          </p>
+        <div className="flex flex-col gap-3 text-sm font-bold">
+          <p>Your slip is empty. Tap any odds on the board to add a pick.</p>
+          {statusText}
         </div>
       ) : (
-        <div className="space-y-4 p-4">
-          <ul className="space-y-3">
+        <>
+          <ul className="flex flex-col gap-2.5">
             {selections.map((s) => (
-              <li key={s.selectionId} className="flex items-start gap-2 rounded-md bg-surface-2 p-3">
+              <li key={s.selectionId} className="flex items-center gap-2 rounded-row border-3 border-line bg-surface py-2 pl-3.5 pr-1.5 text-ink">
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium">{s.pickLabel}</div>
-                  <div className="text-xs text-muted">
+                  <div className="font-display text-[15px] font-semibold leading-tight">{s.pickLabel}</div>
+                  <div className="text-xs font-bold text-muted">
                     {s.marketLabel} &middot; {s.matchLabel}
                   </div>
                   {!isEligibleIn(activeContest, s) && (
-                    <div className="mt-1 text-xs text-red-400">Not eligible in {activeContest?.label}. Remove it to continue.</div>
+                    <div className="mt-1 text-xs font-bold text-danger">Not eligible in {activeContest?.label}. Remove it to continue.</div>
                   )}
                 </div>
-                <div className="text-sm font-medium tabular-nums">{formatOdds(s.americanOdds)}</div>
+                <div className="font-display text-base font-bold tabular-nums">{formatOdds(s.americanOdds)}</div>
                 <button
                   type="button"
                   onClick={() => remove(s.selectionId)}
                   aria-label={`Remove ${s.pickLabel}`}
-                  className="-mr-1 rounded px-1.5 text-muted hover:text-ink"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-chip text-xl font-bold text-ink"
                 >
-                  &times;
+                  <span aria-hidden="true">&times;</span>
                 </button>
               </li>
             ))}
           </ul>
 
           <div>
-            <label htmlFor="stake" className="mb-1 block text-xs text-muted">
-              Stake (coins, minimum {MIN_STAKE})
-            </label>
-            <input
-              id="stake"
-              type="number"
-              inputMode="numeric"
-              min={MIN_STAKE}
-              step={1}
-              value={stake}
-              onChange={(e) => {
-                const v = e.target.value;
-                setMessage(null);
-                setStake(v === "" ? "" : Math.trunc(Number(v)));
-              }}
-              aria-describedby="stake-help"
-              className="w-full rounded-md border border-line bg-bg px-3 py-2 text-sm tabular-nums"
-            />
-            <p id="stake-help" className="mt-1 text-xs text-muted">
+            <div className="flex items-center gap-2.5">
+              <label htmlFor="stake" className="text-sm font-bold">Stake</label>
+              <input
+                id="stake"
+                type="number"
+                inputMode="numeric"
+                min={MIN_STAKE}
+                step={1}
+                value={stake}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setMessage(null);
+                  setStake(v === "" ? "" : Math.trunc(Number(v)));
+                }}
+                aria-describedby="stake-help"
+                className="field min-w-0 flex-1 font-display text-xl tabular-nums"
+              />
+              <span className="text-[13px] font-bold">coins</span>
+            </div>
+            <p id="stake-help" className="mt-1.5 text-xs font-bold">
               {stake !== "" && !stakeValid
                 ? `Enter a whole number of at least ${MIN_STAKE}.`
-                : "Whole coins only."}
+                : `Whole coins only, minimum ${MIN_STAKE}.`}
             </p>
           </div>
 
-          <dl className="space-y-1 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-muted">{isParlay ? "Combined odds" : "Odds"}</dt>
-              <dd className="tabular-nums">{combinedAmerican !== null ? formatOdds(combinedAmerican) : "-"}</dd>
+          <div className="flex items-center justify-between gap-3 rounded-panel border-3 border-line bg-bg px-4 py-3.5 text-ink">
+            <div>
+              <div className="text-xs font-extrabold uppercase text-muted">{isParlay ? "Parlay multiplier" : "Payout multiplier"}</div>
+              <div className="font-display text-[34px] font-bold leading-none tabular-nums" data-testid="slip-multiplier">
+                &times;{combinedDecimal !== null ? combinedDecimal.toFixed(2) : "-"}
+              </div>
+              <div className="text-xs font-bold text-muted tabular-nums">
+                {isParlay ? "Combined odds" : "Odds"} {combinedAmerican !== null ? formatOdds(combinedAmerican) : "-"}
+              </div>
             </div>
-            <div className="flex justify-between">
-              <dt className="text-muted">Potential payout</dt>
-              <dd className="tabular-nums">{payout !== null ? `${payout.toLocaleString("en-US")} coins` : "-"}</dd>
+            <div className="text-right">
+              <div className="text-xs font-extrabold uppercase text-muted">Win up to</div>
+              <div className="font-display text-[26px] font-bold leading-tight tabular-nums">
+                {payout !== null ? `+${(payout - stakeNum).toLocaleString("en-US")}` : "-"}
+              </div>
+              <div className="text-xs font-bold text-muted tabular-nums">
+                {payout !== null ? `${payout.toLocaleString("en-US")} coins back` : "Enter a stake"}
+              </div>
             </div>
-          </dl>
+          </div>
 
           <button
             type="button"
             onClick={submit}
             disabled={!stakeValid || pending || !signedIn}
-            className="w-full rounded-md bg-accent px-3 py-2.5 text-sm font-semibold text-bg disabled:cursor-not-allowed disabled:opacity-40"
+            className="btn btn-primary h-14 w-full text-lg"
           >
-            {pending ? "Placing..." : "Place bet"}
+            {pending ? "Placing..." : isParlay ? "Lock in parlay" : "Place bet"}
           </button>
           {!signedIn && (
-            <p className="text-xs text-muted">
-              <Link href="/sign-in" className="text-accent underline">Sign in</Link> or{" "}
-              <Link href="/sign-up" className="text-accent underline">create an account</Link> to place this bet.
+            <p className="text-sm font-bold">
+              <Link href="/sign-in" className="underline">Sign in</Link> or{" "}
+              <Link href="/sign-up" className="underline">create an account</Link> to place this bet.
             </p>
           )}
-          <p role="status" className={`text-xs ${message?.kind === "error" ? "text-red-400" : "text-accent"}`}>
-            {message?.text}
-          </p>
-        </div>
+          {statusText}
+        </>
       )}
+      <p className="text-center text-xs font-bold">Play money only. Coins have no cash value.</p>
     </section>
   );
 }
@@ -226,12 +241,13 @@ export function MobileSlipBar({ signedIn, seasonBalance }: { signedIn: boolean; 
   return (
     <div className="lg:hidden">
       {!mobileOpen && (
-        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 border-t border-line bg-surface p-3 sm:bottom-0">
+        // Sits directly above the bottom tab bar (h-16 + safe-area inset, plus its 3px top border).
+        <div className="fixed inset-x-0 bottom-[calc(4rem+3px+env(safe-area-inset-bottom))] z-40 border-t-3 border-line bg-bg p-3 sm:bottom-0 sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-haspopup="dialog"
-            className="flex w-full items-center justify-between rounded-md bg-accent px-4 py-3 text-sm font-semibold text-bg"
+            className="btn btn-purple h-12 w-full justify-between"
           >
             <span>Bet slip ({selections.length})</span>
             <span>{selections.length >= 2 ? "Parlay" : "Single"}</span>
@@ -243,10 +259,10 @@ export function MobileSlipBar({ signedIn, seasonBalance }: { signedIn: boolean; 
           <button
             type="button"
             aria-label="Close bet slip"
-            className="absolute inset-0 bg-black/60"
+            className="absolute inset-0 bg-ink/60"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-xl bg-bg p-2">
+          <div className="absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-card border-t-3 border-line bg-bg p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             <BetSlip signedIn={signedIn} seasonBalance={seasonBalance} onClose={() => setMobileOpen(false)} />
           </div>
         </div>

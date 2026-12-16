@@ -9,7 +9,7 @@ export default async function BetsPage() {
   if (!viewer) {
     return (
       <div>
-        <h1 className="mb-4 text-xl font-semibold">My Bets</h1>
+        <h1 className="mb-4 text-3xl">My Bets</h1>
         <p className="text-sm text-muted">
           <Link href="/sign-in" className="text-accent underline">Sign in</Link> to see your bets.
         </p>
@@ -19,7 +19,7 @@ export default async function BetsPage() {
   const bets = await getMyBets();
   return (
     <div>
-      <h1 className="mb-4 text-xl font-semibold">My Bets</h1>
+      <h1 className="mb-4 text-3xl">My Bets</h1>
       <BetsTabs bets={bets} />
     </div>
   );

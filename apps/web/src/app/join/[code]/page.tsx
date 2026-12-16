@@ -12,7 +12,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
   if (!preview) {
     return (
       <div className="mx-auto max-w-sm">
-        <h1 className="mb-2 text-xl font-semibold">Invite not found</h1>
+        <h1 className="mb-2 text-3xl">Invite not found</h1>
         <p className="text-sm text-muted">This invite link isn&apos;t valid any more. Ask your friend for a new one.</p>
       </div>
     );
@@ -23,7 +23,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
     <div className="mx-auto max-w-sm space-y-4">
       <header>
         <p className="text-sm text-muted">{preview.ownerName} invited you to</p>
-        <h1 className="text-xl font-semibold">{preview.name}</h1>
+        <h1 className="text-3xl">{preview.name}</h1>
         <p className="mt-1 text-sm text-muted">
           {preview.memberCount} {preview.memberCount === 1 ? "member" : "members"} &middot; private leaderboard, play money only
         </p>
@@ -32,7 +32,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
         <JoinGroupButton code={preview.inviteCode} />
       ) : (
         <div className="space-y-3">
-          <Link href={`/sign-up?invite=${enc}`} className="block rounded-md bg-accent px-3 py-2.5 text-center text-sm font-semibold text-bg">
+          <Link href={`/sign-up?invite=${enc}`} className="block btn btn-primary">
             Sign up to join
           </Link>
           <p className="text-sm text-muted">

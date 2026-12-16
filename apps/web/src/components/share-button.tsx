@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-const btn = "rounded-md border border-line px-2.5 py-1 text-xs text-muted hover:bg-surface-2 hover:text-ink";
+const btn = "btn btn-secondary btn-sm";
 
 /** Copies (or natively shares, where available) a link to a path on this site. */
 export function ShareButton({ path, title, label = "Share" }: { path: string; title: string; label?: string }) {

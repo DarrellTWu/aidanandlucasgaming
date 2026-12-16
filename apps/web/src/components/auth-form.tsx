@@ -1,4 +1,4 @@
-const input = "w-full rounded-md border border-line bg-bg px-3 py-2 text-sm";
+const input = "w-full field";
 
 export function Field({
   id,
@@ -23,7 +23,7 @@ export function Field({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm">{label}</label>
+      <label htmlFor={id} className="mb-1 block text-sm font-bold">{label}</label>
       <input
         id={id}
         name={id}
@@ -45,9 +45,9 @@ export function Field({
 export function AuthShell({ title, children, footer }: { title: string; children: React.ReactNode; footer: React.ReactNode }) {
   return (
     <div className="mx-auto max-w-sm">
-      <h1 className="mb-4 text-xl font-semibold">{title}</h1>
+      <h1 className="mb-4 text-3xl">{title}</h1>
       {children}
-      <p className="mt-4 text-sm text-muted">{footer}</p>
+      <p className="mt-4 text-sm font-bold text-muted">{footer}</p>
     </div>
   );
 }

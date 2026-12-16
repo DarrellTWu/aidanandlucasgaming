@@ -10,7 +10,7 @@ export const metadata = { title: "Pool" };
 function Standings({ rows, caption }: { rows: StandingRowView[]; caption: string }) {
   if (rows.length === 0) return <p className="text-sm text-muted">No entrants yet.</p>;
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+    <div className="overflow-x-auto rounded-panel border-3 border-line bg-surface shadow-btn">
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="text-left text-xs text-muted">
@@ -36,8 +36,8 @@ function History({ rows }: { rows: PickHistoryView[] }) {
   return (
     <ul className="space-y-3">
       {rows.map((h) => (
-        <li key={h.userId} className="rounded-lg border border-line bg-surface p-3 text-sm">
-          <p className="mb-1 font-medium">{h.isSelf ? "You" : h.displayName}</p>
+        <li key={h.userId} className="rounded-panel border-3 border-line bg-surface shadow-btn p-3 text-sm">
+          <p className="mb-1 font-bold">{h.isSelf ? "You" : h.displayName}</p>
           <ul className="space-y-1">
             {h.picks.map((p, i) => (
               <li key={i} className="flex items-baseline justify-between gap-2">
@@ -65,7 +65,7 @@ function RoundTabs({ pool }: { pool: PoolPageView }) {
           key={r.key}
           href={`/pools/${pool.id}?round=${r.key}`}
           aria-current={r.selected ? "page" : undefined}
-          className={`rounded-md px-3 py-1.5 text-xs ${r.selected ? "bg-surface-2 text-ink" : "text-muted hover:bg-surface hover:text-ink"}`}
+          className={`rounded-chip px-3 py-1.5 text-xs ${r.selected ? "bg-surface-2 text-ink" : "text-muted hover:bg-surface hover:text-ink"}`}
         >
           {r.label}
         </Link>
@@ -87,14 +87,14 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs text-muted"><Link href="/pools" className="hover:text-ink hover:underline">&larr; Pools</Link></p>
-          <h1 className="mt-1 text-xl font-semibold">{pool.name}</h1>
+          <h1 className="mt-1 text-3xl">{pool.name}</h1>
           <p className="mt-1 text-sm text-muted">
             {pool.kindLabel} &middot; {pool.league} &middot; {pool.windowLabel} &middot; {pool.visibilityLabel}
             {pool.groupName ? ` · ${pool.groupName}` : ""} &middot; {pool.statusLabel}
           </p>
         </div>
         {!pool.entered && pool.signedIn && live && !pool.joinBlocked && <JoinPoolButton id={pool.id} />}
-        {pool.entered && <span className="rounded-full border border-line px-3 py-1 text-xs text-muted">You&apos;re in</span>}
+        {pool.entered && <span className="rounded-full border-3 border-line px-3 py-1 text-xs text-muted">You&apos;re in</span>}
       </header>
 
       {!pool.signedIn && (
@@ -104,13 +104,13 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       )}
       {pool.signedIn && !pool.entered && pool.joinBlocked && <p className="text-sm text-muted">{pool.joinBlocked}</p>}
       {pool.status === "final" && pool.winnerNames.length > 0 && (
-        <p className="rounded-lg border border-accent/40 bg-accent/10 p-3 text-sm">
+        <p className="rounded-panel border-3 border-accent bg-surface-2 p-3 text-sm">
           {pool.winnerNames.length === 1 ? "Winner" : "Co-winners"}: <strong>{pool.winnerNames.join(", ")}</strong>
         </p>
       )}
 
-      <section aria-labelledby="rules" className="rounded-lg border border-line bg-surface p-4">
-        <h2 id="rules" className="mb-2 text-sm font-semibold">How it works</h2>
+      <section aria-labelledby="rules" className="rounded-panel border-3 border-line bg-surface shadow-btn p-4">
+        <h2 id="rules" className="mb-2 text-xl">How it works</h2>
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
           {pool.rules.map((r) => <li key={r}>{r}</li>)}
         </ul>
@@ -133,7 +133,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       {/* ---- picks ---- */}
       {pool.entered && live && pool.selectedRound && (
         <section aria-labelledby="picks">
-          <h2 id="picks" className="mb-2 text-sm font-semibold">Your picks &middot; {pool.selectedRound.label}</h2>
+          <h2 id="picks" className="mb-2 text-xl">Your picks &middot; {pool.selectedRound.label}</h2>
           {pool.kind === "survivor" && sv && (
             sv.canPick && sv.activeRoundKey === pool.selectedRound.key ? (
               <>
@@ -179,7 +179,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
       {pool.kind === "survivor" && !pool.entered && pool.games.length > 0 && pool.selectedRound && (
         <section aria-labelledby="slate">
-          <h2 id="slate" className="mb-2 text-sm font-semibold">{pool.selectedRound.label}</h2>
+          <h2 id="slate" className="mb-2 text-xl">{pool.selectedRound.label}</h2>
           <ul className="space-y-1 text-sm text-muted">
             {pool.games.map((g) => <li key={g.eventId}>{g.label} &middot; {g.statusText}</li>)}
           </ul>
@@ -188,10 +188,10 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
       {/* ---- standings ---- */}
       <section aria-labelledby="standings">
-        <h2 id="standings" className="mb-2 text-sm font-semibold">{pool.kind === "survivor" ? "Alive and eliminated" : "Standings"}</h2>
+        <h2 id="standings" className="mb-2 text-xl">{pool.kind === "survivor" ? "Alive and eliminated" : "Standings"}</h2>
         {sv ? (
           sv.rows.length === 0 ? <p className="text-sm text-muted">No entrants yet.</p> : (
-            <ul className="divide-y divide-line rounded-lg border border-line bg-surface text-sm">
+            <ul className="divide-y-3 divide-line rounded-panel border-3 border-line bg-surface shadow-btn text-sm">
               {sv.rows.map((r) => (
                 <li key={r.userId} className={`px-4 py-2 ${r.isSelf ? "bg-surface-2" : ""}`}>
                   <div className="flex items-baseline justify-between gap-2">
@@ -224,7 +224,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       </section>
 
       <section aria-labelledby="history">
-        <h2 id="history" className="mb-2 text-sm font-semibold">Pick history{pool.kind !== "survivor" && pool.selectedRound ? ` · ${pool.selectedRound.label}` : ""}</h2>
+        <h2 id="history" className="mb-2 text-xl">Pick history{pool.kind !== "survivor" && pool.selectedRound ? ` · ${pool.selectedRound.label}` : ""}</h2>
         <p className="mb-2 text-xs text-muted">Other players&apos; picks stay hidden until their game starts.</p>
         <History rows={pool.history} />
       </section>

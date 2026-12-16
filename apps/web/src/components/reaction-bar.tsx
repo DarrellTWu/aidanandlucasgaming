@@ -54,8 +54,8 @@ export function ReactionBar({
               aria-pressed={active}
               aria-label={`${REACTION_LABEL[kind]}, ${state.counts[kind]}`}
               title={signedIn ? REACTION_LABEL[kind] : "Sign in to react"}
-              className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 py-1 text-xs tabular-nums transition-colors disabled:cursor-default ${
-                active ? "border-accent bg-accent/15 text-accent" : "border-line bg-surface-2 text-muted hover:text-ink disabled:hover:text-muted"
+              className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full border-2 px-3 text-sm font-bold tabular-nums disabled:cursor-default ${
+                active ? "border-line bg-yellow text-ink" : "border-line bg-surface text-ink hover:bg-surface-2"
               }`}
             >
               <ReactionIcon kind={kind} />
@@ -65,7 +65,7 @@ export function ReactionBar({
         })}
       </div>
       {error && (
-        <p role="alert" className="mt-1 text-xs text-red-400">
+        <p role="alert" className="mt-1 text-xs text-danger">
           {error}
         </p>
       )}

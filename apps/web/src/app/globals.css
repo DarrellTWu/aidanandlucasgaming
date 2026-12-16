@@ -1,25 +1,93 @@
 @import "tailwindcss";
 
-:root {
-  --bg: #0b0f17;
-  --surface: #121826;
-  --surface-2: #1a2233;
-  --border: #263044;
-  --text: #e6eaf2;
-  --muted: #93a0b8;
-  --accent: #3ecf8e;
+/* "Arcade League" design tokens. Semantic names (bg/surface/surface-2/line/ink/muted/accent) are kept so
+   existing utilities (bg-surface, text-muted, ...) pick up the new palette; see docs/design/DECISIONS.md. */
+@theme {
+  --color-bg: #fff3d2; /* cream page ground */
+  --color-surface: #ffffff;
+  --color-surface-2: #ece6ff; /* lavender */
+  --color-line: #1b1340; /* outlines are ink */
+  --color-ink: #1b1340;
+  --color-muted: #54487f; /* 6.6:1 on lavender, 7.3:1 on cream */
+  --color-accent: #5a2fff; /* purple */
+  --color-purple: #5a2fff;
+  --color-yellow: #ffc933;
+  --color-pink: #ff5c97;
+  --color-teal: #27d3bf;
+  --color-danger: #a3123a; /* error text: >=5:1 on cream, white, lavender */
+  --color-bronze: #e29a5b;
+  --color-silver: #d5dbe8;
+  --color-gold: #ffc933;
+  --color-platinum: #8ee9dc;
+  --color-diamond: #a9c8ff;
+
+  --font-display: "Fredoka", "Trebuchet MS", sans-serif;
+  --font-sans: "Nunito", system-ui, sans-serif;
+
+  --radius-chip: 12px;
+  --radius-row: 14px;
+  --radius-panel: 16px;
+  --radius-mcard: 18px;
+  --radius-card: 22px;
+
+  --shadow-card: 0 6px 0 #1b1340;
+  --shadow-btn: 0 4px 0 #1b1340;
+  --shadow-pressed: 0 2px 0 #1b1340;
 }
 
-@theme inline {
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-line: var(--border);
-  --color-ink: var(--text);
-  --color-muted: var(--muted);
-  --color-accent: var(--accent);
+html { color-scheme: light; }
+body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); font-weight: 600; }
+h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 700; }
+:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+.on-purple :focus-visible { outline-color: #ffffff; }
+
+/* Shared component classes (React primitives in src/components/ui wrap these). */
+@layer components {
+  .card { background: #fff; border: 3px solid var(--color-ink); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+  .panel { background: #fff; border: 3px solid var(--color-ink); border-radius: var(--radius-panel); }
+  .row { background: #fff; border: 3px solid var(--color-ink); border-radius: var(--radius-row); }
+  .font-display { font-family: var(--font-display); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; padding: 0 18px; border: 3px solid var(--color-ink); border-radius: var(--radius-row);
+    font-family: var(--font-display); font-weight: 700; font-size: 15px; color: var(--color-ink); background: #fff;
+    box-shadow: var(--shadow-btn); cursor: pointer; text-decoration: none; text-align: center; line-height: 1.1;
+    transition: transform 80ms, box-shadow 80ms;
+  }
+  .btn:active:not(:disabled):not([aria-disabled="true"]) { box-shadow: var(--shadow-pressed); transform: translateY(2px); }
+  .btn-primary { background: var(--color-pink); }
+  .btn-purple { background: var(--color-purple); color: #fff; }
+  .btn-yellow { background: var(--color-yellow); }
+  .btn-secondary { background: #fff; }
+  .btn-ghost { background: transparent; box-shadow: none; border-color: transparent; }
+  .btn-sm { min-height: 44px; padding: 0 14px; font-size: 14px; }
+  .btn:disabled, .btn[aria-disabled="true"] {
+    cursor: not-allowed; background: var(--color-surface-2); color: var(--color-muted);
+    border: 3px dashed var(--color-muted); box-shadow: none;
+  }
+
+  .chip { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 12px; border-radius: 999px; font-weight: 800; font-size: 12px; background: var(--color-surface-2); color: var(--color-accent); }
+  .chip-outline { border: 3px solid var(--color-ink); background: #fff; color: var(--color-ink); border-radius: var(--radius-chip); }
+  .badge { display: inline-flex; align-items: center; border: 3px solid var(--color-ink); border-radius: 999px; padding: 0 10px; font-family: var(--font-display); font-weight: 700; font-size: 13px; color: var(--color-ink); background: var(--color-yellow); }
+
+  .odds { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 52px; min-width: 0; width: 100%;
+    border: 3px solid var(--color-ink); border-radius: var(--radius-row); background: #fff; color: var(--color-ink);
+    font-family: var(--font-display); font-weight: 700; font-size: 15px; line-height: 1.1; box-shadow: var(--shadow-btn); cursor: pointer; transition: transform 80ms, box-shadow 80ms; }
+  .odds[aria-pressed="true"] { background: var(--color-yellow); box-shadow: var(--shadow-pressed); transform: translateY(2px); }
+  .odds:disabled { cursor: not-allowed; background: var(--color-surface-2); color: var(--color-muted); border: 3px dashed var(--color-muted); box-shadow: none; }
+
+  .field { min-height: 44px; border: 3px solid var(--color-ink); border-radius: var(--radius-row); background: #fff; color: var(--color-ink); padding: 0 12px; font-weight: 700; }
+  .field::placeholder { color: var(--color-muted); }
+
+  .tab { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 3px solid transparent; font-family: var(--font-display); font-weight: 600; font-size: 15px; color: var(--color-ink); text-decoration: none; }
+  .tab[aria-selected="true"], .tab[aria-current="page"] { background: var(--color-yellow); border-color: var(--color-ink); }
+  .tab:hover:not([aria-selected="true"]):not([aria-current="page"]) { background: var(--color-surface-2); }
+
+  .confetti { position: absolute; border: 2px solid var(--color-ink); pointer-events: none; }
 }
 
-html { color-scheme: dark; }
-body { background: var(--bg); color: var(--text); }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .btn, .odds { transition: none; }
+  .btn:active:not(:disabled), .odds, .odds[aria-pressed="true"] { transform: none; }
+}
