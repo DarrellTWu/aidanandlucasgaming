@@ -15,7 +15,18 @@ import {
 } from "@alg/db";
 import { sql } from "drizzle-orm";
 import { getViewer } from "@/lib/data";
-import { DISPLAY_NAME_HELP, DISPLAY_NAME_RE } from "@/lib/validation";
+import {
+  firstIssue,
+  formString,
+  groupNameSchema,
+  idSchema,
+  inviteCodeSchema,
+  signInSchema,
+  signUpSchema,
+  slipSchema,
+} from "@/lib/schemas";
+import { safeNextPath } from "@/lib/validation";
+import { POLICIES, limitByIp, limitByUser } from "@/server/rate-limit";
 import { getAuth } from "@/server/auth";
 import { getReadyDb } from "@/server/db";
 import { placeBetForUser, registerSignup, type SlipLegRequest } from "@/server/services";
@@ -37,33 +48,15 @@ export async function placeBetAction(input: PlaceBetInput): Promise<PlaceBetResu
   const viewer = await getViewer();
   if (!viewer) return { ok: false, error: "Sign in to place bets.", code: "unauthenticated" };
 
-  const legsOk =
-    Array.isArray(input?.legs) &&
-    input.legs.length <= 50 &&
-    input.legs.every(
-      (l) =>
-        typeof l?.selectionId === "string" &&
-        typeof l.eventId === "string" &&
-        typeof l.americanOdds === "number" &&
-        (l.line === null || typeof l.line === "number"),
-    );
-  if (!legsOk || typeof input.stake !== "number") return { ok: false, error: "Invalid bet slip." };
+  const parsed = slipSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid bet slip.", code: "invalid_input" };
+
+  if (!(await limitByUser(POLICIES.placeBet, viewer.id))) {
+    return { ok: false, error: "You're placing bets too quickly. Wait a moment and try again.", code: "rate_limited" };
+  }
 
   const db = await getReadyDb();
-  const res = await placeBetForUser(
-    db,
-    viewer.id,
-    {
-      stake: input.stake,
-      legs: input.legs.map((l) => ({
-        selectionId: l.selectionId,
-        eventId: l.eventId,
-        americanOdds: l.americanOdds,
-        line: l.line,
-      })),
-    },
-    new Date(),
-  );
+  const res = await placeBetForUser(db, viewer.id, parsed.data, new Date());
   if (!res.ok) {
     const changed = res.errors.some((e) => e.code === "odds_changed" || e.code === "line_changed");
     return {
@@ -83,23 +76,27 @@ export async function placeBetAction(input: PlaceBetInput): Promise<PlaceBetResu
 export interface AuthFormState {
   error?: string;
   /** Echoed back so React's post-action form reset doesn't wipe what the user typed. */
-  values?: { displayName?: string; email?: string };
+  values?: { displayName?: string; email?: string; age?: boolean };
 }
 
 const str = (fd: FormData, k: string) => (typeof fd.get(k) === "string" ? (fd.get(k) as string).trim() : "");
+const TOO_MANY = "Too many attempts. Please wait a few minutes and try again.";
 
 export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<AuthFormState> {
-  const displayName = str(fd, "displayName");
-  const email = str(fd, "email");
-  const password = (fd.get("password") as string | null) ?? "";
-
-  const values = { displayName, email };
+  const values = { displayName: str(fd, "displayName"), email: str(fd, "email"), age: fd.get("age") === "on" };
   const err = (error: string): AuthFormState => ({ error, values });
 
-  if (!DISPLAY_NAME_RE.test(displayName)) return err(`Display name: ${DISPLAY_NAME_HELP}`);
-  if (!email) return err("Enter your email address.");
-  if (password.length < 8) return err("Password must be at least 8 characters.");
-  if (fd.get("age") !== "on") return err("You must confirm you are 18 or older.");
+  const parsed = signUpSchema.safeParse({
+    displayName: formString(fd, "displayName"),
+    email: formString(fd, "email"),
+    password: formString(fd, "password"),
+    age: formString(fd, "age"),
+    invite: formString(fd, "invite") || undefined,
+  });
+  if (!parsed.success) return err(firstIssue(parsed.error));
+  const { displayName, email, password, invite } = parsed.data;
+
+  if (!(await limitByIp(POLICIES.signUp))) return err(TOO_MANY);
 
   const db = await getReadyDb();
   const taken = await db
@@ -109,7 +106,6 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
     .limit(1);
   if (taken.length > 0) return err("That display name is taken. Please pick another.");
 
-  const invite = str(fd, "invite").toLowerCase();
   let joinedGroupId: string | null = null;
   try {
     const res = await getAuth().api.signUpEmail({
@@ -140,14 +136,15 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
 }
 
 export async function signInAction(_prev: AuthFormState, fd: FormData): Promise<AuthFormState> {
-  const email = str(fd, "email");
-  const password = (fd.get("password") as string | null) ?? "";
-  const values = { email };
+  const values = { email: str(fd, "email") };
+  const parsed = signInSchema.safeParse({ email: formString(fd, "email"), password: formString(fd, "password") });
+  if (!parsed.success) return { error: "Incorrect email or password.", values };
   // Only same-site relative paths (e.g. back to /join/CODE).
-  const next = str(fd, "next");
-  const dest = /^\/(?![/\\])/.test(next) ? next : "/";
+  const dest = safeNextPath(formString(fd, "next")) ?? "/";
+
+  if (!(await limitByIp(POLICIES.signIn))) return { error: TOO_MANY, values };
   try {
-    await getAuth().api.signInEmail({ body: { email, password } });
+    await getAuth().api.signInEmail({ body: parsed.data });
   } catch (e) {
     if (e instanceof APIError) return { error: "Incorrect email or password.", values };
     console.error("[sign-in]", e);
@@ -180,23 +177,31 @@ function groupError(e: unknown): string {
 export async function createGroupAction(_prev: GroupFormState, fd: FormData): Promise<GroupFormState> {
   const viewer = await getViewer();
   if (!viewer) return { error: "Sign in to create a group." };
-  const name = str(fd, "name");
+  const values = { name: str(fd, "name") };
+  const parsed = groupNameSchema.safeParse(formString(fd, "name"));
+  if (!parsed.success) return { error: firstIssue(parsed.error), values };
+  if (!(await limitByUser(POLICIES.groupCreate, viewer.id))) {
+    return { error: "You're creating groups too quickly. Try again later.", values };
+  }
   let id: string;
   try {
-    id = (await createGroup(await getReadyDb(), { name, ownerId: viewer.id })).id;
+    id = (await createGroup(await getReadyDb(), { name: parsed.data, ownerId: viewer.id })).id;
   } catch (e) {
-    return { error: groupError(e), values: { name } };
+    return { error: groupError(e), values };
   }
   revalidatePath("/groups");
   redirect(`/groups/${id}`);
 }
 
 export async function joinGroupAction(code: string): Promise<{ error: string } | void> {
+  const parsed = inviteCodeSchema.safeParse(code);
+  if (!parsed.success) return { error: "That invite link is not valid any more." };
   const viewer = await getViewer();
-  if (!viewer) redirect(`/sign-in?next=${encodeURIComponent(`/join/${code}`)}`);
+  if (!viewer) redirect(`/sign-in?next=${encodeURIComponent(`/join/${parsed.data}`)}`);
+  if (!(await limitByUser(POLICIES.groupJoin, viewer.id))) return { error: "Too many attempts. Try again in a few minutes." };
   let id: string;
   try {
-    id = (await joinGroupByCode(await getReadyDb(), viewer.id, String(code))).group.id;
+    id = (await joinGroupByCode(await getReadyDb(), viewer.id, parsed.data)).group.id;
   } catch (e) {
     return { error: groupError(e) };
   }
@@ -207,7 +212,9 @@ export async function joinGroupAction(code: string): Promise<{ error: string } |
 export async function leaveGroupAction(groupId: string): Promise<void> {
   const viewer = await getViewer();
   if (!viewer) redirect("/sign-in");
-  await leaveGroup(await getReadyDb(), viewer.id, String(groupId));
+  const parsed = idSchema.safeParse(groupId);
+  if (!parsed.success) redirect("/groups");
+  await leaveGroup(await getReadyDb(), viewer.id, parsed.data);
   revalidatePath("/groups");
   redirect("/groups");
 }

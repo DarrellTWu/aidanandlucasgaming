@@ -38,7 +38,10 @@ import {
 import { getAuth } from "@/server/auth";
 import { getReadyDb } from "@/server/db";
 import { getDbAfterTick } from "@/server/runtime";
+import { POLICIES, limitByIp } from "@/server/rate-limit";
 import { formatLine } from "./odds-math";
+import { idSchema, inviteCodeSchema } from "./schemas";
+import { DISPLAY_NAME_RE } from "./validation";
 import type {
   BetView,
   BoardGame,
@@ -205,6 +208,7 @@ export async function getMyGroups(): Promise<GroupSummaryView[]> {
 
 /** A group's page data; null unless the viewer is a member (groups are private). */
 export async function getGroupPage(groupId: string): Promise<GroupPageView | null> {
+  if (!idSchema.safeParse(groupId).success) return null;
   const viewer = await getViewer();
   if (!viewer) return null;
   const db = await getDbAfterTick();
@@ -223,6 +227,11 @@ export async function getGroupPage(groupId: string): Promise<GroupPageView | nul
 }
 
 export async function getJoinPreview(code: string): Promise<JoinPreview | null> {
+  const parsedCode = inviteCodeSchema.safeParse(code);
+  if (!parsedCode.success) return null;
+  code = parsedCode.data;
+  // Throttle invite-code guessing by IP.
+  if (!(await limitByIp(POLICIES.joinPreview))) return null;
   const viewer = await getViewer();
   const db = await getReadyDb();
   const group = await getGroupByInviteCode(db, code);
@@ -244,6 +253,7 @@ export async function getJoinPreview(code: string): Promise<JoinPreview | null> 
 // ---------------------------------------------------------------------------
 
 export async function getProfile(displayName: string): Promise<ProfileView | null> {
+  if (!DISPLAY_NAME_RE.test(displayName)) return null;
   const viewer = await getViewer();
   const db = await getDbAfterTick();
   const u = await getUserByDisplayName(db, displayName);
@@ -275,6 +285,7 @@ export async function getProfile(displayName: string): Promise<ProfileView | nul
 
 /** A bet for the public share page: visible once settled, or to its owner at any time. */
 export async function getSharedBet(betId: string): Promise<SharedBetView | null> {
+  if (!idSchema.safeParse(betId).success) return null;
   const viewer = await getViewer();
   const db = await getDbAfterTick();
   const bet = await getBetWithLegs(db, betId);

@@ -122,6 +122,60 @@ describe("placeBetForUser", () => {
   });
 });
 
+describe("placeBetForUser input validation", () => {
+  const codes = (r: Awaited<ReturnType<typeof placeBetForUser>>) => (r.ok ? [] : r.errors.map((e) => e.code));
+  const bad = (slip: unknown) => placeBetForUser(db, "alice", slip as SlipRequest, NOW);
+
+  it("rejects non-integer, NaN, infinite and negative stakes without touching the wallet", async () => {
+    const [a] = await upcoming(1);
+    const l = leg(a!, "home");
+    const start = await balanceOf("alice");
+    for (const stake of [10.5, Number.NaN, Number.POSITIVE_INFINITY, -50, 0, "100" as unknown as number]) {
+      const r = await bad({ stake, legs: [l] });
+      expect(r.ok, String(stake)).toBe(false);
+    }
+    expect(codes(await bad({ stake: 10.5, legs: [l] }))).toContain("stake_not_integer");
+    expect(codes(await bad({ stake: 5, legs: [l] }))).toContain("stake_too_low");
+    expect(await balanceOf("alice")).toBe(start);
+  });
+
+  it("rejects empty and oversized leg arrays", async () => {
+    const evs = await upcoming(12);
+    expect(codes(await bad({ stake: 100, legs: [] }))).toContain("no_legs");
+    const many = await bad({ stake: 100, legs: evs.map((e) => leg(e, "home")) });
+    expect(codes(many)).toContain("too_many_legs");
+    expect(codes(await bad({ stake: 100, legs: "nope" }))).toContain("no_legs");
+  });
+
+  it("rejects malformed legs (bad ids, fractional odds, non-numeric line)", async () => {
+    const [a] = await upcoming(1);
+    const l = leg(a!, "home");
+    expect((await bad({ stake: 100, legs: [{ ...l, selectionId: "x".repeat(500) }] })).ok).toBe(false);
+    expect((await bad({ stake: 100, legs: [{ ...l, selectionId: "a b;drop table" }] })).ok).toBe(false);
+    expect((await bad({ stake: 100, legs: [{ ...l, americanOdds: 110.5 }] })).ok).toBe(false);
+    expect((await bad({ stake: 100, legs: [{ ...l, line: "3" }] })).ok).toBe(false);
+    expect((await bad({ stake: 100, legs: [null] })).ok).toBe(false);
+    expect((await bad(null)).ok).toBe(false);
+  });
+
+  it("does not trust a client-sent eventId (cannot dodge one-selection-per-event)", async () => {
+    const [a, b] = await upcoming(2);
+    const home = leg(a!, "home");
+    const away = leg(a!, "away");
+    // Same game twice, but the second leg claims to belong to a different event.
+    const r = await bad({ stake: 100, legs: [home, { ...away, eventId: b!.id }] });
+    expect(r.ok).toBe(false);
+    expect(await listBetsForUser(db, "alice", season)).toHaveLength(0);
+  });
+
+  it("never trusts client odds: a lowered-odds-for-higher-payout attempt is rejected", async () => {
+    const [a] = await upcoming(1);
+    const l = leg(a!, "home");
+    const r = await bad({ stake: 100, legs: [{ ...l, americanOdds: 5000 }] });
+    expect(codes(r)).toContain("odds_changed");
+  });
+});
+
 describe("settleOpenBets", () => {
   it("pays winners once, even when run twice, and loses stakes of losers", async () => {
     const evs = await upcoming(100);

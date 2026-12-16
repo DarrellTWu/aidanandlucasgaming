@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { getViewer, getWallet } from "@/lib/data";
 import { SlipProvider } from "@/components/slip-context";
@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   title: "Aidan & Lucas Gaming",
   description: "A play-money sportsbook. Coins have no cash value.",
 };
+
+// viewport-fit=cover lets env(safe-area-inset-*) report the iOS home-indicator inset.
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [viewer, wallet] = await Promise.all([getViewer(), getWallet()]);

@@ -1,5 +1,6 @@
 import { DAILY_ALLOWANCE } from "@alg/core";
 import Link from "next/link";
+import { MobileTabLinks } from "./mobile-tab-links";
 import { signOutAction } from "@/app/actions";
 import type { Viewer } from "@/lib/data";
 
@@ -66,20 +67,9 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="Sections"
-      className="fixed inset-x-0 bottom-0 z-40 h-14 border-t border-line bg-bg/95 backdrop-blur sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
     >
-      <ul className="grid h-full grid-flow-col auto-cols-fr text-sm">
-        {links.map((l) => (
-          <li key={l.href} className="flex">
-            <Link
-              href={l.href}
-              className="flex flex-1 items-center justify-center whitespace-nowrap px-2 text-muted hover:text-ink"
-            >
-              {l.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <MobileTabLinks links={links} />
     </nav>
   );
 }

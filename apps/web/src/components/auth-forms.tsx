@@ -25,7 +25,7 @@ export function SignUpForm({ invite }: { invite?: string }) {
       <Field id="email" defaultValue={state.values?.email} label="Email" type="email" autoComplete="email" />
       <Field id="password" label="Password" type="password" autoComplete="new-password" minLength={8} />
       <div className="flex items-start gap-2">
-        <input id="age" name="age" type="checkbox" required className="mt-1 size-4" />
+        <input id="age" name="age" type="checkbox" required defaultChecked={state.values?.age} className="mt-1 size-4" />
         <label htmlFor="age" className="text-sm">I am 18 or older</label>
       </div>
       <ErrorText error={state.error} />

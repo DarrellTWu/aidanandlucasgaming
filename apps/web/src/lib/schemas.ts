@@ -1,0 +1,57 @@
+// Input schemas shared by server actions, route handlers and services. Never trust client input:
+// everything entering the server is parsed here first.
+import { z } from "zod";
+import { MAX_PARLAY_LEGS } from "@alg/core";
+import { DISPLAY_NAME_HELP, DISPLAY_NAME_RE } from "./validation";
+
+/** Opaque ids (events, markets, selections, bets, groups). Provider ids are not always UUIDs. */
+export const idSchema = z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/, "Invalid id.");
+
+/** Group invite codes are short lowercase alphanumerics; accept a little slack, normalised to lowercase. */
+export const inviteCodeSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(32)
+  .regex(/^[A-Za-z0-9]+$/, "Invalid invite code.")
+  .transform((s) => s.toLowerCase());
+
+const MAX_STAKE_INPUT = 1_000_000_000; // sanity cap; the real limit is the wallet balance
+
+export const slipLegSchema = z.object({
+  selectionId: idSchema,
+  eventId: idSchema,
+  americanOdds: z.number().int().min(-100_000).max(100_000),
+  line: z.number().finite().min(-1000).max(1000).nullable(),
+});
+
+export const slipSchema = z.object({
+  stake: z.number().int().min(1).max(MAX_STAKE_INPUT),
+  legs: z.array(slipLegSchema).min(1).max(MAX_PARLAY_LEGS),
+});
+
+export const displayNameSchema = z.string().trim().regex(DISPLAY_NAME_RE, `Display name: ${DISPLAY_NAME_HELP}`);
+
+export const signUpSchema = z.object({
+  displayName: displayNameSchema,
+  email: z.string().trim().min(1, "Enter your email address.").max(254).pipe(z.email("Enter a valid email address.")),
+  password: z.string().min(8, "Password must be at least 8 characters.").max(128, "Password is too long (128 max)."),
+  age: z.literal("on", { error: "You must confirm you are 18 or older." }),
+  invite: inviteCodeSchema.optional(),
+});
+
+export const signInSchema = z.object({
+  email: z.string().trim().min(1).max(254),
+  password: z.string().min(1).max(128),
+});
+
+export const groupNameSchema = z.string().trim().min(1, "Enter a group name.").max(40, "Group names are at most 40 characters.");
+
+export const formString = (fd: FormData, key: string): string | undefined => {
+  const v = fd.get(key);
+  return typeof v === "string" ? v : undefined;
+};
+
+export function firstIssue(e: z.ZodError): string {
+  return e.issues[0]?.message ?? "Invalid input.";
+}
