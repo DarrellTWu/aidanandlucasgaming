@@ -17,7 +17,7 @@ Decision record: [ADR 0011](../adr/0011-xp-and-progression.md). **Status: draft 
 | Each settled bet | 5, +5 if it won | First 10 settled bets a day (anti-grind cap) |
 | **Main sport bonus** | ×2 on the two rows above for bets whose legs are all in your main sport | §10 |
 | Play streak bonus | 10 × streak day, max 70 | Per day with activity (§5) |
-| Daily mission | 100 each | Up to 3 held at once, 1 reroll a day (§6) |
+| Daily mission | 100 each | Up to 3 held at once, each rerollable once a day (§6) |
 | Achievement unlocked ✅ | 50 / 100 / 250 / 500 / 1,000 by tier | Once each (§7); earlier badges backfill on the next refresh |
 | Referral ✅ | 100 to the referrer | Once per referred player (group invite or `?ref=` share link), when that player completes the Rookie quests (§3). XP only, never coins |
 | Duel win | 50 | |
@@ -68,8 +68,8 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 
 ## 6. Daily missions (replaces the weekly draft) ✅ (phase 2a)
 - A player **holds up to 3 missions**. Missions don't expire.
-- **Dealing:** at the start of each NY day, one new mission is dealt into each empty slot. **Interpretation to confirm:** a full hand gets nothing new, so finishing missions is how you get new ones.
-- **Reroll:** one free reroll a day swaps one held mission for a fresh draw.
+- **Dealing:** at the start of each NY day, one new mission is dealt into each empty slot. A full hand gets nothing new, so finishing missions is how you get new ones (confirmed by the owner, 2026-12-18).
+- **Reroll:** **each held mission can be rerolled once per NY day** (owner, 2026-12-18), matching the one new mission a day you would otherwise get. ⏳ Code still allows 1 reroll per day in total; change pending.
 - 100 XP each (×2 main-sport bonus does not apply to missions).
 - Pool mix: variety ("win a player prop", "bet both leagues"), competition ("win a duel", "enter a tournament"), social ("react to 3 friends' bets") and volume ("place 3 parlays"). Draws are personal and weighted toward the player's main sport.
 
@@ -180,7 +180,7 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 5. Bet types: **all visible from day one** (collapsible OK).
 
 ## 12. Open questions for the owner
-1. Daily missions: is the §6 reading right (full hand = no new deal), or should a completed mission be replaced immediately (still max 3 completions a day)?
+1. ~~Daily missions~~ Decided: full hand gets nothing new; each mission rerollable once a day.
 2. Name for the class: "Main", or another (Home league, Allegiance, Specialty)?
 3. Subscription and sport boards: OK with the §10 default (cosmetic access to all boards, prize eligibility only on your free main)?
 4. With a main sport, do sport-board prizes start now (NBA champion, NFL champion) or stay season-champion-only per answer 4?
