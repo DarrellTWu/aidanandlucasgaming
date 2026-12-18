@@ -28,7 +28,7 @@ The serious problems sit **above** the foundations, and they share a cause: feat
 | Package architecture | **B+** | Pure `core`, ledgers, provider seam; app layer lacks a use-case boundary (A-03) | [01](01-architecture.md) |
 | Runtime architecture | **C** | Tick inside renders (measured 2×/Board render); no error/loading boundaries; no observability | [01](01-architecture.md), [05](05-web-app.md) |
 | Ledger & concurrency | **B+** | Ledger sound and settle-once holds; health limits checked outside tx; futures pay into ended seasons | [02](02-ledger-and-concurrency.md) |
-| Game integrity (pricing / simulation) | **D** | Live scores and the seed leak results; Close bet and price caps give riskless edges | [04](04-domain-logic.md), [02](02-ledger-and-concurrency.md) |
+| Game integrity (pricing / simulation) | **D** | Live scores and the seed leak results; live over is +16% blind (P-01); Close bet gives riskless edges; holds range from +5% (player edge) to −97% across markets | [04](04-domain-logic.md), [02](02-ledger-and-concurrency.md) |
 | Security | **C+** | No IDOR or hidden-pick leaks, timing-safe cron, good beta-gate atomicity; but admin by unverified email and an unvalidated `update-user` | [03](03-security.md) |
 | Domain code quality | **B** | Pure, DST-safe, readable; duplication and example-only tests | [04](04-domain-logic.md) |
 | Web app | **C+** | Good server/client hygiene and zod validation; god module, N+1s, non-atomic round robins | [05](05-web-app.md) |
@@ -37,6 +37,7 @@ The serious problems sit **above** the foundations, and they share a cause: feat
 | Tooling & CI | **C+** | Lint only in web, no formatter, TS 6/7 split, one serial CI job | [06](06-data-tooling-tests.md) |
 | Docs | **B−** | Unusually thorough; drifting and sprawling | [06](06-data-tooling-tests.md) |
 | Behaviour on real Postgres | **B−** | Overspend, top-up and settle-once all hold on Postgres 16; but beta-code redemption crashes (PG-01) and the daily limit is bypassable (PG-02); CI never uses the prod driver (PG-03) | [08](08-real-postgres.md) |
+| Pricing calibration (EV per market) | see above | Per-market EV table with CIs, target holds and a proposed CI test | [07](07-pricing-calibration.md) |
 
 ## Ranked findings (fix in this order)
 Verified = the lead auditor re-checked it independently in code (or by measurement).
@@ -46,6 +47,7 @@ Verified = the lead auditor re-checked it independently in code (or by measureme
 |---|---|---|---|---|
 | 1 | D-02 = S-01 | Critical | Every result is a pure function of `ODDS_SEED`, which is `alpha` (the default) in `.env.example` and on staging. Anyone with the code can compute future scores; a short custom seed can be brute-forced against the public board. Fix: long random secret seed now. Longer term, results must not be derivable before kickoff (commit-reveal or server-side randomness drawn at game time). | Yes |
 | 2 | D-01 = L-01 | Critical | Live score = final score × path fraction (`packages/odds/src/simulated.ts:338-345`), so a live game reveals its result: +27–76% ROI on live totals, and Close bet harvests the same signal. Fix: simulate the game forward in time (score at t independent of the future), or draw the remainder at run time. | Yes |
+| 2a | **P-01** | Critical | Live score lags the clock by up to one step (`simulated.ts:342` floors to the last step) while pricing uses the true remaining time, so **always betting the live over** returns +16.3% (NBA) / +2.3% (NFL) with no skill. Same root cause as D-01: fix the live model, not the symptom. | Yes (code) |
 | 3 | D-04 = L-02 | High | Close bet floors dying legs at 1% and stays open after live markets suspend: a dead 1,000-coin 10-leg parlay closes for 9,728. | — |
 | 4 | L-03 ≈ D-07, L-04 | High | Price caps (live ML clamp 0.98, 90% pregame cap) and pregame drift give riskless +3–8% edges, compounding with Close bet. | — |
 | 5 | S-02 | High | `/admin/beta` is granted to any session whose email is in `ADMIN_EMAILS`, but emails are never verified. If the owner has not registered that address yet (and the gate is off, the default), anyone can, and gets beta codes plus the waitlist. Fix: register the owner first; check against a user-ID allowlist or require verified email for admin. | Yes |
@@ -63,7 +65,7 @@ Verified = the lead auditor re-checked it independently in code (or by measureme
 | 11 | S-04, S-05 | Medium | Rate limits fail open to per-process memory; no per-account sign-in limit; push sends to any user-supplied https URL (blind SSRF) with no subscription cap. |
 | 13 | L-06 | Medium | Futures settle into an ended season's wallet, changing past standings. |
 | 14 | W-08 | Medium | Round robins are placed as several client-driven action calls (`components/bet-slip.tsx:161`) and can end up half-placed. |
-| 15 | D-05, D-08 | Medium | SGP priced at −25–55% EV for players; league standings ignore uneven bye weeks. |
+| 15 | P-02–P-05, P-07, D-08 | Medium | Calibration (105k simulated games): naive live ML holds 20–45%; teaser table fits only NFL totals (NFL spreads −17–41%, NBA totals −20–36%); prop-heavy SGPs hold 18–48% (2-leg score SGPs are fine, narrowing D-05); futures hold 27% vs 20% configured and sell eliminated teams at +9900; NBA big underdogs +5.3% to anyone. League standings ignore uneven bye weeks (D-08). |
 | 16 | L-13 | Low/Med | Nothing voids bets on games that never resolve, so contests, brackets and leagues can stall. |
 
 ### Engineering hygiene (schedule)
@@ -78,7 +80,7 @@ Verified = the lead auditor re-checked it independently in code (or by measureme
 | 23 | T-19 | Doc drift (ARCHITECTURE says "not deployed"; migration ranges stale). |
 
 ## Cross-references
-Found independently by two or more auditors (raises confidence): D-01 = L-01; D-02 = S-01; D-04 = L-02; D-07 ≈ L-03; D-03 = L-05; T-13 = W-12 = S-08; A-01 = W-01/W-02 = S-07; A-05 ≈ W-06.
+Found independently by two or more auditors (raises confidence): P-01 ⊂ D-01 root cause; P calibration confirms D-01, D-04, D-06 (NFL totals only), L-04, narrows D-05, weakens D-07 (+1.3%, CI spans 0); D-01 = L-01; D-02 = S-01; D-04 = L-02; D-07 ≈ L-03; D-03 = L-05; T-13 = W-12 = S-08; A-01 = W-01/W-02 = S-07; A-05 ≈ W-06.
 
 ## Method
 - Five parallel auditors (ledger/concurrency, security, domain logic, web app, schema/tests/tooling) plus the lead's architecture review. Every Critical and High finding in this summary marked "Verified" was re-checked by the lead in code.
