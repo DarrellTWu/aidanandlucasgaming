@@ -1,4 +1,4 @@
-import { BETA_PROBLEM_MESSAGE, isAdminEmail, type BetaGateConfig } from "@alg/core";
+import { BETA_PROBLEM_MESSAGE, isBootstrapSignup, type BetaGateConfig } from "@alg/core";
 import { getGroupByInviteCode, recordBetaRedemption, releaseBetaUse, reserveBetaUse, type Db } from "@alg/db";
 
 export const BETA_TOO_MANY = "Too many invite code attempts. Please wait a few minutes and try again.";
@@ -19,9 +19,9 @@ export async function claimBetaAccess(
   opts: { now?: Date; attemptAllowed: () => Promise<boolean> },
 ): Promise<BetaAccess> {
   if (!cfg.enabled) return { ok: true, codeId: null };
-  // Bootstrap: an ADMIN_EMAILS address can always create its account (the owner needs one to reach /admin/beta).
-  if (isAdminEmail(cfg, input.email)) return { ok: true, codeId: null };
   if (!(await opts.attemptAllowed())) return { ok: false, error: BETA_TOO_MANY };
+  // Owner bootstrap: an ADMIN_EMAILS address entering the secret BETA_BOOTSTRAP_CODE (rate-limited like any code).
+  if (isBootstrapSignup(cfg, input.email, input.betaCode)) return { ok: true, codeId: null };
   const now = opts.now ?? new Date();
   const code = input.betaCode?.trim();
   let problem: keyof typeof BETA_PROBLEM_MESSAGE = code ? "unknown" : "missing";

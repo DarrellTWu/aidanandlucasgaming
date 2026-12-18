@@ -63,6 +63,8 @@ export interface BetaGateConfig {
   enabled: boolean;
   allowGroupInvites: boolean;
   adminEmails: string[];
+  /** BETA_BOOTSTRAP_CODE: a secret code that lets an ADMIN_EMAILS address create its account while the gate is on. */
+  bootstrapCode: string | null;
 }
 
 /** BETA_GATE default off; BETA_ALLOW_GROUP_INVITES default on. */
@@ -73,7 +75,22 @@ export function betaGateConfig(env: Record<string, string | undefined>): BetaGat
     enabled: on(env.BETA_GATE),
     allowGroupInvites: !off(env.BETA_ALLOW_GROUP_INVITES),
     adminEmails: parseEmailList(env.ADMIN_EMAILS),
+    bootstrapCode: env.BETA_BOOTSTRAP_CODE?.trim() || null,
   };
+}
+
+/**
+ * Owner bootstrap: true only when the gate has a bootstrap code configured, the entered code matches it, and the
+ * email is an admin. An admin email alone is not enough: there is no email verification yet, so anyone could
+ * type the owner's address.
+ */
+export function isBootstrapSignup(cfg: BetaGateConfig, email: string | null | undefined, code: string | null | undefined): boolean {
+  const want = cfg.bootstrapCode;
+  const got = code?.trim() ?? "";
+  if (!want || got.length !== want.length) return false;
+  let diff = 0;
+  for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ got.charCodeAt(i);
+  return diff === 0 && isAdminEmail(cfg, email);
 }
 
 export function isAdminEmail(cfg: BetaGateConfig, email: string | null | undefined): boolean {

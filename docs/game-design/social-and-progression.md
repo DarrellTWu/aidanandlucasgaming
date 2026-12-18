@@ -11,7 +11,7 @@ Source of truth: `packages/db/src/repo/{groups,social,achievements}.ts`, `packag
 | Age gate | 18+ attestation checkbox at sign-up (required) |
 | Display name | 3-20 characters: letters, numbers, underscore; unique (looked up case-insensitively) |
 | Email + password | Email required; password 8-128 characters; no email verification yet |
-| Private beta gate (`BETA_GATE=on`; default off) | Sign-up needs a beta code (8 characters, lookalike-free alphabet; admin-made at `/admin/beta`; optional max uses and expiry; revocable) or a valid group invite link (`BETA_ALLOW_GROUP_INVITES`, default on). `?ref=` share links alone do not grant access. Emails in `ADMIN_EMAILS` may always sign up (owner bootstrap). Existing accounts and sign-in are never gated. Signed-out visitors can join a waitlist (email + optional note, deduped, no emails sent) |
+| Private beta gate (`BETA_GATE=on`; default off) | Sign-up needs a beta code (8 characters, lookalike-free alphabet; admin-made at `/admin/beta`; optional max uses and expiry; revocable) or a valid group invite link (`BETA_ALLOW_GROUP_INVITES`, default on). `?ref=` share links alone do not grant access. Emails in `ADMIN_EMAILS` address may sign up with the secret `BETA_BOOTSTRAP_CODE` (owner bootstrap; the email alone is not enough). Existing accounts and sign-in are never gated. Signed-out visitors can join a waitlist (email + optional note, deduped, no emails sent) |
 
 ### Groups (private leagues)
 

@@ -45,7 +45,7 @@ describe("codes", () => {
 describe("config", () => {
   it("defaults: gate off, group invites on", () => {
     const c = betaGateConfig({});
-    expect(c).toEqual({ enabled: false, allowGroupInvites: true, adminEmails: [] });
+    expect(c).toEqual({ enabled: false, allowGroupInvites: true, adminEmails: [], bootstrapCode: null });
   });
   it("reads env", () => {
     const c = betaGateConfig({ BETA_GATE: "ON", BETA_ALLOW_GROUP_INVITES: "off", ADMIN_EMAILS: "A@x.com, b@y.com" });

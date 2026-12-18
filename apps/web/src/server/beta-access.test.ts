@@ -92,10 +92,14 @@ describe("gate on", () => {
     expect((await recordInviteSignup(db, "friend", g.inviteCode))?.id).toBe(g.id);
   });
 
-  it("an ADMIN_EMAILS address can always sign up (bootstrap), others cannot", async () => {
-    const withAdmin = betaGateConfig({ BETA_GATE: "on", ADMIN_EMAILS: "Owner@x.com" });
-    expect(await claimBetaAccess(db, withAdmin, { email: "owner@x.com" }, allow)).toEqual({ ok: true, codeId: null });
-    expect((await claimBetaAccess(db, withAdmin, { email: "other@x.com" }, allow)).ok).toBe(false);
+  it("owner bootstrap needs an ADMIN_EMAILS address AND the secret BETA_BOOTSTRAP_CODE", async () => {
+    const withAdmin = betaGateConfig({ BETA_GATE: "on", ADMIN_EMAILS: "Owner@x.com", BETA_BOOTSTRAP_CODE: "s3cret-boot" });
+    expect(await claimBetaAccess(db, withAdmin, { email: "owner@x.com", betaCode: "s3cret-boot" }, allow)).toEqual({ ok: true, codeId: null });
+    expect((await claimBetaAccess(db, withAdmin, { email: "owner@x.com" }, allow)).ok).toBe(false); // admin email alone is not enough
+    expect((await claimBetaAccess(db, withAdmin, { email: "owner@x.com", betaCode: "wrong-boot1" }, allow)).ok).toBe(false);
+    expect((await claimBetaAccess(db, withAdmin, { email: "other@x.com", betaCode: "s3cret-boot" }, allow)).ok).toBe(false);
+    const noCode = betaGateConfig({ BETA_GATE: "on", ADMIN_EMAILS: "Owner@x.com" });
+    expect((await claimBetaAccess(db, noCode, { email: "owner@x.com", betaCode: "" }, allow)).ok).toBe(false);
   });
 
   it("an unknown group invite does not grant access", async () => {
