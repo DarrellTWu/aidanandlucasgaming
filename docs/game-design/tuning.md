@@ -79,7 +79,8 @@ All of these are literals or fields of `LEAGUE_CONFIG` in one file; there is no 
 
 | Knob | Current value | Location | Affects | Rationale | Signal to change | Mid-season risk |
 |---|---|---|---|---|---|---|
-| Sync staleness | 2 minutes | `SYNC_STALE_MS` in `apps/web/src/server/services.ts` | Odds freshness | Keep load low | Players see stale odds | Low |
+| Sync staleness | 2 minutes (shared by all server instances via `job_leases.last_sync_at`) | `SYNC_STALE_MS` in `apps/web/src/server/services.ts` | Odds freshness | Keep load low | Players see stale odds | Low |
+| Tick lease | 3 minutes; one instance ticks at a time, others skip | `TICK_LEASE_MS` in `apps/web/src/server/services.ts` | How long a crashed instance can block other ticks; overlap if a tick runs longer | Load guard only: each tick step is idempotent on its own | Ticks regularly take longer than 3 min, or settlement lags after an instance crash | Low |
 | Sync window | 1 day back to 7 days ahead | `syncOdds` in `services.ts` (literal `DAY_MS` math) — **NOT CENTRALIZED** | How far ahead the board and flagship tournaments can plan | | Players want longer horizon | Low |
 | Board size | 80 events | `listUpcomingEvents` limit in `apps/web/src/lib/data.ts` — **NOT CENTRALIZED** | What the board shows | | Games missing from the board | Low |
 | Flagship planning horizon | 9 days of events scanned; NBA Night today +2 days; NFL Sunday this + next Sunday | `ensureSystemTournaments` (`services.ts`), `planSystemTournaments` (`contests.ts`) — **NOT CENTRALIZED** | Which tournaments exist and when | | Tournaments missing because tick ran late | Low |

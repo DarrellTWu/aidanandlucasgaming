@@ -35,21 +35,28 @@ To reset the local DB, delete `apps/web/.data/`.
 
 ## 3. Deploying (the owner's next focus)
 
-1. **Postgres (Neon):** create a database and set `DATABASE_URL=postgres://…`. Migrations run automatically on first DB use (`migrate()` in `apps/web/src/server/db.ts`). Never use `pglite:` in production; it is single-process and the disk is ephemeral.
-2. **Vercel:**
+1. **Postgres (Neon):** create a database. Never use `pglite:` in production; it is single-process and the disk is ephemeral.
+   - **Two URLs.** `DATABASE_URL` = the **pooled** URL (host contains `-pooler`; PgBouncer in transaction mode). The app sees `-pooler` and turns prepared statements off (override with `DB_PREPARE=0/1`). `DATABASE_URL_UNPOOLED` = the **direct** URL, used for migrations. Neon's Vercel integration sets both. Another host works too: use its pooled URL for `DATABASE_URL` and its direct URL for `DATABASE_URL_UNPOOLED` (or `MIGRATIONS_DATABASE_URL`).
+   - **Connections:** each server instance opens at most `DB_POOL_MAX` connections (default 5). The pooler absorbs many instances; on a direct URL, keep instances × `DB_POOL_MAX` under the database's connection limit.
+2. **Migrations:**
+   - **Deploy step (recommended):** `pnpm db:migrate`. It uses `MIGRATIONS_DATABASE_URL`, else `DATABASE_URL_UNPOOLED`, else `DATABASE_URL`, and is safe to run on every deploy. Then set `SKIP_RUNTIME_MIGRATIONS=1` on the app. On Vercel (root directory `apps/web`), set the build command to `pnpm --filter @alg/db db:migrate && next build`. Preview deploys then migrate whatever database their env points at, so give Preview its own Neon branch.
+   - **Fallback:** without `SKIP_RUNTIME_MIGRATIONS`, the app migrates on first DB use (`apps/web/src/server/db.ts`). Instances cold-starting together are safe: migrations run in one transaction behind `pg_advisory_xact_lock`, which also works through the pooler.
+   - The migration SQL is traced into every server bundle (`outputFileTracingIncludes` in `apps/web/next.config.ts`), so `MIGRATIONS_DIR` should not be needed. Set it to the absolute path of `packages/db/drizzle` only if the app logs that it cannot find migrations.
+3. **Vercel:**
    - Import the repo, with root directory `apps/web` (pnpm workspace; build `next build`).
-   - Set the env vars from `.env.example`: `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `BETTER_AUTH_URL` (the public URL; required in production), `CRON_SECRET`, `ODDS_SEED`.
-   - If migrations aren't found, set `MIGRATIONS_DIR` to the absolute path of `packages/db/drizzle` in the build output.
-3. **Cron:**
+   - Set the env vars from `.env.example`: `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `BETTER_AUTH_URL` (the public URL; required in production), `CRON_SECRET`, `ODDS_SEED`, plus the database vars above.
+   - Running several instances is supported for the database work: one instance ticks at a time (lease in `job_leases`) and settlement is idempotent. The rate limiter is still per process (item 5).
+4. **Cron:**
    - Call `GET /api/cron/tick` with `Authorization: Bearer $CRON_SECRET` every 1–2 minutes.
    - The cron route refuses to run in production if `CRON_SECRET` is unset.
    - Vercel Hobby cron is daily only, so use Vercel Pro or an external scheduler (e.g. a GitHub Actions schedule or an uptime pinger).
    - Pages also tick lazily, so the site works without cron, just with lag.
-4. **Before opening to the public:**
+   - The response is `{ ok: true, ran }`; `ran: false` means another instance was already ticking, which is fine.
+5. **Before opening to the public:**
    - Swap the in-memory rate limiter for Upstash/Redis: implement the `RateLimiter` interface in `apps/web/src/lib/rate-limit.ts` and wire it in `server/rate-limit.ts`.
    - Add email verification (Resend).
    - Complete legal review.
-5. **Cloud agent sessions:** the sandbox network allows npm/GitHub only. To reach the odds API, a hosted DB or Vercel from an agent session, add those hosts to the environment's allowlist. Keys go in as environment secrets, never in the repo.
+6. **Cloud agent sessions:** the sandbox network allows npm/GitHub only. To reach the odds API, a hosted DB or Vercel from an agent session, add those hosts to the environment's allowlist. Keys go in as environment secrets, never in the repo.
 
 After the first deploy, run the seed only against a **staging** DB, never production. Then smoke-test sign-up → bet → `/api/cron/tick` → settlement.
 

@@ -6,6 +6,12 @@ Source: ADRs and `git log`. The whole project to date was built on 2026-12-16 (U
 
 Entry format: **date** - what changed - old -> new - why - reference.
 
+## 2026-12-18
+
+| Time | Decision | Old -> new | Why | Ref |
+|---|---|---|---|---|
+| (this change) | **Multi-instance tick (no rule change)** | Per-process tick lock and odds-sync throttle -> a database lease (`TICK_LEASE_MS` = 3 min) so one server instance ticks at a time, and the 2-minute sync throttle is shared across instances. Settlement, payouts and contest/pool outcomes are unchanged | Hosted deploys run several instances | migration 0009, `docs/HANDOFF.md` section 3 |
+
 ## 2026-12-16
 
 | Time | Decision | Old -> new | Why | Ref |
