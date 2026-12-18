@@ -10,7 +10,7 @@ Method: Postgres 16.15 locally (port 54329). I wrote a scratch race test (`race.
 
 ### PG-01 — Beta-code redemption throws on real Postgres; the beta gate cannot admit anyone by code in production
 - **Severity:** High (blocks the planned private-beta launch; nothing is broken today because `BETA_GATE` is off)
-- **Status:** Confirmed by running the code on Postgres 16 through postgres-js.
+- **Status:** Confirmed by running the code on Postgres 16 through postgres-js. It fails **on every call**: single or parallel, cold or warm connection, with prepared statements on (`DB_PREPARE=1`, the default for direct URLs) and off (`DB_PREPARE=0`, the default for Neon's pooled URL).
 - **Evidence:** `packages/db/src/repo/beta.ts:72`:
   ```ts
   sql`(${betaCodes.expiresAt} is null or ${betaCodes.expiresAt} > ${now})`,
