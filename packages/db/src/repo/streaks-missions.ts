@@ -304,6 +304,22 @@ export async function firstBetLeagues(db: Db, userId: string, from: Date, to: Da
 }
 
 /**
+ * True when the player did something quests or missions look at (bet, competition or pool entry, pool pick, group
+ * join, follow, reaction) after the last refresh, so their progress shows on the next render instead of up to a
+ * throttle window later.
+ */
+function actedSinceRefresh(userId: string) {
+  const r = sql`"user_streaks"."refreshed_at"`;
+  return sql`(exists (select 1 from bets where user_id = ${userId} and placed_at > ${r})
+    or exists (select 1 from contest_entries where user_id = ${userId} and joined_at > ${r})
+    or exists (select 1 from pool_entries where user_id = ${userId} and joined_at > ${r})
+    or exists (select 1 from pool_picks where user_id = ${userId} and updated_at > ${r})
+    or exists (select 1 from group_members where user_id = ${userId} and joined_at > ${r})
+    or exists (select 1 from follows where follower_id = ${userId} and created_at > ${r})
+    or exists (select 1 from reactions where user_id = ${userId} and created_at > ${r}))`;
+}
+
+/**
  * Claims the right to run a full progress refresh: true when none ran for this user within `windowMs` before `now`.
  * One atomic upsert, so concurrent renders (or instances) can't both claim it.
  */
@@ -312,7 +328,11 @@ export async function claimProgressRefresh(db: Db, userId: string, now: Date, wi
   const rows = await db
     .insert(userStreaks)
     .values({ userId, refreshedAt: now, updatedAt: now })
-    .onConflictDoUpdate({ target: userStreaks.userId, set: { refreshedAt: now }, setWhere: or(isNull(userStreaks.refreshedAt), lt(userStreaks.refreshedAt, threshold)) })
+    .onConflictDoUpdate({
+      target: userStreaks.userId,
+      set: { refreshedAt: now },
+      setWhere: or(isNull(userStreaks.refreshedAt), lt(userStreaks.refreshedAt, threshold), actedSinceRefresh(userId)),
+    })
     .returning({ userId: userStreaks.userId });
   return rows.length > 0;
 }

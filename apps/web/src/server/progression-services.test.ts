@@ -97,6 +97,15 @@ describe("refresh throttle", () => {
     expect(await claimProgressRefresh(db, "alice", new Date(NOW.getTime() + 61_000), 60_000)).toBe(true);
     expect(await claimProgressRefresh(db, "alice", new Date(NOW.getTime() + 61_000), 0)).toBe(false); // same instant: already stamped
   });
+
+  it("a new action (here a bet) lifts the throttle so quest progress shows at once", async () => {
+    expect(await claimProgressRefresh(db, "alice", NOW, 60_000)).toBe(true);
+    expect(await claimProgressRefresh(db, "alice", new Date(NOW.getTime() + 10_000), 60_000)).toBe(false);
+    const bet = await placeBetForUser(db, "alice", { stake: 100, legs: [legOf((await upcoming())[0]!)] }, new Date(NOW.getTime() + 20_000));
+    expect(bet.ok).toBe(true);
+    expect(await claimProgressRefresh(db, "alice", new Date(NOW.getTime() + 30_000), 60_000)).toBe(true);
+    expect(await claimProgressRefresh(db, "alice", new Date(NOW.getTime() + 40_000), 60_000)).toBe(false);
+  });
 });
 
 describe("Rookie quests", () => {

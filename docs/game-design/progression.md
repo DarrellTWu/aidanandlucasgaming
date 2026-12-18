@@ -191,7 +191,7 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 - **Rookie badge** now requires the seven quests. Players who finished the old five-item checklist keep the badge they earned.
 
 ### Polish notes (2026-12-18)
-- **Refresh throttle:** `refreshProgress` takes `{ force }`. Renders (layout) skip the full refresh when one ran for that player within `PROGRESS_REFRESH_THROTTLE_MS` (60 s); the stamp is `user_streaks.refreshed_at`, claimed by one atomic upsert (`claimProgressRefresh`), so it holds across instances. The explicit actions (teams, odds guide, leaderboard visit, dismiss) pass `force: true`. Effect: progress made through other paths (a bet, a mission) can show up to 60 s later. Migration `0014_progress_refresh_throttle`.
+- **Refresh throttle:** `refreshProgress` takes `{ force }`. Renders (layout) skip the full refresh when one ran for that player within `PROGRESS_REFRESH_THROTTLE_MS` (60 s); the stamp is `user_streaks.refreshed_at`, claimed by one atomic upsert (`claimProgressRefresh`), so it holds across instances. The explicit actions (teams, odds guide, leaderboard visit, dismiss) pass `force: true`. Effect: progress made through other paths (a bet, a mission) can show up to 60 s later. Migration `0014_progress_refresh_throttle`. A new bet, competition or pool entry, pool pick, group join, follow or reaction since the stamp lifts the throttle, so quest progress shows on the next render.
 - **Board mobile:** the quest and Today cards sit in one collapsible "Your progress" strip below `sm` (`ProgressStrip`); the desktop slip column is not rendered on `/me`, `/u`, `/notifications`, `/learn`, `/welcome` (`SlipDock`).
 
 ### Phase 2b notes (2026-12-18)
