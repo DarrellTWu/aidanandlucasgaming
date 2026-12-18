@@ -68,6 +68,16 @@ Verified = the lead auditor re-checked it independently in code (or by measureme
 | 15 | P-02–P-05, P-07, D-08 | Medium | Calibration (105k simulated games): naive live ML holds 20–45%; teaser table fits only NFL totals (NFL spreads −17–41%, NBA totals −20–36%); prop-heavy SGPs hold 18–48% (2-leg score SGPs are fine, narrowing D-05); futures hold 27% vs 20% configured and sell eliminated teams at +9900; NBA big underdogs +5.3% to anyone. League standings ignore uneven bye weeks (D-08). |
 | 16 | L-13 | Low/Med | Nothing voids bets on games that never resolve, so contests, brackets and leagues can stall. |
 
+### Competitive integrity under the owner's multi-account policy (third pass, [10](10-abuse-and-farming.md))
+Policy: several accounts are fine; colluding accounts must not raise any single account's win chance against a single-account player.
+| # | ID | Sev | Finding | Verified |
+|---|---|---|---|---|
+| C1 | **F-02** | High | **Duel forfeits feed rating.** A side with no bets loses (`packages/core/src/contests.ts:120`) and Elo is zero-sum (`contests.ts:126-130`), so a main can farm rating from alts that accept and never bet. Diamond takes about 34 fed wins (about a day). Rating sets bracket seeds and byes, so fed rating is a real edge over single-account players. This **violates the policy**. Fix: duels where a side never bets don't change rating (void instead of forfeit), cap rating gain from repeated opponents, and give no rating change for duels between accounts linked by collusion signals. | Yes (code) |
+| C2 | F-03 | Medium (High once prizes exist) | Opposite-side hedging across alts inside one tournament or pool guarantees a top finish (16 alts guarantee a score of about 13,300). **Violates the policy.** Fix: per-person entry caps in prize competitions, plus detection of correlated opposite-side entries. | — |
+| C3 | F-04 | Medium | Alts can deliberately lose in group brackets and leagues; four accounts are enough to earn finish XP. Violates the policy where finishes carry ranking or XP-board weight. | — |
+| C4 | F-01, F-06 | Critical as game design | The prize board ranks raw profit with no cap on how much one bet can count. 400 ten-leg 100-coin parlays give a skill-free account a 32% chance to beat the honest #1 (about 11,300 profit). **Strictly, this is level per account**, so it doesn't break the policy as written. But the prize then rewards luck over skill, and a person's chance rises with the number of accounts (2 for 50%, 6 for 90%). Fix: cap how much one bet can count toward the board (e.g. 5,000), rank by a consistency-weighted metric, and make prize eligibility one account per person with an identity check at prize time. | — (model) |
+| C5 | F-05, F-07, F-08 | Low | XP uncapped via alts (affects the XP board); no per-recipient challenge cap and no block or mute; the daily bet limit can be removed instantly. | — |
+
 ### Engineering hygiene (schedule)
 | # | ID(s) | Finding |
 |---|---|---|
