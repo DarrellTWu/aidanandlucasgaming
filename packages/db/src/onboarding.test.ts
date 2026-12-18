@@ -109,8 +109,8 @@ describe("Rookie achievement", () => {
     await joinContest(db, c.id, "a", new Date("2026-12-30T00:00:00Z"));
     const earned = evaluateAchievements(await getAchievementFacts(db, "a"));
     expect(earned).toContain("rookie");
-    expect(await grantAchievements(db, "a", earned, new Date())).toEqual(["rookie"]);
+    expect(await grantAchievements(db, "a", earned, new Date())).toEqual(["founder", "rookie"]); // starting the group also earns Founder
     expect(await grantAchievements(db, "a", earned, new Date())).toEqual([]);
-    expect((await listUserAchievements(db, "a")).map((x) => x.achievementId)).toEqual(["rookie"]);
+    expect((await listUserAchievements(db, "a")).map((x) => x.achievementId).sort()).toEqual(["founder", "rookie"]);
   });
 });

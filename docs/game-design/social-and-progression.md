@@ -109,23 +109,9 @@ Pushes, voids and contest bets are never news. Who sees an item: the viewer's fo
 
 ### Achievements (badges)
 
-Skill and variety based; no volume grinds and no streaks. Evaluated from the player's facts and granted idempotently (unique per user and badge) whenever something relevant happens: a bet settles, a contest finalizes (for every entrant), someone tails one of your bets, or a friend signs up through your group invite. Each grant writes a feed item. Badges are recognition only. Shown on the profile (the owner also sees locked ones) and on recaps. Contest bets never count.
+Skill, variety and milestone based; no volume grinds. There are now **43 achievements** in five categories and five tiers (bronze to diamond), each paying tier XP once (never coins). The full list with exact criteria, rarity, the showcase and the `/me/achievements` page live in [progression.md](progression.md) section 7. Evaluated from the player's facts and granted idempotently (unique per user and badge) whenever something relevant happens: a bet settles, a contest finalizes (for every entrant), a bracket or league ends, someone tails one of your bets, a friend signs up through your group invite, a coin board closes, or a signed-in page renders. Each grant writes a feed item and a notification. Shown on the profile (up to 3 pinned in the showcase; the owner also sees locked ones) and on recaps. Contest bets never count.
 
-| Id | Name | Tier | Exact criterion |
-|---|---|---|---|
-| `first_win` | First Win | bronze | Any season bet won |
-| `three_leg_club` | Three-Leg Club | silver | A won bet with 3 or more legs |
-| `long_shot` | Long Shot | silver | A won **single** with American odds of +500 or longer (as locked on the bet) |
-| `calibrated` | Calibrated | gold | At least 20 settled singles (won or lost; push and void excluded) whose win rate is within 5 percentage points (inclusive) of the average no-vig probability of their legs |
-| `duelist` | Duelist | bronze | Win a duel |
-| `giant_slayer` | Giant Slayer | gold | Win a duel against an opponent whose pre-duel rating was 100 or more above yours (both ratings must be recorded) |
-| `podium` | Podium | silver | Finish top 3 in a tournament with 4 or more entrants, having played |
-| `two_sport` | Two-Sport | silver | Win bets in both NBA and NFL (any leg of the won bets) settled in the same Monday-Sunday New York week |
-| `contrarian` | Contrarian | silver | Win a bet that was placed as a **fade** |
-| `tastemaker` | Tastemaker | gold | 5 different people tailed (not faded) one of your bets |
-| `prop_star` | Prop Star | gold | A won parlay of 3 or more legs, every leg a player prop |
-| `recruiter` | Recruiter | bronze | At least one friend signed up through your group invite (see Referrals) |
-| `rookie` | Rookie | bronze | All five Starter checklist items done (below). Cosmetic recognition only, no coins |
+The original 13 ids are unchanged: `first_win`, `three_leg_club`, `long_shot`, `calibrated`, `duelist`, `giant_slayer`, `podium`, `two_sport`, `contrarian`, `tastemaker`, `prop_star`, `recruiter` (a friend signed up through your group invite) and `rookie` (all seven Rookie quests).
 
 ### Starter checklist and Rookie (onboarding v1)
 

@@ -9,6 +9,8 @@ import { SharePicksToggle } from "@/components/share-picks-toggle";
 import { profitText } from "@/components/leaderboard-table";
 import { getProfile } from "@/lib/data";
 import { FandomBadge, LevelChip, MainChip, PlayerAvatar } from "@/components/player-flair";
+import { AchievementIcon } from "@/components/icons";
+import { TierBadge } from "@/components/ui";
 import { getFlair } from "@/lib/progress-data";
 
 export const dynamic = "force-dynamic";
@@ -62,6 +64,33 @@ export default async function ProfilePage({ params }: Props) {
         <Stat label="Record (W-L-P)" value={`${won}-${lost}-${push}`} />
         <Stat label="Settled this season" value={String(p.seasonSettledBets)} />
       </dl>
+
+      <section aria-labelledby="showcase" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="showcase" className="text-xl">Showcase</h2>
+          {p.isSelf && <Link href="/me/achievements" className="text-sm font-extrabold text-accent underline">Choose what to pin</Link>}
+        </div>
+        {p.showcase.length === 0 ? (
+          <p className="text-sm text-muted" data-testid="showcase-empty">
+            {p.isSelf ? "Pin up to 3 of your best achievements here." : "Nothing pinned yet."}
+          </p>
+        ) : (
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="showcase">
+            {p.showcase.map((a) => (
+              <li key={a.id} data-testid="showcase-item" data-achievement={a.id} className="flex items-center gap-3 rounded-panel border-3 border-line bg-surface p-3 shadow-btn">
+                <AchievementIcon id={a.id} tier={a.tier} className="h-12 w-12 shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-display text-base font-semibold leading-tight">{a.name}</div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs font-bold text-muted">
+                    <TierBadge tier={a.tier} />
+                    <span>{a.rarity}</span>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section aria-labelledby="badges" className="space-y-3">
         <h2 id="badges" className="text-xl">

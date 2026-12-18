@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { signOutAction } from "@/app/actions";
-import { BadgeGrid, Stat } from "@/components/profile-parts";
+import { Stat } from "@/components/profile-parts";
 import { profitText } from "@/components/leaderboard-table";
 import { SharePicksToggle } from "@/components/share-picks-toggle";
 import { ButtonLink } from "@/components/ui";
@@ -112,7 +112,9 @@ export default async function MePage() {
 
       <section aria-labelledby="badges" className="space-y-3">
         <h2 id="badges" className="text-xl">Badges ({earned} of {p.achievements.length})</h2>
-        <BadgeGrid achievements={p.achievements} />
+        <Link href="/me/achievements" className="btn btn-secondary btn-sm" data-testid="achievements-link">
+          See all achievements, rarity and your profile showcase
+        </Link>
       </section>
 
       <section aria-labelledby="limits-heading" id="limits" className="scroll-mt-24 space-y-3">

@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { DAILY_ALLOWANCE, SEASON_START_BANKROLL } from "@alg/core";
+import { DAILY_ALLOWANCE, SEASON_START_BANKROLL, XP_BOARD_MONTH_FRAME_TOP, XP_BOARD_WEEK_TITLE_TOP, seasonDaysLeft } from "@alg/core";
 import { formatCoins } from "@/lib/coins";
 import { getLeaderboardHub } from "@/lib/data";
 import { leaderboardHref, parseLeaderboardParams, type LbMetric, type LbPeriod, type LbScope } from "@/lib/leaderboard-params";
 import { SeasonPrizeBanner } from "@/components/season-prize-banner";
 import type { ScoreRow } from "@/lib/types";
-import { LeaderboardTable, SkillTable } from "@/components/leaderboard-table";
+import { LeaderboardTable, SkillTable, XpTable } from "@/components/leaderboard-table";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Leaderboards" };
@@ -13,11 +13,18 @@ export const metadata = { title: "Leaderboards" };
 const METRICS: { id: LbMetric; label: string }[] = [
   { id: "profit", label: "Profit" },
   { id: "skill", label: "Skill" },
+  { id: "xp", label: "XP" },
 ];
 const PERIODS: { id: LbPeriod; label: string }[] = [
   { id: "week", label: "Week" },
   { id: "month", label: "Month" },
   { id: "year", label: "Year" },
+];
+// The XP board has no "year": the same slot is all time.
+const XP_PERIODS: { id: LbPeriod; label: string }[] = [
+  { id: "week", label: "Week" },
+  { id: "month", label: "Month" },
+  { id: "all", label: "All time" },
 ];
 
 function Pills({
@@ -67,8 +74,12 @@ export default async function LeaderboardPage({
 
   const scopes: { key: string; label: string; scope: LbScope }[] = [
     { key: "all", label: "All", scope: { kind: "all" } },
-    { key: "NBA", label: "NBA", scope: { kind: "league", league: "NBA" } },
-    { key: "NFL", label: "NFL", scope: { kind: "league", league: "NFL" } },
+    ...(metric === "xp"
+      ? []
+      : [
+          { key: "NBA", label: "NBA", scope: { kind: "league", league: "NBA" } as LbScope },
+          { key: "NFL", label: "NFL", scope: { kind: "league", league: "NFL" } as LbScope },
+        ]),
     ...(viewerId ? [{ key: "following", label: "Following", scope: { kind: "following" } as LbScope }] : []),
     ...groups.map((g) => ({ key: `group:${g.id}`, label: g.name, scope: { kind: "group", groupId: g.id } as LbScope })),
   ];
@@ -80,8 +91,9 @@ export default async function LeaderboardPage({
         : scope.kind === "following"
           ? "you and the players you follow"
           : (groups.find((g) => g.id === scope.groupId)?.name ?? "group");
-  const caption = `${metric === "skill" ? "Skill" : "Profit"} leaderboard, ${board.periodLabel}, ${scopeName}`;
-  const whenText = period === "week" ? "this week" : period === "year" ? "this year" : "this month";
+  const caption = `${metric === "skill" ? "Skill" : metric === "xp" ? "XP" : "Profit"} leaderboard, ${board.periodLabel}, ${scopeName}`;
+  const whenText = period === "week" ? "this week" : period === "year" ? "this year" : period === "all" ? "all time" : "this month";
+  const daysLeft = seasonDaysLeft(new Date());
   // The season-prize hero: the global profit board for the current month.
   const prizeMode = metric === "profit" && period === "month" && scope.kind === "all";
   let pinRow: ScoreRow | null = null;
@@ -94,9 +106,14 @@ export default async function LeaderboardPage({
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-extrabold uppercase tracking-wide text-accent">{metric === "skill" ? "Skill board" : "Profit board"}</p>
+        <p className="text-xs font-extrabold uppercase tracking-wide text-accent">{metric === "skill" ? "Skill board" : metric === "xp" ? "XP board" : "Profit board"}</p>
         <h1 className="text-3xl leading-tight">Leaderboards</h1>
         <p className="mt-1 text-sm font-bold text-muted">{board.periodLabel} &middot; {scopeName === "everyone" ? "everyone" : scopeName}</p>
+        {prizeMode && (
+          <p className="mt-1 text-sm font-extrabold text-accent" data-testid="season-ends">
+            Season ends in {daysLeft} {daysLeft === 1 ? "day" : "days"}
+          </p>
+        )}
       </header>
       {prizeMode && <SeasonPrizeBanner />}
       <div className="space-y-3">
@@ -112,7 +129,7 @@ export default async function LeaderboardPage({
               label="Period"
               grow
               className="flex-1 sm:flex-none"
-              items={PERIODS.map((p) => ({ key: p.id, label: p.label, href: leaderboardHref({ ...params, period: p.id }), current: p.id === period }))}
+              items={(metric === "xp" ? XP_PERIODS : PERIODS).map((p) => ({ key: p.id, label: p.label, href: leaderboardHref({ ...params, period: p.id }), current: p.id === period }))}
             />
           </div>
           <div className="flex min-w-0 items-center gap-2">
@@ -126,7 +143,14 @@ export default async function LeaderboardPage({
         </div>
       </div>
 
-      {metric === "skill" ? (
+      {metric === "xp" ? (
+        <Explainer title="How this board works">
+          XP boards reward activity; coin boards decide prizes. XP comes from playing: quests, settled bets, competitions, badges and board
+          finishes, and it never touches your coins, odds or ranking. Rewards are for fun: the weekly top {XP_BOARD_WEEK_TITLE_TOP} wear the
+          &ldquo;Grinder of the Week&rdquo; title for the next week, and the monthly top {XP_BOARD_MONTH_FRAME_TOP} earn the exclusive Marathon
+          frame. Showing {whenText}, {scopeName}.
+        </Explainer>
+      ) : metric === "skill" ? (
         <Explainer title="How this board works">
           Sharpness measures whether you beat the odds, not how much you bet. Every pick (each leg of a parlay counts on its
           own) has a chance the market&apos;s price implies. Sharpness is how far your results beat those chances, scaled by
@@ -157,14 +181,16 @@ export default async function LeaderboardPage({
       )}
 
       <section aria-labelledby="ranked">
-        <h2 id="ranked" className="mb-2 text-xl">Ranked</h2>
-        {board.metric === "skill" ? (
+        <h2 id="ranked" className="mb-2 text-xl">{board.metric === "xp" ? "XP earned" : "Ranked"}</h2>
+        {board.metric === "xp" ? (
+          <XpTable rows={board.ranked} caption={`Ranked players: ${caption}`} viewerId={viewerId} />
+        ) : board.metric === "skill" ? (
           <SkillTable rows={board.ranked} ranked caption={`Ranked players: ${caption}`} viewerId={viewerId} />
         ) : (
           <LeaderboardTable podium prizeLines={prizeMode} pinRow={pinRow} rows={board.ranked} ranked caption={`Ranked players: ${caption}`} viewerId={viewerId} />
         )}
       </section>
-      {board.unranked.length > 0 && (
+      {board.metric !== "xp" && board.unranked.length > 0 && (
         <section aria-labelledby="unranked">
           <h2 id="unranked" className="mb-2 text-xl">
             Unranked (fewer than {board.minRequired} {metric === "skill" ? "graded legs" : "settled bets"})

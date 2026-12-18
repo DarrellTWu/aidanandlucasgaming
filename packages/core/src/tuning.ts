@@ -83,6 +83,37 @@ export const TASTEMAKER_TAILERS = 5;
 export const PODIUM_MIN_ENTRANTS = 4;
 /** Prop Star: all-prop parlay legs needed. */
 export const PROP_STAR_LEGS = 3;
+/** Five-Leg Club: legs in a winning parlay. */
+export const FIVE_LEG_CLUB_LEGS = 5;
+/** Moonshot: a winning single at this price (American odds) or longer. */
+export const MOONSHOT_ODDS = 1000;
+/** Big Score: profit (payout minus stake, coins) on one winning bet. */
+export const BIG_SCORE_PROFIT = 5_000;
+/** Hot Hand: consecutive winning bets (in settlement order, pushes and voids skipped). */
+export const HOT_HAND_WINS = 5;
+/** Duel Regular / Duel Master: duels won. */
+export const DUEL_REGULAR_WINS = 5;
+export const DUEL_MASTER_WINS = 25;
+/** Talent Scout: friends brought in; Influencer: followers; Hype Squad: reactions given. */
+export const TALENT_SCOUT_REFERRALS = 5;
+export const INFLUENCER_FOLLOWERS = 10;
+export const HYPE_SQUAD_REACTIONS = 10;
+/** Level milestone achievements. */
+export const LEVEL_MILESTONES: readonly number[] = [10, 25, 50];
+/** Play-streak milestone achievements (unearnable until streak data exists; see progression.md section 5). */
+export const STREAK_MILESTONES: readonly number[] = [7, 30];
+/** Dog Pound: legs in a winning all-plus-money parlay. */
+export const DOG_POUND_LEGS = 3;
+/** Achievements pinnable to the profile showcase. */
+export const SHOWCASE_MAX = 3;
+/** XP paid when an achievement unlocks, by tier (once each). */
+export const ACHIEVEMENT_XP: Readonly<Record<"bronze" | "silver" | "gold" | "platinum" | "diamond", number>> = {
+  bronze: 50,
+  silver: 100,
+  gold: 250,
+  platinum: 500,
+  diamond: 1000,
+};
 
 // --- Advanced bet types (ADR 0008) -----------------------------------------------------------
 
@@ -209,6 +240,18 @@ export const XP_FINISH_TOP = 200;
 export const XP_FINISH_WINNER = 500;
 /** Fewest entrants for a tournament or pool finish to pay XP (stops two-player farming). */
 export const XP_FINISH_MIN_ENTRANTS = 4;
+/** Weekly coin board: top N finishers earn XP when the week closes. */
+export const XP_WEEK_BOARD_TOP = 10;
+export const XP_WEEK_BOARD = 300;
+/** Season coin board finishes (champion, top 10, top 100), paid once when the season closes. */
+export const XP_SEASON_BOARD_CHAMPION = 5_000;
+export const XP_SEASON_BOARD_TOP10 = 2_500;
+export const XP_SEASON_BOARD_TOP100 = 1_000;
+/** XP boards: weekly top N get the "Grinder of the Week" title for the next week; monthly top M get the Marathon frame. */
+export const XP_BOARD_WEEK_TITLE_TOP = 10;
+export const XP_BOARD_MONTH_FRAME_TOP = 3;
+/** An "active" player for achievement rarity: at least this many bets placed this season. */
+export const RARITY_ACTIVE_MIN_BETS = 1;
 /** Fandom badges shown next to a name: slots by level (picks themselves are free at any level, one per league). */
 export const FANDOM_SLOT_LEVELS: readonly number[] = [2, 5];
 

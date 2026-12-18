@@ -51,6 +51,7 @@ export async function getFlair(userIds: string[]): Promise<Map<string, PlayerFla
       avatar: r.avatar,
       frame: r.frame,
       title: r.titleId ? titleName(r.titleId) : null,
+      diamond: r.diamond,
       main: r.main,
       fandom: r.fandom.map((f) => ({ league: f.league, teamId: f.teamId, name: teamName(f.league, f.teamId) })),
     });

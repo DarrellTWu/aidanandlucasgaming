@@ -781,6 +781,20 @@ export const userAchievements = pgTable(
   (t) => [uniqueIndex("user_achievements_uq").on(t.userId, t.achievementId)],
 );
 
+/** Up to SHOWCASE_MAX (3) earned achievements pinned to the profile. The limit is enforced by the repo; `slot` orders them. */
+export const userShowcase = pgTable(
+  "user_showcase",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    achievementId: text("achievement_id").notNull(),
+    slot: integer("slot").notNull(),
+    pinnedAt: ts("pinned_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.achievementId] }), uniqueIndex("user_showcase_slot_uq").on(t.userId, t.slot)],
+);
+
 // ---------------------------------------------------------------------------
 // Healthy play (ADR 0010)
 // ---------------------------------------------------------------------------
@@ -863,6 +877,7 @@ export const xpEntries = pgTable(
   (t) => [
     uniqueIndex("xp_entries_user_dedupe_uq").on(t.userId, t.dedupeKey),
     index("xp_entries_user_day_idx").on(t.userId, t.reason, t.day),
+    index("xp_entries_created_idx").on(t.createdAt),
     check("xp_entries_amount_pos", sql`${t.amount} > 0`),
   ],
 );
@@ -877,6 +892,23 @@ export const userProfileCosmetics = pgTable("user_profile_cosmetics", {
   title: text("title"),
   skin: text("skin"),
 });
+
+/** Cosmetics earned by an award (XP board finishes). `expiresAt` null = permanent; a repeat award extends it. */
+export const userCosmeticGrants = pgTable(
+  "user_cosmetic_grants",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    cosmeticId: text("cosmetic_id").notNull(),
+    /** e.g. "xp_week:2026-12-14" */
+    source: text("source").notNull(),
+    grantedAt: ts("granted_at").notNull().defaultNow(),
+    expiresAt: ts("expires_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind, t.cosmeticId] })],
+);
 
 /** Favourite team per league (one per league). Display slots by level are applied when rendering. */
 export const userFandom = pgTable(

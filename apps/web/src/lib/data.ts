@@ -3,9 +3,13 @@ import "server-only";
 import { eq, inArray } from "drizzle-orm";
 import { cache } from "react";
 import { getFlair } from "@/lib/progress-data";
+import { getShowcaseViews } from "@/lib/achievements-data";
 import { headers } from "next/headers";
 import {
   ACHIEVEMENTS,
+  type AchievementDef,
+  achievementHint,
+  achievementXp,
   FEED_PAGE_SIZE,
   FEED_PREVIEW_SIZE,
   LEADERBOARD_MIN_SETTLED_BETS,
@@ -20,6 +24,7 @@ import {
   isPickVisible,
   rankPeriodScores,
   rankSkill,
+  rankXp,
   rankStandings,
   rankYearProfit,
   nextPrizeLine,
@@ -75,6 +80,7 @@ import {
   getLeaderboardRows,
   getPeriodLeaderboardRows,
   getSkillRows,
+  getXpBoardRows,
   getYearProfitRows,
   getUserByDisplayName,
   getWalletForDay,
@@ -123,6 +129,7 @@ import type {
   LeaderboardHubView,
   LeaderboardView,
   SkillRowView,
+  XpRowView,
   AchievementView,
   FeedItemView,
   FeedView,
@@ -359,6 +366,7 @@ function buildMonthProfitView(dbRows: DbLeaderboardRow[], now: Date): ProfitView
 const weekFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
 
 function periodWindow(period: LbPeriod, now: Date): { start: Date; end: Date; label: string } {
+  if (period === "all") return { start: new Date(0), end: new Date(now.getTime() + 1), label: "All time" };
   if (period === "week") {
     const w = weekBounds(now);
     return { start: w.start, end: w.end, label: `Week of ${weekFmt.format(w.start)} \u2013 ${weekFmt.format(new Date(w.end.getTime() - 1))} (Mon\u2013Sun, ET)` };
@@ -392,9 +400,18 @@ export async function getLeaderboardHub(requested: LbParams): Promise<Leaderboar
         ? { kind: "group", groupId: scope.groupId }
         : { kind: "all" };
   const league: League | undefined = scope.kind === "league" ? scope.league : undefined;
-  const { period } = params;
-  const win = periodWindow(period, now);
+  const isAll = params.period === "all";
+  const period: Exclude<LbPeriod, "all"> = params.period === "all" ? "year" : params.period;
+  const win = periodWindow(params.period, now);
   const seasonId = seasonIdFor(now);
+
+  if (params.metric === "xp") {
+    // XP earned in the window (all time = the whole ledger). League scopes were mapped to "all" by the params parser.
+    const rows = await getXpBoardRows(db, { from: isAll ? undefined : win.start, to: isAll ? undefined : win.end, players });
+    const ranked = rankXp(rows).map((r): XpRowView => ({ userId: r.userId, displayName: r.displayName, xp: r.xp, rank: r.rank }));
+    await attachFlair(ranked);
+    return { params, viewerId: viewer?.id ?? null, groups, board: { metric: "xp", periodLabel: win.label, minRequired: 0, ranked, unranked: [] } };
+  }
 
   if (params.metric === "skill") {
     const rows = await getSkillRows(db, { from: win.start, to: win.end, league, players });
@@ -514,6 +531,10 @@ const achievementViews = (earned: { achievementId: string; earnedAt: Date }[], i
     name: a.name,
     description: a.description,
     tier: a.tier,
+    category: a.category,
+    hint: achievementHint(a),
+    pending: (a as AchievementDef).pending ?? null,
+    xp: achievementXp(a.tier),
     earned: byId.has(a.id),
     earnedAt: byId.get(a.id) ?? null,
   }));
@@ -569,6 +590,7 @@ export async function getProfile(displayName: string): Promise<ProfileView | nul
     following: counts.following,
     isFollowing: following,
     achievements: achievementViews(earned, isSelf),
+    showcase: await getShowcaseViews(db, u.id, earned),
     shareOpenPicks: sharing,
     sharedPicks: viewer ? await toSharedPicks(db, viewer.id, sharedRows) : [],
     recapSeasons: seasons.map((id) => ({ id, label: monthFmt.format(seasonBounds(id).start) })),

@@ -1,7 +1,8 @@
 // How a player is shown everywhere: avatar + frame, level chip, title and fandom badges (ADR 0011).
 // Server-safe (no hooks). Pass `flair` from getFlair(); without it the row falls back to a plain initials avatar.
 import Link from "next/link";
-import { avatarById, teamCode, teamColor, teamIdFor, type AvatarShape, type League, type PlayerFlair } from "@alg/core";
+import { AchievementIcon } from "./icons";
+import { achievementById, avatarById, teamCode, teamColor, teamIdFor, type AvatarShape, type League, type PlayerFlair } from "@alg/core";
 
 const INK = "#1b1340";
 
@@ -99,6 +100,16 @@ export function LevelChip({ level, className = "" }: { level: number; className?
   );
 }
 
+/** Small diamond medal for a pinned diamond achievement (leaderboard rows, profile header). */
+export function DiamondPin({ id, name }: { id: string; name?: string }) {
+  return (
+    <span data-testid="diamond-pin" title={name ? `Diamond: ${name}` : "Diamond achievement"} className="inline-flex shrink-0 items-center">
+      <AchievementIcon id={id} tier="diamond" className="h-5 w-5" />
+      <span className="sr-only">Pinned diamond achievement{name ? `: ${name}` : ""}</span>
+    </span>
+  );
+}
+
 /** Team badge: a coloured tag with a three-letter code. */
 export function FandomBadge({ name, teamId }: { name: string; teamId?: string }) {
   const id = teamId ?? teamIdFor(name);
@@ -142,6 +153,7 @@ export function PlayerName({
       {to ? <Link href={to} className={`truncate ${nameClassName}`}>{name}</Link> : <span className={`truncate ${nameClassName}`}>{name}</span>}
       {flair && !compact && <LevelChip level={flair.level} />}
       {flair?.fandom.map((f) => <FandomBadge key={f.league} name={f.name} teamId={f.teamId} />)}
+      {flair?.diamond && <DiamondPin id={flair.diamond} name={achievementById(flair.diamond)?.name} />}
       {flair && showTitle && flair.title && <span className="hidden text-xs font-extrabold text-muted sm:inline">{flair.title}</span>}
       {children}
     </span>

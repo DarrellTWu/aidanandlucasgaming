@@ -1,6 +1,14 @@
 // Progression (ADR 0011, docs/game-design/progression.md): XP levels, Rookie quests, cosmetic catalog and unlocks.
 // Pure: no I/O. The db layer stores the XP ledger; everything here is derived from totals and facts.
-import { FANDOM_SLOT_LEVELS, XP_LEVEL_STEP } from "./tuning";
+import {
+  FANDOM_SLOT_LEVELS,
+  XP_LEVEL_STEP,
+  XP_SEASON_BOARD_CHAMPION,
+  XP_SEASON_BOARD_TOP10,
+  XP_SEASON_BOARD_TOP100,
+  XP_WEEK_BOARD,
+  XP_WEEK_BOARD_TOP,
+} from "./tuning";
 import type { League } from "./types";
 
 // --- Levels --------------------------------------------------------------------------------
@@ -158,7 +166,13 @@ export interface CosmeticDef {
   level: number;
   /** Frames: animated variants get a CSS animation */
   animated?: boolean;
+  /** Earned by an award (XP board finishes), not by level. Equippable only while granted. */
+  award?: boolean;
 }
+
+/** Cosmetic ids granted by XP board finishes (progression.md section 11). */
+export const XP_BOARD_TITLE_ID = "grinder";
+export const XP_BOARD_FRAME_ID = "marathon";
 
 export const FRAMES: readonly CosmeticDef[] = [
   { id: "plain", name: "Plain", level: 1 },
@@ -167,6 +181,7 @@ export const FRAMES: readonly CosmeticDef[] = [
   { id: "gold", name: "Gold", level: 9 },
   { id: "pulse", name: "Pulse", level: 10, animated: true },
   { id: "champion", name: "Champion", level: 20, animated: true },
+  { id: XP_BOARD_FRAME_ID, name: "Marathon", level: 0, animated: true, award: true },
 ];
 
 export const TITLES: readonly CosmeticDef[] = [
@@ -177,6 +192,7 @@ export const TITLES: readonly CosmeticDef[] = [
   { id: "veteran", name: "Veteran", level: 10 },
   { id: "board_regular", name: "Board Regular", level: 15 },
   { id: "legend", name: "Legend", level: 20 },
+  { id: XP_BOARD_TITLE_ID, name: "Grinder of the Week", level: 0, award: true },
 ];
 
 /** Slip skins are stubs: the catalog and equip work, the slip does not restyle yet. */
@@ -192,9 +208,12 @@ const CATALOG: Record<CosmeticKind, readonly { id: string; name: string; level: 
 
 export const cosmeticDef = (kind: CosmeticKind, id: string) => CATALOG[kind].find((c) => c.id === id);
 export const isCosmeticKind = (k: string): k is CosmeticKind => k in CATALOG;
-export const canEquip = (kind: CosmeticKind, id: string, level: number): boolean => {
-  const d = cosmeticDef(kind, id);
-  return !!d && level >= d.level;
+/** `granted` holds the active award grants as "kind:id"; award cosmetics are equippable only while granted. */
+export const canEquip = (kind: CosmeticKind, id: string, level: number, granted?: ReadonlySet<string>): boolean => {
+  const d = cosmeticDef(kind, id) as CosmeticDef | undefined;
+  if (!d) return false;
+  if (d.award) return granted?.has(`${kind}:${id}`) === true;
+  return level >= d.level;
 };
 export const avatarById = (id: string | null | undefined): AvatarDef => AVATARS.find((a) => a.id === id) ?? AVATARS[0]!;
 
@@ -208,8 +227,8 @@ export interface Unlock {
 /** Everything that unlocks at each level, for the Locker and the level-up sheet. */
 export const UNLOCKS: readonly Unlock[] = [
   ...AVATARS.filter((a) => a.level > 1).map((a): Unlock => ({ level: a.level, kind: "avatar", id: a.id, label: `Avatar: ${a.name}` })),
-  ...FRAMES.filter((c) => c.level > 1).map((c): Unlock => ({ level: c.level, kind: "frame", id: c.id, label: `Frame: ${c.name}` })),
-  ...TITLES.filter((c) => c.level > 1).map((c): Unlock => ({ level: c.level, kind: "title", id: c.id, label: `Title: ${c.name}` })),
+  ...FRAMES.filter((c) => c.level > 1 && !c.award).map((c): Unlock => ({ level: c.level, kind: "frame", id: c.id, label: `Frame: ${c.name}` })),
+  ...TITLES.filter((c) => c.level > 1 && !c.award).map((c): Unlock => ({ level: c.level, kind: "title", id: c.id, label: `Title: ${c.name}` })),
   ...SKINS.filter((c) => c.level > 1).map((c): Unlock => ({ level: c.level, kind: "skin", id: c.id, label: `Slip skin: ${c.name}` })),
   ...FANDOM_SLOT_LEVELS.map((l, i): Unlock => ({ level: l, kind: "fandom", id: `slot${i + 1}`, label: i === 0 ? "Fandom badge on your name" : "Second fandom badge" })),
 ].sort((a, b) => a.level - b.level);
@@ -249,6 +268,8 @@ export const shownFandom = <T>(picks: readonly T[], level: number): T[] => picks
 // --- Flair: everything a name needs to render -----------------------------------------------------
 
 export interface PlayerFlair {
+  /** Achievement id of the pinned diamond badge, if any (leaderboard rows show a small diamond) */
+  diamond?: string | null;
   level: number;
   avatar: string;
   frame: string;
@@ -259,3 +280,15 @@ export interface PlayerFlair {
 }
 
 export const titleName = (id: string): string => TITLES.find((t) => t.id === id)?.name ?? id;
+
+// --- Board finishes (coin boards, paid when a week or season closes) -------------------------------
+
+/** XP for finishing a closed coin board at `rank` (null / unranked pays nothing). Week: top 10. Season: top 100 / 10 / champion. */
+export function boardFinishXp(kind: "week" | "season", rank: number | null): number {
+  if (rank === null || rank < 1) return 0;
+  if (kind === "week") return rank <= XP_WEEK_BOARD_TOP ? XP_WEEK_BOARD : 0;
+  if (rank === 1) return XP_SEASON_BOARD_CHAMPION;
+  if (rank <= 10) return XP_SEASON_BOARD_TOP10;
+  if (rank <= 100) return XP_SEASON_BOARD_TOP100;
+  return 0;
+}

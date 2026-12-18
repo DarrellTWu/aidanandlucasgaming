@@ -111,4 +111,10 @@ describe("fandom", () => {
     expect(teamCode("Harbor City Riptide")).toBe("HCR");
     expect(teamCode("Stardust Comets")).toBe("SC" + "T");
   });
+  it("award cosmetics need an active grant, not a level", () => {
+    expect(canEquip("title", "grinder", 99)).toBe(false);
+    expect(canEquip("title", "grinder", 1, new Set(["title:grinder"]))).toBe(true);
+    expect(canEquip("frame", "marathon", 1, new Set(["title:grinder"]))).toBe(false);
+    expect(UNLOCKS.some((u) => u.id === "grinder" || u.id === "marathon")).toBe(false);
+  });
 });
