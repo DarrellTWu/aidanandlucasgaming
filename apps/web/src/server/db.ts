@@ -18,15 +18,38 @@ function holder(): DbHolder {
     const dir = url.startsWith("pglite:") ? url.slice("pglite:".length) : "";
     if (dir && dir !== "memory") fs.mkdirSync(path.dirname(path.resolve(/*turbopackIgnore: true*/ dir)), { recursive: true });
     const db = createDb(url);
-    // Bundled code can't rely on import.meta.url, so locate the SQL relative to the app dir (cwd = apps/web).
-    const migrationsFolder =
-      process.env.MIGRATIONS_DIR ?? path.resolve(/*turbopackIgnore: true*/ process.cwd(), "../../packages/db/drizzle");
-    g.__algDb = { db, ready: migrate(db, { migrationsFolder }) };
+    g.__algDb = { db, ready: runtimeMigrations(db) };
     g.__algDb.ready.catch(() => {
       g.__algDb = undefined; // allow retry after a failed migration
     });
   }
   return g.__algDb;
+}
+
+/**
+ * Runtime auto-migrate (fallback for dev and simple hosts). `migrate` holds a Postgres advisory lock for
+ * its transaction, so instances cold-starting together apply migrations once. In production prefer
+ * `pnpm db:migrate` as a deploy step and set SKIP_RUNTIME_MIGRATIONS=1.
+ */
+async function runtimeMigrations(db: Db): Promise<void> {
+  const skip = process.env.SKIP_RUNTIME_MIGRATIONS;
+  if (skip === "1" || skip === "true") return;
+  await migrate(db, { migrationsFolder: migrationsFolder() });
+}
+
+/**
+ * Bundled code can't rely on import.meta.url, so the SQL is located from the working directory. That is
+ * apps/web locally (`next dev` / `next start`) and the repo root on Vercel; next.config.ts traces
+ * packages/db/drizzle into server bundles so it is present in either layout. MIGRATIONS_DIR overrides.
+ */
+function migrationsFolder(): string {
+  if (process.env.MIGRATIONS_DIR) return process.env.MIGRATIONS_DIR;
+  const cwd = process.cwd();
+  const candidates = [
+    path.resolve(/*turbopackIgnore: true*/ cwd, "../../packages/db/drizzle"),
+    path.resolve(/*turbopackIgnore: true*/ cwd, "packages/db/drizzle"),
+  ];
+  return candidates.find((dir) => fs.existsSync(path.join(/*turbopackIgnore: true*/ dir, "meta/_journal.json"))) ?? candidates[0]!;
 }
 
 /** The shared Db handle (synchronous, for wiring such as the auth adapter). */

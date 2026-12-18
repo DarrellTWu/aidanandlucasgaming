@@ -26,7 +26,8 @@ export async function upsertFuturesMarkets(db: Db, snaps: FuturesMarketSnapshot[
           title: m.title,
           closesAt: futuresClosesAt(m.periodKey),
           endsAt: futuresEndsAt(m.periodKey),
-        });
+        })
+          .onConflictDoNothing(); // another instance's first sync may insert it concurrently
       // Betting closes at closesAt; the stored prices stop moving then so no bet can use a later price.
       const frozen = now.getTime() >= futuresClosesAt(m.periodKey).getTime();
       if (frozen && existing && existing.status === "open") await tx.update(futuresMarkets).set({ status: "closed" }).where(eq(futuresMarkets.id, m.id));
@@ -131,7 +132,13 @@ export async function settleFuturesMarket(db: Db, marketId: string, winnerTeam: 
     for (const { bet, pick } of open) {
       const won = pick.team === winnerTeam;
       const payout = won ? bet.potentialPayout : 0;
-      await tx.update(bets).set({ status: won ? "won" : "lost", payout, settledAt: now }).where(eq(bets.id, bet.id));
+      // Conditional on 'open' so a bet that changed state since the read above is never paid twice.
+      const [updated] = await tx
+        .update(bets)
+        .set({ status: won ? "won" : "lost", payout, settledAt: now })
+        .where(and(eq(bets.id, bet.id), eq(bets.status, "open")))
+        .returning({ id: bets.id });
+      if (!updated) continue;
       await tx.update(betFutures).set({ result: won ? "won" : "lost" }).where(eq(betFutures.betId, bet.id));
       if (payout > 0) {
         await tx.insert(ledgerEntries).values({ walletId: bet.walletId, kind: "bet_payout", amount: payout, betId: bet.id });

@@ -26,8 +26,7 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
    - Odds sync, settlement and contest/pool ticks run on page loads (throttled).
    - Production needs `/api/cron/tick` hit every 1–2 minutes.
 4. **Deploy checks still to do:**
-   - Migrations are found via `process.cwd()/../../packages/db/drizzle`. Set `MIGRATIONS_DIR` if the deploy's working directory differs. Verify on the first deploy.
-   - Migrations run automatically on first DB use.
+   - Multi-instance database safety is done: `pnpm db:migrate` deploy step, locked runtime auto-migrate fallback (`SKIP_RUNTIME_MIGRATIONS=1` turns it off), migration SQL traced into server bundles, pooled vs direct URLs, and a cross-instance tick lease. It was checked against a local Postgres 16, not yet against Neon or PgBouncer. Verify on the first deploy (see HANDOFF.md section 3).
 5. **Skill board needs real odds.** With simulated odds, "Sharpness" scores cluster near 0, because the simulation has little exploitable edge (see `game-design/README.md` → design tensions).
 6. **Feature gaps:**
    - No notifications of any kind (challenges, settlements).

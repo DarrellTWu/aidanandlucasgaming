@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const isProd = process.env.NODE_ENV === "production";
@@ -32,6 +33,12 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   transpilePackages: ["@alg/core", "@alg/db", "@alg/odds"],
   serverExternalPackages: ["@electric-sql/pglite"],
+  // Monorepo: trace server files from the repo root, and ship the migration SQL with every server route
+  // (it is read from disk by src/server/db.ts at runtime, so the tracer can't discover it on its own).
+  outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
+  outputFileTracingIncludes: {
+    "/**": ["../../packages/db/drizzle/*.sql", "../../packages/db/drizzle/meta/_journal.json"],
+  },
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
