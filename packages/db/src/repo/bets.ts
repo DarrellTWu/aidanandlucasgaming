@@ -22,6 +22,8 @@ export interface PlaceBetInput {
   /** This bet copies (tail) or bets against (fade) another bet; the caller verified the legs match. */
   tailedFromBetId?: string | null;
   tailMode?: "tail" | "fade" | null;
+  /** Placement time (the service's `now`); defaults to the database clock. Daily-limit counts use it. */
+  placedAt?: Date;
   /** standard (default) | sgp | teaser. Futures use placeFutureBet. */
   kind?: Exclude<BetKind, "future">;
   /** Placed in play at a re-derived live price. */
@@ -70,6 +72,7 @@ async function insertBetTx(
       kind: input.kind ?? "standard",
       isLive: input.isLive ?? false,
       groupId: input.groupId ?? null,
+      ...(input.placedAt ? { placedAt: input.placedAt } : {}),
     })
     .returning();
   const legRows = await tx
@@ -123,6 +126,8 @@ export interface PlaceBetGroupInput {
   stakePerBet: number;
   /** one entry per parlay: its legs (already priced/validated) and locked payout */
   bets: { legs: PlaceBetInput["legs"]; potentialPayout: number }[];
+  /** Placement time for every parlay in the group (see PlaceBetInput.placedAt). */
+  placedAt?: Date;
 }
 
 /** Atomically place every parlay of a round robin: one balance check, one group row, one transaction. */
@@ -159,6 +164,7 @@ export async function placeBetGroup(db: Db, input: PlaceBetGroupInput): Promise<
           potentialPayout: b.potentialPayout,
           legs: b.legs,
           groupId: group!.id,
+          placedAt: input.placedAt,
         }),
       );
     return { groupId: group!.id, bets: placed };

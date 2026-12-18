@@ -381,6 +381,7 @@ export async function placeBetForUser(
       userId,
       seasonId,
       dayId,
+      placedAt: now,
       contestId,
       stake: slip.stake,
       potentialPayout: payout,
