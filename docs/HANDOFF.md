@@ -72,9 +72,18 @@ After the first deploy, run the seed only against a **staging** DB, never produc
   - Implementation tokens live in `apps/web/src/app/globals.css`. Record decisions in `docs/design/DECISIONS.md`.
 - **Cost:** mid-tier models handled nearly all build work. The 5-hour usage limit interrupted agents twice. Interrupted agents keep their worktree and can be resumed by message, but the container is ephemeral: anything not committed and pushed is lost when the session ends.
 
+## End-to-end tests
+
+Smoke suite in `apps/web/e2e` (Playwright, Chromium). Flows: sign-up with 18+ attestation, sign-in/out, single bet, 2-leg parlay, leaderboard params, break refusal, mobile 5-tab nav, cron tick auth.
+
+- **Locally:** `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm --filter web e2e --trace off` (never run `playwright install` here). It builds the app and starts it on port 3210 (`E2E_PORT`) against a fresh temp PGlite dir, so stop anything else using that port. Set `E2E_SERVER_LOGS=1` to see server output.
+- **Against staging:** `E2E_BASE_URL=https://<site> E2E_CRON_SECRET=<secret> pnpm --filter web e2e`. No server is started. Tests create their own uniquely named users; sign-up is limited to 5 per IP per hour, so don't loop it. (Locally each test sends a random `x-forwarded-for` to dodge that limit.)
+- **CI:** `.github/workflows/ci.yml` has `check` (typecheck, test, lint, build) and `e2e` (installs Chromium, runs the suite, uploads the Playwright report on failure).
+- Vitest ignores `e2e/`.
+
 ## 5. Next-loop backlog (suggested order)
 
-1. **Committed e2e suite** (`apps/web/e2e`, `@playwright/test`, Chromium at `/opt/pw-browsers/chromium`; never `playwright install`).
+1. **Broaden the e2e suite** (smoke suite exists, see "End-to-end tests"; `apps/web/e2e`, `@playwright/test`, Chromium at `/opt/pw-browsers/chromium`; never `playwright install`).
    - Setup: a fresh temp PGlite, then seed, then `next build && next start`.
    - Flows: sign-up; single + parlay; same-game parlay; teaser; round robin; futures; Close bet; duel accept with hidden picks; tournament join; survivor and pick'em picks; group invite; tail; leaderboard params; break refusal; mobile nav.
    - Add `pnpm --filter web e2e` and a GitHub Actions CI workflow running test + typecheck + build + e2e.
