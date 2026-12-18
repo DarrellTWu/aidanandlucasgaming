@@ -59,6 +59,10 @@ All money amounts are **integer coins** (no fractions). Payouts round down.
 5. **Pools and social tick**: after contests, create system pools, refresh stats of started events, grade pool picks, move pools `open -> live` and finalize decided ones. Finalized contests trigger feed items and achievement checks.
 6. **Leaderboard**: SQL aggregate + `core` ranking rules; profit (month, weekly Mon–Sun ET, calendar year) and skill boards, each by league / following / group scope (ADR 0002 addendum, ADR 0007).
 
+## Rate limits (Upstash)
+
+`getLimiter()` (`server/rate-limit.ts`) returns an in-memory token bucket by default (dev/tests, per process). If `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` + `KV_REST_API_TOKEN`) are set it uses `lib/rate-limit-redis.ts`: the same bucket semantics in one atomic Lua script, using Redis `TIME` as the clock, keys `${prefix}:rl:${policy}:${key}` with a TTL of the time to refill. Prefix is `RATE_LIMIT_PREFIX` or `alg-${VERCEL_ENV ?? NODE_ENV}`, so staging and prod can share one database. Redis errors fail open to the in-memory limiter (logged). The Lua is tested against a real Redis when `REDIS_TEST_URL` is set.
+
 ## Guardrails in code
 
 - No table, column or API represents real money, deposits, or withdrawals of coins.
