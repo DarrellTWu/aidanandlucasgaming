@@ -19,6 +19,9 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     trace: "off",
     launchOptions: { executablePath },
+    // In CI, run full Chromium in new headless mode rather than the stripped headless shell, which reports
+    // notification permission as denied and so breaks the push opt-in spec. Locally the pre-installed binary is full Chromium.
+    ...(executablePath ? {} : { channel: "chromium" }),
   },
   webServer: {
     command: "node e2e/serve.mjs",
