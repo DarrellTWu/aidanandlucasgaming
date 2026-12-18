@@ -22,6 +22,8 @@ import {
   decodeFeedCursor,
   encodeFeedCursor,
   isPickVisible,
+  isSportPrizeEligible,
+  mainSportAt,
   rankPeriodScores,
   rankSkill,
   rankXp,
@@ -67,6 +69,7 @@ import {
   listLobbyTournaments,
   listOpenChallenges,
   listTournamentFinishes,
+  listTrophies,
   type ChallengeRow,
   type Contest,
   type ContestListItem,
@@ -78,6 +81,8 @@ import {
   getGroupByInviteCode,
   getGroupLeaderboardRows,
   getLeaderboardRows,
+  getMainHistories,
+  type TrophyData,
   getPeriodLeaderboardRows,
   getSkillRows,
   getXpBoardRows,
@@ -134,6 +139,7 @@ import type {
   FeedItemView,
   FeedView,
   ProfileView,
+  TrophyView,
   RecapView,
   SharedBetView,
   SharedPickView,
@@ -410,7 +416,7 @@ export async function getLeaderboardHub(requested: LbParams): Promise<Leaderboar
     const rows = await getXpBoardRows(db, { from: isAll ? undefined : win.start, to: isAll ? undefined : win.end, players });
     const ranked = rankXp(rows).map((r): XpRowView => ({ userId: r.userId, displayName: r.displayName, xp: r.xp, rank: r.rank }));
     await attachFlair(ranked);
-    return { params, viewerId: viewer?.id ?? null, groups, board: { metric: "xp", periodLabel: win.label, minRequired: 0, ranked, unranked: [] } };
+    return { params, viewerId: viewer?.id ?? null, groups, sport: null, board: { metric: "xp", periodLabel: win.label, minRequired: 0, ranked, unranked: [] } };
   }
 
   if (params.metric === "skill") {
@@ -423,7 +429,7 @@ export async function getLeaderboardHub(requested: LbParams): Promise<Leaderboar
     const ranked = standings.filter((r) => r.eligible).map(view);
     const unranked = standings.filter((r) => !r.eligible).map(view);
     await attachFlair([...ranked, ...unranked]);
-    return { params, viewerId: viewer?.id ?? null, groups, board: { metric: "skill", periodLabel: win.label, minRequired, ranked, unranked } };
+    return { params, viewerId: viewer?.id ?? null, groups, sport: null, board: { metric: "skill", periodLabel: win.label, minRequired, ranked, unranked } };
   }
 
   let board: ProfitView;
@@ -445,7 +451,20 @@ export async function getLeaderboardHub(requested: LbParams): Promise<Leaderboar
     board = profitView(rankPeriodScores(rows, min), win.label, min);
   }
   await attachFlair([...board.ranked, ...board.unranked]);
-  return { params, viewerId: viewer?.id ?? null, groups, board };
+  // Sport board (progression.md section 10): Profit / Month / one league. Mark players for whom that league is their prize-eligible main.
+  let sport: LeaderboardHubView["sport"] = null;
+  if (league && period === "month") {
+    sport = { league, viewerMain: null };
+    try {
+      const rows = [...board.ranked, ...board.unranked];
+      const histories = await getMainHistories(db, [...new Set([...rows.map((r) => r.userId), ...(viewer ? [viewer.id] : [])])]);
+      for (const r of rows) if (isSportPrizeEligible(histories.get(r.userId) ?? [], seasonId, league)) r.sportPrize = league;
+      if (viewer) sport.viewerMain = mainSportAt(histories.get(viewer.id) ?? [], now);
+    } catch (e) {
+      console.error("[sport board] failed", e);
+    }
+  }
+  return { params, viewerId: viewer?.id ?? null, groups, board, sport };
 }
 
 /** Fills in `flair` (avatar, frame, level, fandom) on board rows. Never fails the board. */
@@ -557,7 +576,7 @@ export async function getProfile(displayName: string): Promise<ProfileView | nul
   const standings = rankStandings(await getLeaderboardRows(db, seasonIdFor(now)));
   const mine = standings.find((r) => r.userId === u.id);
   const isSelf = viewer?.id === u.id;
-  const [record, settled, common, friends, rating, finishes, counts, following, earned, seasons, sharing, sharedRows] = await Promise.all([
+  const [record, settled, common, friends, rating, finishes, counts, following, earned, seasons, sharing, sharedRows, trophyData] = await Promise.all([
     getBetRecord(db, u.id),
     listSettledBetsForUser(db, u.id, 20),
     viewer && !isSelf ? listCommonGroups(db, viewer.id, u.id) : Promise.resolve([]),
@@ -570,6 +589,7 @@ export async function getProfile(displayName: string): Promise<ProfileView | nul
     listSeasonsForUser(db, u.id),
     isSelf ? getShareOpenPicks(db, u.id) : Promise.resolve(null),
     viewer && !isSelf ? listSharedOpenBets(db, viewer.id, { authorId: u.id, limit: SHARED_PICKS_LIMIT }) : Promise.resolve([]),
+    listTrophies(db, u.id),
   ]);
   return {
     displayName: u.displayName,
@@ -594,7 +614,31 @@ export async function getProfile(displayName: string): Promise<ProfileView | nul
     shareOpenPicks: sharing,
     sharedPicks: viewer ? await toSharedPicks(db, viewer.id, sharedRows) : [],
     recapSeasons: seasons.map((id) => ({ id, label: monthFmt.format(seasonBounds(id).start) })),
+    trophies: trophyViews(trophyData),
   };
+}
+
+const trophyWeekFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+
+/** Trophy case rows from existing data: board finishes (XP ledger), tournament, bracket and league wins. Best and newest first. */
+function trophyViews(t: TrophyData): TrophyView[] {
+  const out: TrophyView[] = [];
+  for (const b of t.boards) {
+    if (b.period === "season") {
+      const tone = b.rank === 1 ? "champion" : b.rank <= 10 ? "top10" : "top100";
+      const title = b.rank === 1 ? "Season champion" : b.rank <= 10 ? "Season top 10" : "Season top 100";
+      out.push({ key: `season:${b.id}`, kind: "season", title, detail: monthFmt.format(seasonBounds(b.id).start), rank: b.rank, href: null, tone });
+    } else {
+      const start = weekBounds(new Date(`${b.id}T17:00:00Z`)).start;
+      out.push({ key: `week:${b.id}`, kind: "week", title: b.rank === 1 ? "Weekly winner" : "Weekly top 10", detail: `Week of ${trophyWeekFmt.format(start)}`, rank: b.rank, href: null, tone: b.rank === 1 ? "champion" : "top10" });
+    }
+  }
+  const order = (x: TrophyView) => (x.kind === "season" ? 0 : 1);
+  out.sort((a, b) => order(a) - order(b)); // stable: newest first within each kind
+  for (const c of t.tournaments) out.push({ key: `t:${c.contestId}`, kind: "tournament", title: "Tournament champion", detail: c.name, rank: null, href: `/contests/${c.contestId}`, tone: "win" });
+  for (const c of t.brackets) out.push({ key: `b:${c.id}`, kind: "bracket", title: "Bracket champion", detail: c.name, rank: null, href: `/brackets/${c.id}`, tone: "win" });
+  for (const c of t.leagues) out.push({ key: `l:${c.id}`, kind: "league", title: "League champion", detail: c.name, rank: null, href: `/leagues/${c.id}`, tone: "win" });
+  return out;
 }
 
 /** A bet for the public share page: visible once settled, or to its owner (and, if they opted in, group co-members) while open. */

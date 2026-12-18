@@ -19,7 +19,7 @@ import {
   type StreakState,
   type StreakStep,
 } from "@alg/core";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { userMainSport, userMissionState, userMissions, userPlaySettings, userStreaks } from "../schema";
 
@@ -87,6 +87,19 @@ export async function getMainSports(db: Db, userIds: string[]): Promise<Map<stri
   if (userIds.length === 0) return out;
   const rows = await db.select({ userId: userMainSport.userId, league: userMainSport.league }).from(userMainSport).where(inArray(userMainSport.userId, userIds)).orderBy(asc(userMainSport.setAt));
   for (const r of rows) out.set(r.userId, r.league);
+  return out;
+}
+
+/** Full main-sport history for many users at once (sport-board prize eligibility). */
+export async function getMainHistories(db: Db, userIds: string[]): Promise<Map<string, MainSportEntry[]>> {
+  const out = new Map<string, MainSportEntry[]>();
+  if (userIds.length === 0) return out;
+  const rows = await db.select({ userId: userMainSport.userId, league: userMainSport.league, setAt: userMainSport.setAt }).from(userMainSport).where(inArray(userMainSport.userId, userIds)).orderBy(asc(userMainSport.setAt));
+  for (const r of rows) {
+    const list = out.get(r.userId) ?? [];
+    list.push({ league: r.league, setAt: r.setAt });
+    out.set(r.userId, list);
+  }
   return out;
 }
 
@@ -288,4 +301,18 @@ export async function firstBetLeagues(db: Db, userId: string, from: Date, to: Da
     `),
   );
   return rows.length ? rows.map((r) => r.league) : null;
+}
+
+/**
+ * Claims the right to run a full progress refresh: true when none ran for this user within `windowMs` before `now`.
+ * One atomic upsert, so concurrent renders (or instances) can't both claim it.
+ */
+export async function claimProgressRefresh(db: Db, userId: string, now: Date, windowMs: number): Promise<boolean> {
+  const threshold = new Date(now.getTime() - windowMs);
+  const rows = await db
+    .insert(userStreaks)
+    .values({ userId, refreshedAt: now, updatedAt: now })
+    .onConflictDoUpdate({ target: userStreaks.userId, set: { refreshedAt: now }, setWhere: or(isNull(userStreaks.refreshedAt), lt(userStreaks.refreshedAt, threshold)) })
+    .returning({ userId: userStreaks.userId });
+  return rows.length > 0;
 }

@@ -86,18 +86,18 @@ describe("play streak", () => {
 
 describe("daily missions", () => {
   it("deals three on the first visit, none more the same day, and none while the hand is full", async () => {
-    await refreshProgress(db, "alice", NOW);
+    await refreshProgress(db, "alice", NOW, { force: true });
     const hand = await listActiveMissions(db, "alice");
     expect(hand).toHaveLength(MISSION_SLOTS);
     expect(new Set(hand.map((m) => m.slot))).toEqual(new Set([0, 1, 2]));
     expect(new Set(hand.map((m) => m.templateId)).size).toBe(3);
-    await refreshProgress(db, "alice", new Date(NOW.getTime() + 3600_000));
-    await refreshProgress(db, "alice", day(1)); // full hand: nothing new, and nothing expires
+    await refreshProgress(db, "alice", new Date(NOW.getTime() + 3600_000), { force: true });
+    await refreshProgress(db, "alice", day(1), { force: true }); // full hand: nothing new, and nothing expires
     expect((await listActiveMissions(db, "alice")).map((m) => m.id).sort()).toEqual(hand.map((m) => m.id).sort());
   });
 
   it("completes from existing data once, pays 100 XP idempotently and deals a replacement the next day", async () => {
-    await refreshProgress(db, "alice", NOW);
+    await refreshProgress(db, "alice", NOW, { force: true });
     await setHand("alice", ["bets_three", "tournament_enter", "follow_player"]);
     const evs = await upcoming();
     for (let i = 0; i < 2; i++) await placeBetForUser(db, "alice", { stake: 10, legs: [legOf(evs[i]!)] }, NOW);
@@ -121,14 +121,14 @@ describe("daily missions", () => {
   it("does not count activity from before the mission was dealt", async () => {
     const evs = await upcoming();
     for (let i = 0; i < 3; i++) await placeBetForUser(db, "alice", { stake: 10, legs: [legOf(evs[i]!)] }, NOW);
-    await refreshProgress(db, "alice", day(1));
+    await refreshProgress(db, "alice", day(1), { force: true });
     await setHand("alice", ["bets_three", "parlays_three", "settle_five"]);
     await refreshMissions(db, "alice", day(1));
     expect(await xpOf("alice", "mission")).toBe(0);
   });
 
   it("allows one reroll a New York day, never repeating a held mission, and deterministic draws", async () => {
-    await refreshProgress(db, "alice", NOW);
+    await refreshProgress(db, "alice", NOW, { force: true });
     const [a, b] = await listActiveMissions(db, "alice");
     const r1 = await rerollMission(db, "alice", a!.id, NOW, null);
     expect(r1.ok).toBe(true);
@@ -144,13 +144,13 @@ describe("daily missions", () => {
     expect((await db.select().from(schema.userMissions).where(and(eq(schema.userMissions.id, a!.id)))).at(0)!.status).toBe("rerolled");
     expect((await rerollMission(db, "alice", b!.id, day(1), null)).ok).toBe(true);
     // somebody else's mission cannot be rerolled
-    await refreshProgress(db, "bob", NOW);
+    await refreshProgress(db, "bob", NOW, { force: true });
     const [bobs] = await listActiveMissions(db, "bob");
     expect(await rerollMission(db, "alice", bobs!.id, day(2), null)).toEqual({ ok: false, reason: "not_found" });
   });
 
   it("deals the same hand for the same seed (user and deal counter)", async () => {
-    await refreshProgress(db, "alice", NOW);
+    await refreshProgress(db, "alice", NOW, { force: true });
     const db2 = createDb();
     await migrate(db2);
     await db2.insert(schema.user).values({ id: "alice", name: "alice", email: "a2@example.com", displayName: "alice2", ageAttestedAt: NOW });
@@ -178,7 +178,7 @@ describe("main sport", () => {
     const other = evs.find((e) => e.league !== ev.league)!;
     await setMainSport(db, "alice", ev.league, NOW);
     await placeBetForUser(db, "alice", { stake: 10, legs: [legOf(ev)] }, NOW);
-    await refreshProgress(db, "alice", NOW);
+    await refreshProgress(db, "alice", NOW, { force: true });
     expect(await xpOf("alice", "daily_first")).toBe(XP_FIRST_ACTION_DAILY * 2);
     // a parlay mixing leagues is not doubled
     const info = (id: string, legs: Ev[], status: "won" | "lost"): SettledBetInfo =>

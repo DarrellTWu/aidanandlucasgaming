@@ -1,6 +1,7 @@
 import {
   RARITY_ACTIVE_MIN_BETS,
   SHOWCASE_MAX,
+  XP_FINISH_MIN_ENTRANTS,
   achievementById,
   achievementXp,
   deriveQuests,
@@ -14,7 +15,7 @@ import {
 } from "@alg/core";
 import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { betLegs, bets, contestEntries, contests, events, userAchievements, userShowcase, userStreaks } from "../schema";
+import { betLegs, bets, brackets, contestEntries, contests, events, leagues, userAchievements, userShowcase, userStreaks, xpEntries } from "../schema";
 import { countReferrals } from "./groups";
 import { awardXp, getQuestFacts, getXpTotal } from "./progression";
 
@@ -377,4 +378,42 @@ export async function getAchievementRarity(db: Db, seasonId: string): Promise<Ac
     `),
   );
   return { active: a?.n ?? 0, holders: new Map(rows.map((r) => [r.id, r.n])) };
+}
+
+// --- Trophy case ---------------------------------------------------------------------------------------
+
+export interface TrophyData {
+  /** Board finishes paid as XP: top 10 of a closed week, top 100 of a closed season (rank from the ledger ref `<period id>:<rank>`) */
+  boards: { period: "week" | "season"; id: string; rank: number; at: Date }[];
+  tournaments: { contestId: string; name: string; entrants: number; at: Date | null }[];
+  brackets: { id: string; name: string; at: Date | null }[];
+  leagues: { id: string; name: string; at: Date | null }[];
+}
+
+/** Everything the profile's trophy case shows, from existing data (the XP ledger for board finishes). Newest first within each list. */
+export async function listTrophies(db: Db, userId: string): Promise<TrophyData> {
+  const ledger = await db
+    .select({ reason: xpEntries.reason, ref: xpEntries.ref, at: xpEntries.createdAt })
+    .from(xpEntries)
+    .where(and(eq(xpEntries.userId, userId), inArray(xpEntries.reason, ["board_week", "board_season"])))
+    .orderBy(desc(xpEntries.createdAt));
+  const boards = ledger.flatMap((r) => {
+    const i = (r.ref ?? "").lastIndexOf(":");
+    const rank = i > 0 ? Number((r.ref ?? "").slice(i + 1)) : NaN;
+    return Number.isFinite(rank) ? [{ period: r.reason === "board_week" ? ("week" as const) : ("season" as const), id: (r.ref ?? "").slice(0, i), rank, at: r.at }] : [];
+  });
+  const tournaments = await db
+    .select({
+      contestId: contests.id,
+      name: contests.name,
+      entrants: sql<number>`(select count(*)::int from contest_entries ce where ce.contest_id = ${contests.id})`,
+      at: contests.endsAt,
+    })
+    .from(contestEntries)
+    .innerJoin(contests, eq(contests.id, contestEntries.contestId))
+    .where(and(eq(contestEntries.userId, userId), eq(contestEntries.finalRank, 1), eq(contestEntries.played, true), eq(contests.kind, "tournament"), eq(contests.status, "final")))
+    .orderBy(desc(contests.endsAt));
+  const brks = await db.select({ id: brackets.id, name: brackets.name, at: brackets.finalizedAt }).from(brackets).where(eq(brackets.championUserId, userId)).orderBy(desc(brackets.finalizedAt));
+  const lgs = await db.select({ id: leagues.id, name: leagues.name, at: leagues.finalizedAt }).from(leagues).where(eq(leagues.championUserId, userId)).orderBy(desc(leagues.finalizedAt));
+  return { boards, tournaments: tournaments.filter((t) => t.entrants >= XP_FINISH_MIN_ENTRANTS), brackets: brks, leagues: lgs };
 }

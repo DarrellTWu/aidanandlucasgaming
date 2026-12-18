@@ -252,6 +252,8 @@ export const XP_BOARD_WEEK_TITLE_TOP = 10;
 export const XP_BOARD_MONTH_FRAME_TOP = 3;
 /** An "active" player for achievement rarity: at least this many bets placed this season. */
 export const RARITY_ACTIVE_MIN_BETS = 1;
+/** A signed-in render skips the full progress refresh if one ran for that player within this many ms (explicit actions always refresh). */
+export const PROGRESS_REFRESH_THROTTLE_MS = 60_000;
 /** Fandom badges shown next to a name: slots by level (picks themselves are free at any level, one per league). */
 export const FANDOM_SLOT_LEVELS: readonly number[] = [2, 5];
 

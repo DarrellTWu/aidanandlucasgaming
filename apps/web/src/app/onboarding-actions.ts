@@ -15,7 +15,7 @@ export async function markOddsReadAction(): Promise<void> {
   const now = new Date();
   await markOddsGuideRead(db, viewer.id, now);
   await grantAchievementsFor(db, viewer.id, now);
-  await refreshProgress(db, viewer.id, now);
+  await refreshProgress(db, viewer.id, now, { force: true });
   revalidatePath("/", "layout");
 }
 

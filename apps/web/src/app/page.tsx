@@ -10,6 +10,8 @@ import { getProvider } from "@/server/provider";
 import { listLiveBoard } from "@/server/bet-services";
 import { RookieQuestsCard } from "@/components/rookie-quests";
 import { getQuestCard, getTodayView } from "@/lib/progress-data";
+import { MISSION_SLOTS } from "@alg/core";
+import { ProgressStrip } from "@/components/progress-strip";
 import { TodayPanel } from "@/components/today-panel";
 import { RealityCheckCard } from "@/components/health-panels";
 
@@ -22,9 +24,9 @@ export default async function BoardPage() {
   const quests = await getQuestCard();
   const today = await getTodayView();
   return (
-    <div className="space-y-10">
+    <div className="space-y-6 sm:space-y-10">
       <header>
-        <h1 className="text-4xl">Today&apos;s matchups</h1>
+        <h1 className="text-3xl sm:text-4xl">Today&apos;s matchups</h1>
         <p className="mt-1 text-[15px] font-bold text-muted">Tap an odds button to build your parlay: one pick per game, or switch the slip to Same game to stack picks from one game.</p>
       </header>
       <div className={`grid items-stretch gap-3 sm:gap-4 ${standing ? "lg:grid-cols-2" : ""}`}>
@@ -32,8 +34,20 @@ export default async function BoardPage() {
         {standing && <StandingCard standing={standing} />}
       </div>
       <RealityCheckCard />
-      {quests && <RookieQuestsCard line={quests} />}
-      {today && <TodayPanel view={today} compact />}
+      {(quests || today) && (
+        <ProgressStrip
+          summary={
+            <>
+              {quests && <span className="chip chip-outline">Quests {quests.doneCount}/{quests.total}</span>}
+              {today && <span className="chip !bg-yellow !text-ink">{today.streak.current}d streak</span>}
+              {today && <span className="chip chip-outline">{today.missions.length}/{MISSION_SLOTS} missions</span>}
+            </>
+          }
+        >
+          {quests && <RookieQuestsCard line={quests} />}
+          {today && <TodayPanel view={today} compact />}
+        </ProgressStrip>
+      )}
       <BoardTabs active="games" />
       <LiveBoard initial={live} signedIn={viewer !== null} />
       {feed && <FeedPanel items={feed} />}

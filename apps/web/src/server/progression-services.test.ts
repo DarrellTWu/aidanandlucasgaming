@@ -20,6 +20,7 @@ import {
   createContest,
   joinContest,
   type Db,
+  claimProgressRefresh,
 } from "@alg/db";
 import { QUEST_TOTAL_XP, XP_FIRST_ACTION_DAILY, XP_SETTLED_BET, XP_SETTLED_BET_DAILY_CAP, XP_SETTLED_BET_WON_BONUS, dayIdFor } from "@alg/core";
 import { SimulatedOddsProvider } from "@alg/odds";
@@ -83,23 +84,38 @@ describe("XP ledger", () => {
   });
 });
 
+describe("refresh throttle", () => {
+  it("skips a second unforced refresh within 60 s, runs after the window, and force always runs", async () => {
+    await refreshProgress(db, "alice", NOW);
+    const total = await getXpTotal(db, "alice");
+    expect(total).toBeGreaterThan(0); // streak day XP
+    await awardXp(db, { userId: "alice", amount: 1, reason: "t", dedupeKey: "marker", now: NOW });
+    // Throttled: nothing runs (the streak touch is also skipped, so no new work happens)
+    expect(await refreshProgress(db, "alice", new Date(NOW.getTime() + 30_000))).toEqual({ questsComplete: false });
+    expect(await getXpTotal(db, "alice")).toBe(total + 1);
+    expect(await claimProgressRefresh(db, "alice", new Date(NOW.getTime() + 30_000), 60_000)).toBe(false);
+    expect(await claimProgressRefresh(db, "alice", new Date(NOW.getTime() + 61_000), 60_000)).toBe(true);
+    expect(await claimProgressRefresh(db, "alice", new Date(NOW.getTime() + 61_000), 0)).toBe(false); // same instant: already stamped
+  });
+});
+
 describe("Rookie quests", () => {
   it("awards each quest once as it is completed, and the first action of the day", async () => {
-    expect(await refreshProgress(db, "alice", NOW)).toEqual({ questsComplete: false });
+    expect(await refreshProgress(db, "alice", NOW, { force: true })).toEqual({ questsComplete: false });
     expect(await xpWithout(["streak", "mission"], "alice")).toBe(0);
 
     // a main that is not the league of the first bet, so no double XP here (see "main sport XP")
     await setMainSport(db, "alice", (await upcoming())[0]!.league === "NBA" ? "NFL" : "NBA", NOW);
     await markOddsGuideRead(db, "alice", NOW);
-    await refreshProgress(db, "alice", NOW);
+    await refreshProgress(db, "alice", NOW, { force: true });
     expect(await xpWithout(["streak", "mission"], "alice")).toBe(200); // pick teams 100 + learn odds 100
-    await refreshProgress(db, "alice", NOW);
+    await refreshProgress(db, "alice", NOW, { force: true });
     expect(await xpWithout(["streak", "mission"], "alice")).toBe(200); // idempotent
 
     const evs = await upcoming();
     const single = await placeBetForUser(db, "alice", { stake: 100, legs: [legOf(evs[0]!)] }, NOW);
     expect(single.ok).toBe(true);
-    await refreshProgress(db, "alice", NOW);
+    await refreshProgress(db, "alice", NOW, { force: true });
     // first bet 150 + first bet of the day 25
     expect(await xpWithout(["streak", "mission"], "alice")).toBe(200 + 150 + XP_FIRST_ACTION_DAILY);
 
@@ -109,7 +125,7 @@ describe("Rookie quests", () => {
     await markLeaderboardVisited(db, "alice", NOW);
     const c = await createContest(db, { name: "T", kind: "tournament", createdBy: "bob", visibility: "public", startsAt: new Date("2027-01-01T00:00:00Z"), endsAt: new Date("2027-01-08T00:00:00Z") });
     await joinContest(db, c.id, "alice", NOW);
-    expect(await refreshProgress(db, "alice", NOW)).toEqual({ questsComplete: true });
+    expect(await refreshProgress(db, "alice", NOW, { force: true })).toEqual({ questsComplete: true });
     // the contest entry carries the real clock, so it is a second New York day: two daily bonuses in all
     const quest = (await db.select().from(schema.xpEntries)).filter((r) => r.reason === "quest");
     expect(quest.reduce((n, r) => n + r.amount, 0)).toBe(QUEST_TOTAL_XP);
@@ -125,8 +141,8 @@ describe("Rookie quests", () => {
     const evs = await upcoming();
     await placeBetForUser(db, "alice", { stake: 100, legs: [legOf(evs[0]!)] }, NOW);
     await placeBetForUser(db, "alice", { stake: 100, legs: [legOf(evs[1]!)] }, NOW);
-    await refreshProgress(db, "alice", NOW);
-    await refreshProgress(db, "alice", new Date(NOW.getTime() + 3600_000));
+    await refreshProgress(db, "alice", NOW, { force: true });
+    await refreshProgress(db, "alice", new Date(NOW.getTime() + 3600_000), { force: true });
     const rows = await db.select().from(schema.xpEntries);
     expect(rows.filter((r) => r.reason === "daily_first")).toHaveLength(1);
     expect(rows.find((r) => r.reason === "daily_first")!.day).toBe(dayIdFor(NOW));

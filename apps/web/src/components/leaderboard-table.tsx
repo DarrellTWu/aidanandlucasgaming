@@ -30,6 +30,20 @@ function Avatar({ name, size = 28, flair }: { name: string; size?: number; flair
   );
 }
 
+/** Sport-board marker: this player's main is the board's league, so they can win its prize. */
+function TicketMark({ league }: { league?: string }) {
+  if (!league) return null;
+  const label = `Prize-eligible: ${league} is their main`;
+  return (
+    <span title={label} role="img" aria-label={label} className="inline-flex shrink-0 text-gold" data-testid="sport-prize-ticket">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" stroke="#1d1b3a" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5Z" />
+        <path d="M14 6v12" strokeDasharray="2 2" fill="none" />
+      </svg>
+    </span>
+  );
+}
+
 const YouChip = () => <span className="chip !min-h-0 !bg-teal !px-2 !py-0 !text-[11px] !text-ink">You</span>;
 
 const RANK_BG: Record<number, string> = { 1: "bg-gold", 2: "bg-teal", 3: "bg-pink" };
@@ -44,13 +58,14 @@ function RankMark({ rank }: { rank: number | null }) {
 }
 
 const rowCls = (mine: boolean) => `border-b-2 border-line/15 last:border-0${mine ? " bg-yellow/40" : ""}`;
-const name = (n: string, mine: boolean, flair?: PlayerFlair) => (
+const name = (n: string, mine: boolean, flair?: PlayerFlair, sportPrize?: string) => (
   <span className="flex items-center gap-2.5">
     <Avatar name={n} flair={flair} />
     <Link href={profile(n)} className="font-bold hover:text-accent hover:underline">{n}</Link>
     {flair && <LevelChip level={flair.level} />}
     {flair?.fandom.map((f) => <FandomBadge key={f.league} name={f.name} teamId={f.teamId} />)}
     {flair?.diamond && <DiamondPin id={flair.diamond} />}
+    <TicketMark league={sportPrize} />
     {mine && <YouChip />}
   </span>
 );
@@ -123,6 +138,7 @@ function Podium({ rows, viewerId }: { rows: ScoreRow[]; viewerId?: string | null
           <Avatar name={r.displayName} size={44} flair={r.flair} />
           <Link href={profile(r.displayName)} className="max-w-full truncate font-display text-[13px] font-semibold hover:underline">{r.displayName}</Link>
           {r.flair?.diamond && <DiamondPin id={r.flair.diamond} />}
+          <TicketMark league={r.sportPrize} />
           {r.userId === viewerId && <YouChip />}
           <span className={`text-xs font-extrabold tabular-nums ${r.profit >= 0 ? "text-accent" : "text-danger"}`}>{profitText(r.profit)}</span>
           <div className={`flex w-full ${heights[i]} ${bgs[i]} items-start justify-center rounded-t-[14px] border-3 border-b-0 border-line pt-1.5 font-display text-3xl font-bold`}>
@@ -175,6 +191,7 @@ export function LeaderboardTable({
                 <Link href={profile(r.displayName)} className="hover:underline">{r.displayName}</Link>
                 {r.flair?.diamond && <> <DiamondPin id={r.flair.diamond} /></>}
               </span>
+              <TicketMark league={r.sportPrize} />
               {mine && <YouChip />}
               <span className="text-xs font-bold tabular-nums text-muted">{r.settledBets} bets</span>
               <span className={`w-16 text-right font-display text-base font-bold tabular-nums ${r.profit >= 0 ? "text-accent" : "text-danger"}`}>{profitText(r.profit)}</span>
@@ -208,7 +225,7 @@ export function LeaderboardTable({
               {line !== null && <PrizeLine line={line} as="tr" />}
               <tr className={rowCls(mine)} aria-current={mine ? "true" : undefined}>
                 <td className="px-4 py-2.5 tabular-nums"><RankMark rank={r.rank} /></td>
-                <td className="px-4 py-2.5">{name(r.displayName, mine, r.flair)}</td>
+                <td className="px-4 py-2.5">{name(r.displayName, mine, r.flair, r.sportPrize)}</td>
                 <td className={`px-4 py-2.5 text-right font-display text-base font-bold tabular-nums ${r.profit >= 0 ? "text-accent" : "text-danger"}`}>{profitText(r.profit)}</td>
                 <td className="px-4 py-2.5 text-right font-bold tabular-nums">{r.settledBets}</td>
               </tr>

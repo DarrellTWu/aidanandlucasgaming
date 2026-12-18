@@ -940,6 +940,8 @@ export const userStreaks = pgTable("user_streaks", {
   lastDay: text("last_day"),
   /** New York day id on which the player's latest break began (ADR 0010); with break_until it bounds the days that pause the streak. */
   breakFromDay: text("break_from_day"),
+  /** When the last full progress refresh ran (throttle, see claimProgressRefresh) */
+  refreshedAt: ts("refreshed_at"),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
 

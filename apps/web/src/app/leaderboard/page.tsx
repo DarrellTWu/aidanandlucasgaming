@@ -34,7 +34,7 @@ function Pills({
   grow = false,
 }: {
   label: string;
-  items: { key: string; label: string; href: string; current: boolean }[];
+  items: { key: string; label: string; href: string; current: boolean; chip?: string }[];
   className?: string;
   grow?: boolean;
 }) {
@@ -43,6 +43,7 @@ function Pills({
       {items.map((t) => (
         <Link key={t.key} href={t.href} aria-current={t.current ? "page" : undefined} className={`pill ${grow ? "flex-1 sm:flex-none" : ""}`}>
           {t.label}
+          {t.chip && <span className="ml-1.5 rounded-full border-2 border-line bg-yellow px-1.5 text-[10px] font-extrabold uppercase leading-4 text-ink">{t.chip}</span>}
         </Link>
       ))}
     </nav>
@@ -69,7 +70,8 @@ export default async function LeaderboardPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const hub = await getLeaderboardHub(parseLeaderboardParams(await searchParams));
-  const { params, board, viewerId, groups } = hub;
+  const { params, board, viewerId, groups, sport } = hub;
+  const viewerMain = sport?.viewerMain ?? null;
   const { metric, period, scope } = params;
 
   const scopes: { key: string; label: string; scope: LbScope }[] = [
@@ -137,12 +139,24 @@ export default async function LeaderboardPage({
             <Pills
               label="Scope"
               className="no-scrollbar -mx-0.5 min-w-0 overflow-x-auto px-0.5 pb-1"
-              items={scopes.map((s) => ({ key: s.key, label: s.label, href: leaderboardHref({ ...params, scope: s.scope }), current: sameScope(s.scope, scope) }))}
+              items={scopes.map((s) => ({ key: s.key, label: s.label, href: leaderboardHref({ ...params, scope: s.scope }), current: sameScope(s.scope, scope), chip: viewerMain && s.scope.kind === "league" && s.scope.league === viewerMain ? "Your main" : undefined }))}
             />
           </div>
         </div>
       </div>
 
+      {sport && (
+        <aside aria-label="Sport board" data-testid="sport-board-note" className="card !bg-surface-2 flex flex-wrap items-center gap-x-3 gap-y-1 p-4">
+          <h2 className="text-base">{sport.league} sport board</h2>
+          {viewerMain === sport.league && <span className="chip !bg-yellow !text-ink">Your main</span>}
+          <p className="w-full text-sm font-bold text-muted">
+            Players with a ticket mark have {sport.league} as their main, so they are prize-eligible on this board. Everyone can play and rank here.
+            {viewerId && viewerMain !== sport.league && (viewerMain ? ` Your main is ${viewerMain}.` : " You have not picked a main yet.")}{" "}
+            <span className="font-extrabold text-ink">Sport-board prizes: to be announced.</span>{" "}
+            For now only the season champion wins a prize.
+          </p>
+        </aside>
+      )}
       {metric === "xp" ? (
         <Explainer title="How this board works">
           XP boards reward activity; coin boards decide prizes. XP comes from playing: quests, settled bets, competitions, badges and board
