@@ -46,7 +46,7 @@ To reset the local DB, delete `apps/web/.data/`.
    - Vercel Hobby cron is daily only, so use Vercel Pro or an external scheduler (e.g. a GitHub Actions schedule or an uptime pinger).
    - Pages also tick lazily, so the site works without cron, just with lag.
 4. **Before opening to the public:**
-   - Swap the in-memory rate limiter for Upstash/Redis: implement the `RateLimiter` interface in `apps/web/src/lib/rate-limit.ts` and wire it in `server/rate-limit.ts`.
+   - Rate limits: set `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` (or Vercel's `KV_REST_API_*`); the Redis limiter is already wired in `server/rate-limit.ts`.
    - Add email verification (Resend).
    - Complete legal review.
 5. **Cloud agent sessions:** the sandbox network allows npm/GitHub only. To reach the odds API, a hosted DB or Vercel from an agent session, add those hosts to the environment's allowlist. Keys go in as environment secrets, never in the repo.

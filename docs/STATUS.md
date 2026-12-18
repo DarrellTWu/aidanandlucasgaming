@@ -20,7 +20,7 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 ## Known gaps (in rough priority)
 1. **No committed e2e suite.** First task for the next loop (see HANDOFF.md).
 2. **Production hardening:**
-   - Rate limits are in-memory per process (`apps/web/src/server/rate-limit.ts`). They need a Redis/Upstash `RateLimiter` before running more than one instance.
+   - Rate limits are in-memory per process (`apps/web/src/server/rate-limit.ts`). Set `UPSTASH_REDIS_REST_URL`/`_TOKEN` (or Vercel `KV_REST_API_*`) to use the shared Upstash limiter (`lib/rate-limit-redis.ts`); required before running more than one instance.
    - There is no email verification and no CAPTCHA.
 3. **Background work runs lazily.**
    - Odds sync, settlement and contest/pool ticks run on page loads (throttled).
@@ -52,6 +52,6 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
    - Needs the env vars in `.env.example`.
    - Needs a cron (or external scheduler) for `/api/cron/tick`. Vercel Hobby cron is daily only, so use Pro or an external pinger.
 3. **Real odds feed.** Recommended: The Odds API, about $30–120/mo. Needs spend approval, an API key and a licensing check for displaying odds. The host must also be added to the cloud environment's network allowlist.
-4. **Shared rate-limit store.** Recommended: Upstash Redis.
+4. **Shared rate-limit store.** Upstash Redis; code done, just needs the env vars (see `.env.example`).
 5. **Email provider** (password reset, verification). Recommended: Resend, with a verified domain.
 6. **Legal review:** prizes/sweepstakes law, age gating, terms. Needed before prizes or a public launch.
