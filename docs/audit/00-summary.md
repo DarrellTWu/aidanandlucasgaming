@@ -22,10 +22,13 @@ _Last updated: 2026-12-18. Updated as each area's report lands. Detail is in the
 | Docs | B− | Unusually thorough, but drifting and sprawling (T-19) |
 | Ledger & concurrency | _pending_ | |
 | Security | _pending_ | |
-| Domain logic | _pending_ | |
+| Domain logic | **C** | `core` is genuinely pure and DST-safe, but the simulated odds leak results (D-01, D-02) and Close bet / SGP pricing is exploitable or punitive (D-04, D-05); no property tests (D-14) |
 | Web app | **C+** | Good server/client hygiene and zod validation; no error boundaries, god module `data.ts`, N+1s, non-atomic round robins (W-03, W-07, W-06, W-08) |
 
 ## Top findings so far (most important first)
+0. **D-01** (Critical, verified by lead): live scores are the final score scaled by a path fraction (`packages/odds/src/simulated.ts:338-345`), so a game in progress reveals its result. The auditor's simulation: live totals return +27–31% (NBA) and +64–76% (NFL). Close bet on the same signal recovers +15 to +66 per 100 staked. This undermines the competitive boards and season prize. → [04](04-domain-logic.md)
+0. **D-02** (Critical, verified by lead): every result is a pure function of `ODDS_SEED`, which is `alpha` in `.env.example:23` and on staging (`docs/HANDOFF.md:49`). Anyone with the code can compute every future score. A private, long, random seed is necessary but not sufficient (see the D-02 note on brute-forcing short seeds against public matchups). → [04](04-domain-logic.md)
+0. **D-04** (High): Close bet floors a dying leg at 1% and stays open after live markets suspend; a dead 10-leg 1,000-coin parlay closes for 9,728. → [04](04-domain-logic.md)
 1. **A-01 / W-01 / W-02** (Medium now, High before launch): the tick runs inside page renders and actions (measured: 2 ticks per Board render, 40 ticks for 20 concurrent requests, each writing). Disabling it did not change latency at seed scale, so the cost is DB write load and growth, not today's speed. → [01-architecture.md](01-architecture.md)
 2. **T-01** (Medium): no CI check that `schema.ts` and migrations agree. → [06](06-data-tooling-tests.md)
 3. **T-07** (Medium): ledger is append-only only by convention; wallet cascade can erase history. → [06](06-data-tooling-tests.md)
