@@ -23,4 +23,5 @@ export * from "./brackets";
 export * from "./leagues";
 export * from "./health";
 export * from "./onboarding";
+export * from "./prize";
 export * from "./notifications";

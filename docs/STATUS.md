@@ -17,6 +17,7 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 | Notifications | In-app bell and `/notifications` (bets, competitions, social, achievements; per-category toggles on `/me`); no push or email yet | `game-design/social-and-progression.md` |
 | Healthy play | "Your play" summary, daily bet limit, time reminder, extend-only breaks (enforced on every entry path), "tougher day" card | ADR 0010 |
 | Onboarding | `/welcome` after sign-up, `/learn/odds` explainer, dismissible Starter checklist on the Board, Rookie badge (v1 subset; rest is a proposal) | `design/onboarding-and-metagame.md` |
+| Competition | Placeholder season-prize banner, Board "Your standing" card, Leaderboards hero (podium, prize lines at 10 and 100, pinned own row) | `game-design/progression.md` section 8 |
 | Design | **Arcade League** look, 5-destination nav (Board, Play, Leaderboards, Social, Me) | `design/DECISIONS.md` |
 
 ## Known gaps (in rough priority)

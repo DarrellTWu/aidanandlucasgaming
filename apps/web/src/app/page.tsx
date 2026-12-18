@@ -1,4 +1,6 @@
-import { getFeedPreview, getUpcomingBoard } from "@/lib/data";
+import { getFeedPreview, getSeasonStanding, getUpcomingBoard } from "@/lib/data";
+import { SeasonPrizeBanner } from "@/components/season-prize-banner";
+import { StandingCard } from "@/components/standing-card";
 import { FeedPanel } from "@/components/feed-panel";
 import { GameRow } from "@/components/game-row";
 import { BoardTabs } from "@/components/board-tabs";
@@ -16,12 +18,17 @@ export default async function BoardPage() {
   const [board, feed, viewer] = await Promise.all([getUpcomingBoard(), getFeedPreview(), getViewer()]);
   const live = await listLiveBoard(getProvider(), new Date());
   const starter = await getStarterCard();
+  const standing = await getSeasonStanding();
   return (
     <div className="space-y-10">
       <header>
         <h1 className="text-4xl">Today&apos;s matchups</h1>
         <p className="mt-1 text-[15px] font-bold text-muted">Tap an odds button to build your parlay: one pick per game, or switch the slip to Same game to stack picks from one game.</p>
       </header>
+      <div className={`grid items-stretch gap-3 sm:gap-4 ${standing ? "lg:grid-cols-2" : ""}`}>
+        <SeasonPrizeBanner compact={standing !== null} linkToBoard />
+        {standing && <StandingCard standing={standing} />}
+      </div>
       <RealityCheckCard />
       {starter && <StarterChecklistCard checklist={starter} />}
       <BoardTabs active="games" />

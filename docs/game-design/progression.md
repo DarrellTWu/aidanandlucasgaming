@@ -74,9 +74,9 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 - Achievements pay XP (§2) and sometimes an exclusive cosmetic. Never coins.
 
 ## 8. Competition foregrounding (UI)
-- **Season prize banner** on the Board, Leaderboards and `/welcome`: "Season champion wins tickets to a game." Placeholder; official rules to come, pending legal review.
-- **Your standing card** at the top of the Board: season rank, coins, gap to the next line (top 100 / top 10 / #1), and the days left in the season.
-- **Leaderboards hub hero:** prize, podium (top 3 with avatars and frames), your row pinned, and "season ends in N days".
+- ✅ (Board, Leaderboards, sign-up, join; `/welcome` pending) **Season prize banner** on the Board, Leaderboards and `/welcome`: "Season champion wins tickets to a game." Placeholder; official rules to come, pending legal review.
+- ✅ **Your standing card** at the top of the Board: season rank, coins, gap to the next line (top 100 / top 10 / #1), and the days left in the season.
+- ✅ (avatars/frames and the season-ends line pending cosmetics) **Leaderboards hub hero:** prize, podium (top 3), prize lines at 10 and 100, your row pinned.
 - Season and weekly finishes pay XP and award permanent trophies on the profile trophy case.
 
 ## 9. Open questions for the owner

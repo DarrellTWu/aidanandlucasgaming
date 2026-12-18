@@ -74,6 +74,10 @@ Rewards being right **relative to the price**, independent of stake size, bet vo
 - Contest and season bets both count. Pool picks do not (no legs).
 - The simulated feed has little exploitable edge, so scores cluster near 0 until real odds arrive. Expected.
 
+## Season-prize UI (display only)
+
+On the default view (Profit, Month, All) the hub shows the season-prize banner, a podium for the top three at every screen size, dashed prize-line dividers after rank 10 and rank 100 (`SEASON_PRIZE_LINES`), and the viewer's row pinned at the bottom on mobile when they are below the top 10 or unranked (highlighted in place on desktop). The Board shows the same prize and a "Your standing" card from the same season board (`getSeasonStanding`): rank of ranked players, season profit, profit gap to the next line (`nextPrizeLine`), and days left. Unranked players see "Settle N more bets to get ranked." Other metric/period/scope views are unchanged. Nothing here changes ranking or pays anything.
+
 ## Eligibility and "unranked"
 
 | Fact | Detail |

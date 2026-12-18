@@ -184,3 +184,12 @@ export const REALITY_CHECK_LOSS_FRACTION = 0.5;
 export const NOTIFICATION_LIST_LIMIT = 50;
 /** Notifications older than this are pruned by the tick (read or not). */
 export const NOTIFICATION_RETENTION_DAYS = 60;
+
+// --- Season prize (competition foregrounding, progression.md section 8) ----------------------
+/** Placeholder season prize copy shown on the Board, Leaderboards, sign-up and join pages. UI only: no game rule. */
+export const SEASON_PRIZE = {
+  headline: "Season champion wins tickets to a game",
+  fine: "Placeholder prize. Official rules to come.",
+} as const;
+/** Season-board ranks the UI draws prize lines under, tightest last (#1 is the champion). */
+export const SEASON_PRIZE_LINES = [100, 10, 1] as const;

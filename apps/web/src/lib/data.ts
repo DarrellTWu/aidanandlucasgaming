@@ -21,6 +21,9 @@ import {
   rankSkill,
   rankStandings,
   rankYearProfit,
+  nextPrizeLine,
+  seasonDaysLeft,
+  type NextPrizeLine,
   skillMinLegs,
   weekBounds,
   yearBounds,
@@ -990,3 +993,41 @@ export const getUnreadNotificationCount = cache(async (): Promise<number> => {
   if (!viewer) return 0;
   return countUnreadNotifications(await getReadyDb(), viewer.id);
 });
+
+// ---------------------------------------------------------------------------
+// Season standing (Board "Your standing" card)
+// ---------------------------------------------------------------------------
+
+export interface SeasonStandingView {
+  /** Season rank among ranked players; null while unranked. */
+  rank: number | null;
+  /** Ranked players this season. */
+  fieldSize: number;
+  profit: number;
+  settledBets: number;
+  minRequired: number;
+  next: NextPrizeLine | null;
+  daysLeft: number;
+}
+
+/** The viewer's place on the season profit board (the same board as Leaderboards month / all); null when signed out. */
+export async function getSeasonStanding(): Promise<SeasonStandingView | null> {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const db = await getDbAfterTick();
+  const now = new Date();
+  const standings = rankStandings(await getLeaderboardRows(db, seasonIdFor(now), { players: { kind: "all" } }));
+  const ranked = standings.filter((r) => r.eligible);
+  const me = standings.find((r) => r.userId === viewer.id);
+  const rank = me?.rank ?? null;
+  const profit = me?.profit ?? 0;
+  return {
+    rank,
+    fieldSize: ranked.length,
+    profit,
+    settledBets: me?.settledBets ?? 0,
+    minRequired: LEADERBOARD_MIN_SETTLED_BETS,
+    next: nextPrizeLine(rank, profit, ranked.map((r) => r.profit)),
+    daysLeft: seasonDaysLeft(now),
+  };
+}

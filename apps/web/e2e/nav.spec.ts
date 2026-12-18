@@ -45,3 +45,12 @@ test("leaderboard metric, period and scope links", async ({ player }) => {
   await page.getByRole("navigation", { name: "Metric" }).getByRole("link", { name: "Profit" }).click();
   await expect(page.getByRole("table", { name: /Profit leaderboard/ }).first()).toBeVisible();
 });
+
+test("board foregrounds the season prize and shows your standing", async ({ player }) => {
+  const page = await player("Sharpshooter22");
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Season prize" })).toContainText("Season champion wins tickets to a game");
+  const standing = page.getByRole("region", { name: "Your standing" });
+  await expect(standing).toBeVisible();
+  await expect(standing).toContainText(/#\d+|Unranked/);
+});

@@ -3,6 +3,8 @@ import { DAILY_ALLOWANCE, SEASON_START_BANKROLL } from "@alg/core";
 import { formatCoins } from "@/lib/coins";
 import { getLeaderboardHub } from "@/lib/data";
 import { leaderboardHref, parseLeaderboardParams, type LbMetric, type LbPeriod, type LbScope } from "@/lib/leaderboard-params";
+import { SeasonPrizeBanner } from "@/components/season-prize-banner";
+import type { ScoreRow } from "@/lib/types";
 import { LeaderboardTable, SkillTable } from "@/components/leaderboard-table";
 
 export const dynamic = "force-dynamic";
@@ -80,6 +82,13 @@ export default async function LeaderboardPage({
           : (groups.find((g) => g.id === scope.groupId)?.name ?? "group");
   const caption = `${metric === "skill" ? "Skill" : "Profit"} leaderboard, ${board.periodLabel}, ${scopeName}`;
   const whenText = period === "week" ? "this week" : period === "year" ? "this year" : "this month";
+  // The season-prize hero: the global profit board for the current month.
+  const prizeMode = metric === "profit" && period === "month" && scope.kind === "all";
+  let pinRow: ScoreRow | null = null;
+  if (prizeMode && viewerId && board.metric === "profit") {
+    const idx = board.ranked.findIndex((r) => r.userId === viewerId);
+    pinRow = (idx >= 10 ? board.ranked[idx] : idx < 0 ? board.unranked.find((r) => r.userId === viewerId) : null) ?? null;
+  }
   const league = scope.kind === "league" ? scope.league : null;
 
   return (
@@ -89,6 +98,7 @@ export default async function LeaderboardPage({
         <h1 className="text-3xl leading-tight">Leaderboards</h1>
         <p className="mt-1 text-sm font-bold text-muted">{board.periodLabel} &middot; {scopeName === "everyone" ? "everyone" : scopeName}</p>
       </header>
+      {prizeMode && <SeasonPrizeBanner />}
       <div className="space-y-3">
         <Pills
           label="Metric"
@@ -151,7 +161,7 @@ export default async function LeaderboardPage({
         {board.metric === "skill" ? (
           <SkillTable rows={board.ranked} ranked caption={`Ranked players: ${caption}`} viewerId={viewerId} />
         ) : (
-          <LeaderboardTable podium rows={board.ranked} ranked caption={`Ranked players: ${caption}`} viewerId={viewerId} />
+          <LeaderboardTable podium prizeLines={prizeMode} pinRow={pinRow} rows={board.ranked} ranked caption={`Ranked players: ${caption}`} viewerId={viewerId} />
         )}
       </section>
       {board.unranked.length > 0 && (

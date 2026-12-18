@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+import { SEASON_PRIZE_LINES } from "@alg/core";
 import type { ScoreRow, SkillRowView } from "@/lib/types";
 
 export const profitText = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toLocaleString("en-US")}`;
@@ -72,13 +73,46 @@ function Frame({ caption, head, children, colSpan, empty }: { caption: string; h
 
 const th = "px-4 py-3";
 
-/** Mobile podium for the top three (profit board). Display order 2-1-3. */
+const lineLabel = (n: number) => (n === 1 ? "Champion" : `Top ${n}`);
+/** The prize line (10 or 100) this row is the first to fall below, given the previous row's rank. */
+function lineBefore(prev: ScoreRow | undefined, r: ScoreRow): number | null {
+  if (!prev || prev.rank === null || r.rank === null) return null;
+  return SEASON_PRIZE_LINES.filter((l) => l > 1).find((l) => prev.rank! <= l && r.rank! > l) ?? null;
+}
+function PrizeLine({ line, as: As }: { line: number; as: "li" | "tr" }) {
+  const inner = (
+    <span className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wide text-accent">
+      <span aria-hidden="true" className="h-0 flex-1 border-t-3 border-dashed border-accent" />
+      <span>🎟️ {lineLabel(line)} prize line</span>
+      <span aria-hidden="true" className="h-0 flex-1 border-t-3 border-dashed border-accent" />
+    </span>
+  );
+  return As === "li" ? <li aria-label={`${lineLabel(line)} prize line`} className="px-1 py-1">{inner}</li> : (
+    <tr aria-label={`${lineLabel(line)} prize line`}><td colSpan={4} className="bg-surface-2 px-4 py-1.5">{inner}</td></tr>
+  );
+}
+
+/** Sticky "your row" bar for mobile when the viewer sits below the visible top rows. */
+function PinnedRow({ row }: { row: ScoreRow }) {
+  return (
+    <div aria-label="Your row" className="sticky bottom-[88px] z-10 mt-3 sm:hidden">
+      <div className="row flex min-h-12 items-center gap-2 !bg-yellow px-3 shadow-card">
+        <span className="w-9 shrink-0 font-display text-base font-bold">{row.rank === null ? "—" : `#${row.rank}`}</span>
+        <Avatar name={row.displayName} />
+        <span className="min-w-0 flex-1 truncate font-bold">{row.displayName} <YouChip /></span>
+        <span className={`font-display text-base font-bold tabular-nums ${row.profit >= 0 ? "text-accent" : "text-danger"}`}>{profitText(row.profit)}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Podium for the top three (profit board), all screen sizes. Display order 2-1-3. */
 function Podium({ rows, viewerId }: { rows: ScoreRow[]; viewerId?: string | null }) {
   const order = [rows[1]!, rows[0]!, rows[2]!];
   const heights = ["h-[78px]", "h-[108px]", "h-[56px]"];
   const bgs = ["bg-teal", "bg-gold", "bg-pink"];
   return (
-    <ol aria-label="Top three" className="flex items-end gap-2.5 border-b-3 border-line px-2 sm:hidden">
+    <ol aria-label="Top three" className="mx-auto flex max-w-xl items-end gap-2.5 border-b-3 border-line px-2">
       {order.map((r, i) => (
         <li key={r.userId} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-0.5">
           <Avatar name={r.displayName} size={44} />
@@ -100,6 +134,8 @@ export function LeaderboardTable({
   caption,
   viewerId,
   podium = false,
+  prizeLines = false,
+  pinRow = null,
 }: {
   rows: ScoreRow[];
   ranked: boolean;
@@ -107,6 +143,10 @@ export function LeaderboardTable({
   viewerId?: string | null;
   /** Show the top three as a podium on mobile (the full board table stays on larger screens). */
   podium?: boolean;
+  /** Draw dashed prize-line dividers (after rank 10 and 100). */
+  prizeLines?: boolean;
+  /** The viewer's row, pinned at the bottom on mobile (pass it only when it is outside the top rows). */
+  pinRow?: ScoreRow | null;
 }) {
   const usePodium = podium && ranked && rows.length >= 3;
   const rest = usePodium ? rows.slice(3) : rows;
@@ -116,10 +156,13 @@ export function LeaderboardTable({
       {/* mobile list */}
       <ol start={usePodium ? 4 : 1} aria-label={`${caption} (list)`} className="space-y-2 pt-2 sm:hidden">
         {rest.length === 0 && !usePodium && <li className="row px-3 py-4 text-center font-bold text-muted">No players here yet.</li>}
-        {rest.map((r) => {
+        {rest.map((r, i) => {
           const mine = r.userId === viewerId;
+          const line = prizeLines ? lineBefore(i === 0 ? (usePodium ? rows[2] : undefined) : rest[i - 1], r) : null;
           return (
-            <li key={r.userId} aria-current={mine ? "true" : undefined} className={`row flex min-h-12 items-center gap-2 px-3 ${mine ? "!bg-yellow/60" : ""}`}>
+            <Fragment key={r.userId}>
+            {line !== null && <PrizeLine line={line} as="li" />}
+            <li aria-current={mine ? "true" : undefined} className={`row flex min-h-12 items-center gap-2 px-3 ${mine ? "!bg-yellow/60" : ""}`}>
               <span className="w-8 shrink-0"><span className="sr-only">Rank </span><RankMark rank={r.rank} /></span>
               <Avatar name={r.displayName} />
               <span className="min-w-0 flex-1 truncate font-bold">
@@ -129,9 +172,11 @@ export function LeaderboardTable({
               <span className="text-xs font-bold tabular-nums text-muted">{r.settledBets} bets</span>
               <span className={`w-16 text-right font-display text-base font-bold tabular-nums ${r.profit >= 0 ? "text-accent" : "text-danger"}`}>{profitText(r.profit)}</span>
             </li>
+            </Fragment>
           );
         })}
       </ol>
+      {pinRow && <PinnedRow row={pinRow} />}
       {/* desktop table */}
       <div className="hidden sm:block">
         <Frame
@@ -147,15 +192,19 @@ export function LeaderboardTable({
             </>
           }
         >
-          {rows.map((r) => {
+          {rows.map((r, i) => {
             const mine = r.userId === viewerId;
+            const line = prizeLines ? lineBefore(rows[i - 1], r) : null;
             return (
-              <tr key={r.userId} className={rowCls(mine)} aria-current={mine ? "true" : undefined}>
+              <Fragment key={r.userId}>
+              {line !== null && <PrizeLine line={line} as="tr" />}
+              <tr className={rowCls(mine)} aria-current={mine ? "true" : undefined}>
                 <td className="px-4 py-2.5 tabular-nums"><RankMark rank={r.rank} /></td>
                 <td className="px-4 py-2.5">{name(r.displayName, mine)}</td>
                 <td className={`px-4 py-2.5 text-right font-display text-base font-bold tabular-nums ${r.profit >= 0 ? "text-accent" : "text-danger"}`}>{profitText(r.profit)}</td>
                 <td className="px-4 py-2.5 text-right font-bold tabular-nums">{r.settledBets}</td>
               </tr>
+              </Fragment>
             );
           })}
         </Frame>
