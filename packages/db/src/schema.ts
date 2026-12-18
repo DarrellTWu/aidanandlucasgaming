@@ -819,3 +819,18 @@ export const userActivityDays = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.dayId] })],
 );
+
+/**
+ * Cross-instance coordination for background jobs (one row per job, e.g. 'tick'). The lease lets only
+ * one server instance run a job at a time: taken with a conditional upsert, released at the end, and it
+ * expires on its own if the holder dies (serverless instances can be frozen or killed mid-run).
+ * Plain rows rather than session advisory locks, so it also works through a transaction-mode pooler.
+ */
+export const jobLeases = pgTable("job_leases", {
+  name: text("name").primaryKey(),
+  holder: text("holder"),
+  /** Lease is free when null or in the past (database clock). */
+  expiresAt: ts("expires_at"),
+  /** Last odds sync by any instance (job clock, i.e. the `now` the tick ran with). */
+  lastSyncAt: ts("last_sync_at"),
+});

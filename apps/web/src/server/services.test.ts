@@ -20,12 +20,14 @@ import {
   listBetsForUser,
   listUpcomingEvents,
   migrate,
+  releaseJobLease,
   schema,
+  tryAcquireJobLease,
   type Db,
 } from "@alg/db";
 import { SimulatedOddsProvider } from "@alg/odds";
 import { dayIdFor, rankStandings, seasonIdFor, type SportEvent } from "@alg/core";
-import { ensureSystemPools, ensureSystemTournaments, placeBetForUser, registerSignup, settleOpenBets, syncOdds, tick, type SlipRequest } from "./services";
+import { ensureSystemPools, ensureSystemTournaments, placeBetForUser, registerSignup, settleOpenBets, syncOdds, tick, TICK_LEASE_MS, type SlipRequest } from "./services";
 
 const NOW = new Date("2026-12-16T12:00:00Z");
 const HOUR = 3_600_000;
@@ -454,5 +456,33 @@ describe("pools", () => {
     const before = JSON.stringify(await db.select().from(schema.poolEntries));
     await tick(db, provider, new Date(later.getTime() + 1000));
     expect(JSON.stringify(await db.select().from(schema.poolEntries))).toBe(before);
+  });
+});
+
+describe("tick across instances", () => {
+  it("skips while another instance holds the tick lease, runs once it is released", async () => {
+    const fresh = createDb();
+    await migrate(fresh);
+    expect(await tryAcquireJobLease(fresh, "tick", "other-instance", TICK_LEASE_MS)).toBe(true);
+    expect(await tick(fresh, provider, NOW)).toEqual({ ran: false });
+    expect(await fresh.select().from(schema.events)).toHaveLength(0); // nothing synced
+    await releaseJobLease(fresh, "tick", "other-instance");
+    expect(await tick(fresh, provider, NOW)).toEqual({ ran: true });
+    expect((await fresh.select().from(schema.events)).length).toBeGreaterThan(0);
+    // released after the run, so the next caller can take it
+    expect(await tryAcquireJobLease(fresh, "tick", "next", TICK_LEASE_MS)).toBe(true);
+  });
+
+  it("shares the odds-sync throttle through the database, not per process", async () => {
+    const fresh = createDb();
+    await migrate(fresh);
+    const lastSync = async () => (await fresh.select({ s: schema.jobLeases.lastSyncAt }).from(schema.jobLeases))[0]?.s?.getTime();
+    await tick(fresh, provider, NOW);
+    expect(await lastSync()).toBe(NOW.getTime());
+    await tick(fresh, provider, new Date(NOW.getTime() + 60_000)); // fresher than SYNC_STALE_MS: no sync
+    expect(await lastSync()).toBe(NOW.getTime());
+    const later = new Date(NOW.getTime() + 3 * 60_000);
+    await tick(fresh, provider, later);
+    expect(await lastSync()).toBe(later.getTime());
   });
 });
