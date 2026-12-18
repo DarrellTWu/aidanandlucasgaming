@@ -137,4 +137,4 @@ Any group member can create one for their group with a window preset and league 
 
 ## Not built yet
 
-Knockout brackets and group weekly-matchup leagues (compose duels; ADR 0005 consequences); notifications for challenges; flagship prizes; seasonal rating resets or promotion/relegation; contest rematches.
+Knockout brackets and group weekly-matchup leagues (compose duels; ADR 0005 consequences); flagship prizes; seasonal rating resets or promotion/relegation; contest rematches.

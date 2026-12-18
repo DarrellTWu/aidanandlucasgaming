@@ -84,5 +84,5 @@ Balance note: from 3 picks up the points double per extra pick while the chance 
 | Skill vs luck | Pick'em and prop pick'em reward picking, not price. Survivor is a long-tail elimination format and is luck-heavy, with a real strategy of saving strong teams |
 | Volume | No stake, so no volume incentive. Confidence mode is the only place the amount of choice matters |
 | Coins | Zero coin flow, so zero economy risk. Rewards are recognition only |
-| Not done | No survivor re-buy, no pool invites outside groups, no notifications, no pool-based badges or ratings, nothing from pools feeds the activity feed or achievements |
+| Not done | No survivor re-buy, no pool invites outside groups, in-app notifications only (no push or email), no pool-based badges or ratings, nothing from pools feeds the activity feed or achievements |
 | Open questions | How pools show on profiles; whether pool finishes feed any rating; whether `cancelled` should ever be set (for example when nobody entered) |

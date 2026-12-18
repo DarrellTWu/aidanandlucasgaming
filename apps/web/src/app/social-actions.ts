@@ -8,6 +8,7 @@ import { getViewer } from "@/lib/data";
 import { idSchema, reactionSchema, tailRequestSchema } from "@/lib/schemas";
 import { getReadyDb } from "@/server/db";
 import { POLICIES, limitByUser } from "@/server/rate-limit";
+import { notifyFollowed } from "@/server/notification-services";
 import { prepareTail, type PrepareTailResult } from "@/server/social-services";
 
 const SLOW_DOWN = "You're doing that too quickly. Try again in a little while.";
@@ -56,7 +57,9 @@ export async function followAction(userId: string, follow: boolean): Promise<{ o
   if (!(await limitByUser(POLICIES.follow, viewer.id))) return { ok: false, error: SLOW_DOWN };
   const db = await getReadyDb();
   try {
-    if (follow) await followUser(db, viewer.id, parsed.data);
+    if (follow) {
+      if (await followUser(db, viewer.id, parsed.data)) await notifyFollowed(db, viewer.id, parsed.data, new Date());
+    }
     else await unfollowUser(db, viewer.id, parsed.data);
   } catch (e) {
     // foreign key violation: no such user

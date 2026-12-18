@@ -9,7 +9,7 @@ packages/core   pure domain logic: odds math, slips, grading, seasons, leaderboa
                 contests, pools, brackets, leagues, social, achievements, health.
                 tuning.ts = most tunable numbers (see game-design/tuning.md)
 packages/odds   OddsProvider interface + deterministic SimulatedOddsProvider
-packages/db     Drizzle schema, migrations (drizzle/0000..0008), repositories, PGlite tests
+packages/db     Drizzle schema, migrations (drizzle/0000..0010), repositories, PGlite tests
 apps/web        Next.js 16 app: pages (src/app), server services (src/server),
                 data shaping (src/lib), Arcade UI primitives (src/components/ui),
                 nav source of truth (src/lib/nav.ts), seed script (scripts/seed.ts)
@@ -85,7 +85,7 @@ After the first deploy, run the seed only against a **staging** DB, never produc
 2. **Full visual QA sweep** at 1440 and 390 of every route, plus fixing the minor UI leftovers listed in STATUS.md.
 3. **Deploy to staging** once the owner provides Neon + Vercel (section 3), then production-harden: Redis rate limits, email verification, error monitoring.
 4. **Real odds provider** behind `OddsProvider`, once a key is approved. Results ingestion for settlement; keep the simulator for tests and demos.
-5. **Notifications** (opt-in, informational only): challenge received, bet settled, pool round result.
+5. ~~**Notifications**~~ **In-app done (2026-12-18).** Web push / email can reuse the `notifications` table, the kind registry (`packages/core/src/notifications.ts`) and `notify()`; add a delivery worker keyed on unsent rows and a per-channel preference.
 6. **Phase 3 business:** free tier + flat subscription (cosmetics, social, analytics; never bankroll, odds or rank), prize program for leaders (after legal review).
 7. **Brand exploration:** replace the placeholder name.
 8. Remaining features from `docs/FEATURES.md`: group chat (needs moderation), more achievements (pools, brackets, leagues, new bet kinds), calibration track records on profiles.

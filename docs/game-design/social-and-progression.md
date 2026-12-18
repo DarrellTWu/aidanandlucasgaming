@@ -141,6 +141,26 @@ A card on the Board for signed-in players until all five are done or the player 
 
 Rookie is evaluated with the other badges (`starterComplete` in the achievement facts) and granted when the odds explainer is opened or the Board is viewed with the list complete; it writes the usual feed item. After sign-up without an invite the player lands on `/welcome` (starting coins read from `SEASON_START_BANKROLL` and `DAILY_ALLOWANCE`); with an invite they land on the group page with a small welcome banner.
 
+### Notifications (`/notifications`, bell in the header)
+
+In-app only (web push and email are later, reusing the same table and kind registry). Informational: plain factual copy, no urgency, no "come back and bet". The bell shows the unread count (9+ cap) and is rendered by the server, so it refreshes on navigation (no polling). `/notifications` lists the latest 50, grouped Today / Earlier (New York calendar day); clicking an item marks it read and goes to its link; "Mark all read" clears the rest. Rows older than 60 days are pruned by the tick.
+
+| Kind | Category | Emitted when | Dedupe key |
+|---|---|---|---|
+| `bet_settled` | Bets | A season bet settles (won/lost/push/void). A round robin sends one for the whole group, when its last parlay settles (stake and payout summed). Contest bets and Close bet cash-outs do not | `bet:<bet or group id>` |
+| `duel_challenge` | Competitions | A named player is challenged (open challenges notify nobody) | `duel-challenge:<contest>` |
+| `duel_accepted` | Competitions | Your challenge is accepted | `duel-accepted:<contest>` |
+| `contest_finished` | Competitions | A duel or tournament you played finalizes, with your rank or duel result. Bracket matches report through the bracket instead | `contest:<contest>` |
+| `pool_round` / `pool_eliminated` / `pool_finished` | Competitions | Survivor round survived / you are eliminated / any pool finalizes (your rank, or win) | `pool-round:<pool>:<round>`, `pool-out:<pool>`, `pool-final:<pool>` |
+| `bracket_result` | Competitions | Your bracket match resolves (advance, knocked out, or champion) | `bracket:<bracket>:<round>` |
+| `group_join` | Social | Someone joins a group you own (invite link or sign-up through it) | `join:<group>:<user>` |
+| `followed` | Social | Someone follows you (unfollow then refollow does not re-notify) | `follow:<follower>` |
+| `tailed` | Social | Someone tails or fades your shared bet | `tail:<their bet>` |
+| `achievement` | Achievements | A badge is earned | `ach:<badge>` |
+| `recap_ready` | Achievements | The previous month's recap exists for you (everyone who played it) | `recap:<season>` |
+
+Settings (on `/me`): four toggles, Bets, Competitions, Social, Achievements, stored per user (`notification_prefs`; no row means all on). A muted category is never created, so nothing appears if it is turned back on. Emission never blocks or undoes the action behind it. Knobs: [tuning.md](tuning.md).
+
 ### Season recap (`/u/<name>/recap/<season>`)
 
 Public, shareable page (with social preview text) for one player and calendar-month season. Available for any past or current season in which the player has a season wallet (future seasons and unknown players 404). For the current month it says "so far".
@@ -170,4 +190,4 @@ From FEATURES.md. Verdicts are the catalog's. Squares (the one pool-adjacent for
 | Squares | Adopt | Free group party game, unranked |
 | Knockout brackets, group weekly-matchup leagues | Adopt | Compose duels |
 
-No notifications exist yet. Rejected (see [README](README.md#6-what-we-deliberately-rejected)): login streaks, loot boxes, volume missions, loss-chasing nudges, coin rewards for referrals.
+Notifications are built (see Built, "Notifications"). Rejected (see [README](README.md#6-what-we-deliberately-rejected)): login streaks, loot boxes, volume missions, loss-chasing nudges, coin rewards for referrals.

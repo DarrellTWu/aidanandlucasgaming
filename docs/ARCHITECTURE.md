@@ -59,6 +59,13 @@ All money amounts are **integer coins** (no fractions). Payouts round down.
 5. **Pools and social tick**: after contests, create system pools, refresh stats of started events, grade pool picks, move pools `open -> live` and finalize decided ones. Finalized contests trigger feed items and achievement checks.
 6. **Leaderboard**: SQL aggregate + `core` ranking rules; profit (month, weekly Mon–Sun ET, calendar year) and skill boards, each by league / following / group scope (ADR 0002 addendum, ADR 0007).
 
+## Notifications
+
+- **Storage:** `notifications` (id, user_id, kind, payload jsonb, href, dedupe_key, created_at, read_at), unique `(user_id, dedupe_key)` and indexed `(user_id, created_at desc)`; `notification_prefs` holds per-category opt-outs (no row = all on). Repo: `packages/db/src/repo/notifications.ts` (`createNotification`, `notify`, `listNotifications`, `countUnreadNotifications`, `markNotificationRead`, `markAllNotificationsRead`, `pruneNotifications`).
+- **Kinds:** `packages/core/src/notifications.ts` is the pure registry: kind to category and payload to title/body. Payloads store facts, not copy, so wording can change and other channels (push, email) can reuse it.
+- **Emission:** `apps/web/src/server/notification-services.ts`, called after the action it reports (settlement, tick, duel and follow actions, group join, tail, achievement grant). Each emit is idempotent by dedupe key, skips muted categories, and swallows errors, so a notification never fails or undoes the main action. The tick also grades pool/bracket notifications, queues last season's recaps and prunes rows older than 60 days.
+- **UI:** the layout reads the unread count (`getUnreadNotificationCount`) for the bell in the header, so it refreshes on every navigation or action (no polling). `/notifications` is server-rendered; each row is a form that marks it read and redirects (same-site paths only).
+
 ## Guardrails in code
 
 - No table, column or API represents real money, deposits, or withdrawals of coins.

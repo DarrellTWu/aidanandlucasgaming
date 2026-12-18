@@ -172,6 +172,8 @@ Mid-season risk for all rate limits: Low.
 | Feed: notable loss | Stake >= 500 | `NOTABLE_LOSS_STAKE` in `tuning.ts` | Feed volume | | Loss items feel like shaming | Low |
 | Feed: tournament finishes | Top 3, tournaments of 4+ entrants | `FEED_TOURNAMENT_TOP`, `FEED_MIN_TOURNEY_ENTRANTS` in `tuning.ts` | Feed volume | | | Low |
 | Feed page sizes | Feed 20, board panel 5, shared open picks 10 | `FEED_PAGE_SIZE`, `FEED_PREVIEW_SIZE`, `SHARED_PICKS_LIMIT` in `tuning.ts` | UI only | | | Low |
+| Notifications: list size and retention | Latest 50 shown; rows older than 60 days pruned by the tick (read or not) | `NOTIFICATION_LIST_LIMIT`, `NOTIFICATION_RETENTION_DAYS` in `tuning.ts` | `/notifications` length, table size | Enough to catch up after a few days away; bounded storage | Players report missing older items | Low |
+| Notifications: categories | Bets, Competitions, Social, Achievements; default all on | `NOTIFICATION_CATEGORIES`, kind registry in `notifications.ts` | Which events are created | A muted category is never written | | Low |
 | Feed page size clamp | 1 to 100 | `getFeedPage` in `repo/social.ts` — **NOT CENTRALIZED** | Technical guard | | | Low |
 | Reaction set | fire, clap, laugh, ice; one per user per item | `REACTION_KINDS` in `social.ts` | Expression | Emoji-free, lightweight | | Low |
 | Three-Leg Club | 3 legs | `THREE_LEG_CLUB_LEGS` in `tuning.ts` | Badge | | | Low |

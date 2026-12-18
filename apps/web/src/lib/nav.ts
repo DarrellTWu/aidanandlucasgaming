@@ -25,6 +25,6 @@ export function isNavActive(id: NavId, pathname: string, meHref?: string): boole
     case "social":
       return ["/social", "/feed", "/groups", "/join"].some((b) => under(pathname, b));
     case "me":
-      return ["/me", "/bets", "/bet"].some((b) => under(pathname, b)) || (meHref ? under(pathname, meHref) : false);
+      return ["/me", "/bets", "/bet", "/notifications"].some((b) => under(pathname, b)) || (meHref ? under(pathname, meHref) : false);
   }
 }

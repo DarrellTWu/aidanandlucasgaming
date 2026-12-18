@@ -834,3 +834,39 @@ export const userOnboarding = pgTable("user_onboarding", {
   /** The player hid the Starter checklist card. */
   checklistDismissedAt: ts("checklist_dismissed_at"),
 });
+
+// ---------------------------------------------------------------------------
+// In-app notifications (docs/ARCHITECTURE.md)
+// ---------------------------------------------------------------------------
+
+/** One row per notification. `dedupeKey` makes every emit idempotent per (user, event). */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    href: text("href"),
+    dedupeKey: text("dedupe_key").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    readAt: ts("read_at"),
+  },
+  (t) => [
+    uniqueIndex("notifications_user_dedupe_uq").on(t.userId, t.dedupeKey),
+    index("notifications_user_created_idx").on(t.userId, t.createdAt.desc()),
+  ],
+);
+
+/** Per-category opt-outs. No row means everything is on. */
+export const notificationPrefs = pgTable("notification_prefs", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  bets: boolean("bets").notNull().default(true),
+  competitions: boolean("competitions").notNull().default(true),
+  social: boolean("social").notNull().default(true),
+  achievements: boolean("achievements").notNull().default(true),
+});

@@ -178,3 +178,9 @@ export const ACTIVITY_IDLE_GAP_SECONDS = 300;
 export const ACTIVITY_VISIT_CREDIT_SECONDS = 60;
 /** Reality check: net loss in one New York day, as a fraction of SEASON_START_BANKROLL, that shows the calm card once. */
 export const REALITY_CHECK_LOSS_FRACTION = 0.5;
+
+// --- Notifications ---------------------------------------------------------------------------
+/** Most recent notifications shown on /notifications. */
+export const NOTIFICATION_LIST_LIMIT = 50;
+/** Notifications older than this are pruned by the tick (read or not). */
+export const NOTIFICATION_RETENTION_DAYS = 60;

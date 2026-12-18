@@ -53,3 +53,33 @@ test("tail a friend's shared open pick", async ({ player }) => {
   await tailer.goto("/bets");
   await expect(tailer.getByRole("tabpanel").getByText(matchup).first()).toBeVisible();
 });
+
+test("following a player notifies them: bell count, list, click marks read", async ({ player }) => {
+  const star = await player("ClutchCarter");
+  // Seeded settlements leave some unread items: clear them so the count is exact.
+  await star.goto("/notifications");
+  const markAll = star.getByRole("button", { name: "Mark all read" });
+  if (await markAll.isVisible()) await markAll.click();
+  await expect(star.getByTestId("notification-count")).toHaveCount(0);
+
+  const fan = await player("NightOwlNico");
+  await fan.goto("/u/ClutchCarter");
+  await fan.getByRole("button", { name: "Follow ClutchCarter" }).click();
+  await expect(fan.getByRole("button", { name: "Unfollow ClutchCarter" })).toBeVisible();
+
+  // The count is server-rendered, so it refreshes on navigation.
+  await star.goto("/");
+  await expect(star.getByTestId("notification-count")).toHaveText("1");
+  await expect(star.getByRole("link", { name: "Notifications, 1 unread" })).toBeVisible();
+  await star.getByTestId("notification-bell").click();
+  await expect(star.getByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
+  const item = star.getByRole("button", { name: /NightOwlNico followed you/ });
+  await expect(item).toBeVisible();
+  await expect(item).toContainText("Unread");
+  await item.click();
+
+  // Clicking marks it read and goes to the follower's profile.
+  await expect(star).toHaveURL(/\/u\/NightOwlNico$/);
+  await star.goto("/notifications");
+  await expect(star.getByRole("button", { name: /NightOwlNico followed you/ })).not.toContainText("Unread");
+});

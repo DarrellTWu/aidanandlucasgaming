@@ -7,7 +7,7 @@ import "@fontsource/nunito/latin-600.css";
 import "@fontsource/nunito/latin-700.css";
 import "@fontsource/nunito/latin-800.css";
 import "./globals.css";
-import { getSlipWallets, getViewer, getWallet } from "@/lib/data";
+import { getSlipWallets, getUnreadNotificationCount, getViewer, getWallet } from "@/lib/data";
 import { SlipProvider } from "@/components/slip-context";
 import { MobileTabBar, NavBar } from "@/components/nav-bar";
 import { BetSlip, MobileSlipBar } from "@/components/bet-slip";
@@ -23,12 +23,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [viewer, wallet, slipWallets] = await Promise.all([getViewer(), getWallet(), getSlipWallets()]);
+  const [viewer, wallet, slipWallets, unread] = await Promise.all([getViewer(), getWallet(), getSlipWallets(), getUnreadNotificationCount()]);
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col antialiased">
         <SlipProvider wallets={slipWallets}>
-          <NavBar viewer={viewer} balance={wallet?.balance ?? null} />
+          <NavBar viewer={viewer} balance={wallet?.balance ?? null} unread={unread} />
           <div className="mx-auto flex w-full max-w-[1380px] flex-1 items-start gap-7 px-4 pb-44 pt-6 sm:px-8 lg:pb-0">
             <main className="min-w-0 flex-1 lg:pb-12">
               <ReminderBanner />

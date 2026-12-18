@@ -13,7 +13,33 @@ function CoinIcon() {
   );
 }
 
-export function NavBar({ viewer, balance }: { viewer: Viewer | null; balance: number | null }) {
+/** Bell with the unread count. Server-rendered: the count refreshes whenever the layout does (navigation, actions). */
+export function NotificationBell({ unread }: { unread: number }) {
+  const label = unread > 0 ? `Notifications, ${unread} unread` : "Notifications";
+  return (
+    <Link
+      href="/notifications"
+      aria-label={label}
+      data-testid="notification-bell"
+      className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/15"
+    >
+      <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21a2 2 0 0 0 4 0" />
+      </svg>
+      {unread > 0 && (
+        <span
+          data-testid="notification-count"
+          aria-hidden="true"
+          className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-line bg-pink px-1 text-[11px] font-bold leading-none text-ink tabular-nums"
+        >
+          {unread > 9 ? "9+" : unread}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+export function NavBar({ viewer, balance, unread = 0 }: { viewer: Viewer | null; balance: number | null; unread?: number }) {
   const meHref = viewer ? `/u/${encodeURIComponent(viewer.displayName)}` : undefined;
   return (
     <header className="on-purple sticky top-0 z-30 border-b-3 border-line bg-purple">
@@ -27,7 +53,8 @@ export function NavBar({ viewer, balance }: { viewer: Viewer | null; balance: nu
           <NavLinks variant="top" meHref={meHref} />
         </nav>
         {viewer && balance !== null ? (
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
+            <NotificationBell unread={unread} />
             <span className="hidden -rotate-2 rounded-[10px] border-3 border-line bg-pink px-3 py-1 text-[13px] font-bold text-ink lg:inline-block">
               +{DAILY_ALLOWANCE.toLocaleString("en-US")} coins every day
             </span>

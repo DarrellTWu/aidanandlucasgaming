@@ -669,9 +669,24 @@ async function finalizePool(db: Db, pool: Pool, results: Map<string, { rank: num
  * and pick is graded). Safe to run repeatedly. Returns pools finalized.
  */
 export async function tickPools(db: Db, now: Date): Promise<number> {
+  return (await tickPoolsDetailed(db, now)).finalized;
+}
+
+export interface PoolTickDetail {
+  finalized: number;
+  /** Survivor entrants currently eliminated, with the round (callers notify once; dedupe keys make repeats no-ops). */
+  eliminations: { poolId: string; poolName: string; userId: string; roundKey: string; roundNo: number }[];
+  /** Survivor entrants that survived a resolved round. */
+  survivals: { poolId: string; poolName: string; userId: string; roundKey: string; roundNo: number }[];
+  /** Pools finalized by this run with every entrant's result. */
+  finals: { poolId: string; poolName: string; results: { userId: string; rank: number; won: boolean }[] }[];
+}
+
+/** tickPools plus what happened, for notifications. */
+export async function tickPoolsDetailed(db: Db, now: Date): Promise<PoolTickDetail> {
+  const detail: PoolTickDetail = { finalized: 0, eliminations: [], survivals: [], finals: [] };
   await gradePoolPicks(db);
   const active = await db.select().from(pools).where(inArray(pools.status, ["open", "live"]));
-  let finalized = 0;
   for (const pool of active) {
     const clock = poolStatusAt(pool.status, pool.startsAt, now);
     if (clock !== pool.status) await db.update(pools).set({ status: clock }).where(eq(pools.id, pool.id));
@@ -683,12 +698,23 @@ export async function tickPools(db: Db, now: Date): Promise<number> {
     const allDecided = [...eventsById.values()].every((e) => e.status === "final" || e.status === "cancelled");
     if (pool.kind === "survivor") {
       const state = computeSurvivor({ rounds, entrants: ids, picks, eventsById, now, poolEnded: ended });
+      const roundNo = (key: string) => rounds.findIndex((r) => r.key === key) + 1;
+      for (const e of state.entrants) {
+        for (const h of e.history) {
+          if (h.status === "survived") detail.survivals.push({ poolId: pool.id, poolName: pool.name, userId: e.userId, roundKey: h.roundKey, roundNo: roundNo(h.roundKey) });
+        }
+        if (e.status === "eliminated" && e.eliminatedRound) {
+          detail.eliminations.push({ poolId: pool.id, poolName: pool.name, userId: e.userId, roundKey: e.eliminatedRound, roundNo: roundNo(e.eliminatedRound) });
+        }
+      }
       if (state.finished) {
-        await finalizePool(db, pool, survivorRanks(state), now);
-        finalized++;
+        const ranks = survivorRanks(state);
+        await finalizePool(db, pool, ranks, now);
+        detail.finalized++;
+        detail.finals.push({ poolId: pool.id, poolName: pool.name, results: [...ranks].map(([userId, r]) => ({ userId, rank: r.rank, won: r.won })) });
       } else if (ended && allDecided && ids.length === 0) {
         await finalizePool(db, pool, new Map(), now);
-        finalized++;
+        detail.finalized++;
       }
       continue;
     }
@@ -698,15 +724,12 @@ export async function tickPools(db: Db, now: Date): Promise<number> {
       pool.kind === "pickem"
         ? computePickemStandings({ entrants: ids, picks, eventsById, confidence: !!pool.options.confidence }).overall
         : computePropStandings({ entrants: ids, picks, eventsById, now }).overall;
-    await finalizePool(
-      db,
-      pool,
-      new Map(rows.map((r) => [r.userId, { rank: r.rank, score: r.score, won: r.rank === 1 && r.score > 0 }])),
-      now,
-    );
-    finalized++;
+    const results = new Map(rows.map((r) => [r.userId, { rank: r.rank, score: r.score, won: r.rank === 1 && r.score > 0 }]));
+    await finalizePool(db, pool, results, now);
+    detail.finalized++;
+    detail.finals.push({ poolId: pool.id, poolName: pool.name, results: [...results].map(([userId, r]) => ({ userId, rank: r.rank, won: r.won })) });
   }
-  return finalized;
+  return detail;
 }
 
 /** Pool wins (finished pools) for a profile or achievements. */

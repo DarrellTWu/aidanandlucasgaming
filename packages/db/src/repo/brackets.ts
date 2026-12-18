@@ -232,6 +232,18 @@ export interface BracketTickResult {
   matchesCreated: number;
   matchesResolved: number;
   finalized: { bracketId: string; championUserId: string }[];
+  /** Matches resolved by this run (callers notify both players). */
+  resolvedMatches: ResolvedBracketMatch[];
+}
+
+export interface ResolvedBracketMatch {
+  bracketId: string;
+  bracketName: string;
+  roundLabel: string;
+  winnerUserId: string;
+  loserUserId: string;
+  /** the winner took the final */
+  champion: boolean;
 }
 
 /**
@@ -240,7 +252,7 @@ export interface BracketTickResult {
  * matches whose window has begun, and crowns the champion. One transaction per bracket; idempotent.
  */
 export async function tickBrackets(db: Db, now: Date): Promise<BracketTickResult> {
-  const result: BracketTickResult = { started: 0, cancelled: 0, matchesCreated: 0, matchesResolved: 0, finalized: [] };
+  const result: BracketTickResult = { started: 0, cancelled: 0, matchesCreated: 0, matchesResolved: 0, finalized: [], resolvedMatches: [] };
   const active = await db.select({ id: brackets.id }).from(brackets).where(inArray(brackets.status, ["open", "live"]));
   for (const { id } of active) {
     await db.transaction(async (tx) => {
@@ -261,19 +273,21 @@ export async function tickBrackets(db: Db, now: Date): Promise<BracketTickResult
       const r = await advanceLive(tx, b, now);
       result.matchesCreated += r.created;
       result.matchesResolved += r.resolved;
+      for (const m of r.resolvedMatches) result.resolvedMatches.push({ ...m, bracketId: b.id, bracketName: b.name });
       if (r.champion) result.finalized.push({ bracketId: b.id, championUserId: r.champion });
     });
   }
   return result;
 }
 
-async function advanceLive(tx: Tx, b: Bracket, now: Date): Promise<{ created: number; resolved: number; champion: string | null }> {
+async function advanceLive(tx: Tx, b: Bracket, now: Date): Promise<{ created: number; resolved: number; champion: string | null; resolvedMatches: Omit<ResolvedBracketMatch, "bracketId" | "bracketName">[] }> {
   const rounds = b.rounds!;
   const rows = await tx.select().from(bracketMatches).where(eq(bracketMatches.bracketId, b.id)).orderBy(asc(bracketMatches.round), asc(bracketMatches.slot));
   const at = new Map(rows.map((m) => [`${m.round}:${m.slot}`, m]));
   let created = 0;
   let resolved = 0;
   let champion: string | null = null;
+  const resolvedMatches: Omit<ResolvedBracketMatch, "bracketId" | "bracketName">[] = [];
 
   // 1. Resolve matches whose duel is done.
   for (const m of rows) {
@@ -289,6 +303,12 @@ async function advanceLive(tx: Tx, b: Bracket, now: Date): Promise<{ created: nu
     m.winnerUserId = winner.userId;
     resolved++;
     const next = advancesTo(m.round, m.slot, rounds);
+    resolvedMatches.push({
+      roundLabel: bracketRoundName(m.round, rounds),
+      winnerUserId: winner.userId,
+      loserUserId: winner.userId === m.userAId ? m.userBId : m.userAId,
+      champion: !next,
+    });
     if (!next) {
       champion = winner.userId;
       continue;
@@ -342,7 +362,7 @@ async function advanceLive(tx: Tx, b: Bracket, now: Date): Promise<{ created: nu
   if (champion) {
     await tx.update(brackets).set({ status: "final", championUserId: champion, finalizedAt: now }).where(eq(brackets.id, b.id));
   }
-  return { created, resolved, champion };
+  return { created, resolved, champion, resolvedMatches };
 }
 
 // ---------------------------------------------------------------------------

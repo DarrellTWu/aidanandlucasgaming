@@ -87,6 +87,7 @@ import {
   type EventWithMarkets,
   type BoardPlayers,
   type LeaderboardRow as DbLeaderboardRow,
+  countUnreadNotifications,
 } from "@alg/db";
 import { getAuth } from "@/server/auth";
 import { getReadyDb } from "@/server/db";
@@ -978,3 +979,14 @@ export async function getSlipWallets(): Promise<SlipWalletOption[]> {
     endsAtMs: c.endsAt.getTime(),
   }));
 }
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+/** Unread notification count for the signed-in user (0 when signed out). Cached per request. */
+export const getUnreadNotificationCount = cache(async (): Promise<number> => {
+  const viewer = await getViewer();
+  if (!viewer) return 0;
+  return countUnreadNotifications(await getReadyDb(), viewer.id);
+});

@@ -9,6 +9,9 @@ import { getPlayPanel } from "@/lib/health-data";
 import { BreakForm, LimitsForm } from "@/components/health-forms";
 import { PlaySummary } from "@/components/health-panels";
 import { isOnBreak } from "@alg/core";
+import { getNotificationPrefs } from "@alg/db";
+import { NotificationPrefsForm } from "@/components/notification-prefs";
+import { getReadyDb } from "@/server/db";
 
 export const metadata = { title: "Me" };
 export const dynamic = "force-dynamic";
@@ -32,6 +35,7 @@ export default async function MePage() {
   const profileHref = `/u/${encodeURIComponent(p.displayName)}`;
   const earned = p.achievements.filter((a) => a.earned).length;
   const play = await getPlayPanel(viewer.id);
+  const notificationPrefs = await getNotificationPrefs(await getReadyDb(), viewer.id);
   const now = new Date();
   const breakUntilLabel = isOnBreak(play.settings.breakUntil, now)
     ? play.settings.breakUntil!.toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
@@ -109,6 +113,7 @@ export default async function MePage() {
       <section aria-labelledby="settings" className="space-y-3">
         <h2 id="settings" className="text-xl">Settings</h2>
         {p.shareOpenPicks !== null && <SharePicksToggle initial={p.shareOpenPicks} />}
+        <NotificationPrefsForm initial={notificationPrefs} />
         <form action={signOutAction}>
           <button type="submit" className="btn btn-secondary btn-sm">Sign out</button>
         </form>

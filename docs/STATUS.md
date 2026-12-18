@@ -14,6 +14,7 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 | Leaderboards | One hub: Profit / Skill ("Sharpness") × Week / Month / Year × All / NBA / NFL / Following / Group | ADR 0007 |
 | Competitions | Duels (Elo, tiers, open challenges), tournaments (system + group), knockout brackets, group leagues, pools (survivor, pick'em, prop pick'em) | ADR 0005, 0006, 0009 |
 | Social | Groups + invites + referral counts, profiles, shareable bets, feed, reactions, follows, tail/fade (opt-in sharing), 13 achievements (incl. Rookie), monthly recap | `game-design/social-and-progression.md` |
+| Notifications | In-app bell and `/notifications` (bets, competitions, social, achievements; per-category toggles on `/me`); no push or email yet | `game-design/social-and-progression.md` |
 | Healthy play | "Your play" summary, daily bet limit, time reminder, extend-only breaks (enforced on every entry path), "tougher day" card | ADR 0010 |
 | Onboarding | `/welcome` after sign-up, `/learn/odds` explainer, dismissible Starter checklist on the Board, Rookie badge (v1 subset; rest is a proposal) | `design/onboarding-and-metagame.md` |
 | Design | **Arcade League** look, 5-destination nav (Board, Play, Leaderboards, Social, Me) | `design/DECISIONS.md` |
@@ -31,7 +32,6 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
    - Migrations run automatically on first DB use.
 5. **Skill board needs real odds.** With simulated odds, "Sharpness" scores cluster near 0, because the simulation has little exploitable edge (see `game-design/README.md` → design tensions).
 6. **Feature gaps:**
-   - No notifications of any kind (challenges, settlements).
    - No group chat.
    - No achievements yet for pools, brackets, leagues or the new bet kinds.
    - Live bets are singles only.

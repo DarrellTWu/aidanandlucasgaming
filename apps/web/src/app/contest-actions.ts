@@ -18,6 +18,7 @@ import { getViewer } from "@/lib/data";
 import { challengeSchema, firstIssue, formString, groupTournamentSchema, idSchema } from "@/lib/schemas";
 import { POLICIES, limitByUser } from "@/server/rate-limit";
 import { getReadyDb } from "@/server/db";
+import { notifyDuelAccepted, notifyDuelChallenge } from "@/server/notification-services";
 
 export interface ContestFormState {
   error?: string;
@@ -61,17 +62,17 @@ export async function createDuelAction(_prev: ContestFormState, fd: FormData): P
     }
     const { startsAt, endsAt } = contestWindowFor(parsed.data.window, now);
     const league = parsed.data.league;
-    id = (
-      await createDuel(db, {
-        challengerId: viewer.id,
-        opponentId,
-        name: `${WINDOW_LABEL[parsed.data.window]}${league === "all" ? "" : ` ${league}`} duel`,
-        startsAt,
-        endsAt,
-        leagues: leaguesOf(league),
-        now,
-      })
-    ).id;
+    const duel = await createDuel(db, {
+      challengerId: viewer.id,
+      opponentId,
+      name: `${WINDOW_LABEL[parsed.data.window]}${league === "all" ? "" : ` ${league}`} duel`,
+      startsAt,
+      endsAt,
+      leagues: leaguesOf(league),
+      now,
+    });
+    id = duel.id;
+    await notifyDuelChallenge(db, { contestId: duel.id, name: duel.name, challengerId: viewer.id, opponentId, now });
   } catch (e) {
     return { error: contestError(e), values };
   }
@@ -86,7 +87,10 @@ export async function acceptDuelAction(contestId: string): Promise<{ error: stri
   if (!parsed.success) return { error: "That challenge is not valid." };
   if (!(await limitByUser(POLICIES.contestAccept, viewer.id))) return { error: SLOW_DOWN };
   try {
-    await acceptDuel(await getReadyDb(), parsed.data, viewer.id, new Date());
+    const db = await getReadyDb();
+    const now = new Date();
+    await acceptDuel(db, parsed.data, viewer.id, now);
+    await notifyDuelAccepted(db, parsed.data, viewer.id, now);
   } catch (e) {
     return { error: contestError(e) };
   }

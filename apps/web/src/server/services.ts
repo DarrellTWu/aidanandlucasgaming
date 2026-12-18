@@ -35,7 +35,7 @@ import {
   tickBrackets,
   tickContests,
   tickLeagues,
-  tickPools,
+  tickPoolsDetailed,
   upsertEventsWithMarkets,
   type Db,
   type EventRow,
@@ -43,6 +43,7 @@ import {
 import type { OddsProvider } from "@alg/odds";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { settleFutures, syncFutures } from "./futures-services";
+import { notifyBracketTick, notifyPoolTick, notifyRecapsReady, notifyTailed, pruneOldNotifications } from "./notification-services";
 import { betPlacementRefusal } from "./health-services";
 import { slipSchema } from "../lib/schemas";
 import {
@@ -389,7 +390,8 @@ export async function placeBetForUser(
       tailMode: origin?.mode ?? null,
       placedAt: now,
     });
-    if (originalOwnerId) {
+    if (originalOwnerId && origin) {
+      await notifyTailed(db, { tailerId: userId, originalOwnerId, originalBetId: origin.betId, newBetId: bet.id, mode: origin.mode, now });
       // Tastemaker counts tailers: re-check the original bettor. Never fail a placed bet over it.
       try {
         await grantAchievementsFor(db, originalOwnerId, now);
@@ -526,6 +528,7 @@ export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
     // Bracket rounds and league weeks build on finalized duels, so they run right after contests.
     try {
       const brackets = await tickBrackets(db, now);
+      await notifyBracketTick(db, brackets, now);
       for (const f of brackets.finalized) await recordBracketChampion(db, f.bracketId, f.championUserId, now);
       const leagues = await tickLeagues(db, now);
       for (const f of leagues.finalized) await recordLeagueChampion(db, f.leagueId, f.championUserId, now);
@@ -534,7 +537,9 @@ export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
     }
     await ensureSystemPools(db, now);
     await refreshStartedEvents(db, provider, now);
-    await tickPools(db, now);
+    await notifyPoolTick(db, await tickPoolsDetailed(db, now), now);
+    await notifyRecapsReady(db, now);
+    await pruneOldNotifications(db, now);
   })().finally(() => inFlight.delete(db));
   inFlight.set(db, run);
   return run;

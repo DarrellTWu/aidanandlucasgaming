@@ -29,6 +29,7 @@ import {
 } from "@alg/db";
 import { eq } from "drizzle-orm";
 import { marketLabelFor, pickLabelFor } from "../lib/labels";
+import { notifyAchievements, notifyContestFinished, notifyGroupJoin, notifySettledBets } from "./notification-services";
 
 export interface TailOrigin {
   betId: string;
@@ -47,6 +48,7 @@ export async function grantAchievementsFor(db: Db, userId: string, now: Date): P
   const earned = evaluateAchievements(await getAchievementFacts(db, userId));
   if (earned.length === 0) return [];
   const granted = await grantAchievements(db, userId, earned, now);
+  if (granted.length > 0) await notifyAchievements(db, userId, granted, now);
   for (const achievementId of granted) {
     await recordActivity(db, {
       actorId: userId,
@@ -74,6 +76,7 @@ export interface SettledBetInfo {
 
 /** Feed items + achievement grants for bets that just settled. Contest bets are not part of the season game. */
 export async function recordSettlements(db: Db, settled: SettledBetInfo[], now: Date): Promise<void> {
+  await notifySettledBets(db, settled, now);
   const users = new Set<string>();
   for (const s of settled) {
     if (s.bet.contestId) continue;
@@ -117,6 +120,7 @@ export async function recordSettlements(db: Db, settled: SettledBetInfo[], now: 
 export async function recordContestOutcomes(db: Db, contestId: string, now: Date): Promise<void> {
   const c = await getContestOutcome(db, contestId);
   if (!c) return;
+  await notifyContestFinished(db, contestId, now);
   if (c.kind === "duel" && c.entries.length === 2) {
     for (const e of c.entries) {
       const opp = c.entries.find((x) => x.userId !== e.userId)!;
@@ -183,6 +187,7 @@ export async function recordLeagueChampion(db: Db, leagueId: string, championUse
 
 /** Feed item for a (new) group member. Idempotent per (group, user). */
 export async function recordGroupJoin(db: Db, userId: string, groupId: string, groupName: string, now: Date): Promise<void> {
+  await notifyGroupJoin(db, userId, groupId, groupName, now);
   await recordActivity(db, {
     actorId: userId,
     kind: "group_join",

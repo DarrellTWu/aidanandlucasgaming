@@ -36,7 +36,7 @@ Each layer reuses the one below it. Only the first two touch the **season wallet
 | 5 | **Pools** | Make picks (survivor, pick'em, prop pick'em); nothing staked | None | Per pool (a week, a month or the season-month) | Survival; correct picks (or confidence points); prop-entry points. Rank only, no coins |
 | 6 | **Social / progression** | Groups with private boards, invite links, public profiles, follows, tail/fade of shared picks, reactions, a settled-only activity feed, 13 badges, shareable season recap, duel ratings | None | Groups, follows, badges and ratings persist; recaps are per month | Recognition only (referral count, rating, finishes, badges). No coin rewards |
 
-Planned but not built: cosmetics, notifications, missions, squares, brackets (see [social-and-progression.md](social-and-progression.md)).
+Planned but not built: cosmetics, push/email notifications, missions, squares, brackets (see [social-and-progression.md](social-and-progression.md)).
 
 ### What each layer rewards
 
