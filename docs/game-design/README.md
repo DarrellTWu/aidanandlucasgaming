@@ -13,6 +13,7 @@ Binding hard rules live in [`../PRINCIPLES.md`](../PRINCIPLES.md): no real money
 | [contests.md](contests.md) | Duels (Elo, tiers, matchmaking) and tournaments (flagship and group). |
 | [pools.md](pools.md) | Survivor, pick'em, prop pick'em: rules, windows, scoring, finalization. |
 | [social-and-progression.md](social-and-progression.md) | Groups, referrals, profiles, shareable bets, follows, tail/fade, reactions, activity feed, the 13 achievements, season recap. |
+| [progression.md](progression.md) | **XP** (the engagement currency, separate from coins), levels, NPE quests, cosmetic unlocks, play streak, weekly missions, achievements, competition foregrounding (ADR 0011). |
 | [healthy-play.md](healthy-play.md) | Optional self-set limits, breaks, time reminder, reality check, time-on-site summary. |
 | [tuning.md](tuning.md) | **Knob registry**: every tunable value, where it lives, what to watch. Metrics to watch. Discrepancies found. |
 | [CHANGELOG.md](CHANGELOG.md) | Dated log of game-rule decisions. |
