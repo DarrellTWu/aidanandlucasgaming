@@ -91,4 +91,4 @@ After the first deploy, run the seed only against a **staging** DB, never produc
 7. **Brand exploration:** replace the placeholder name.
 8. Remaining features from `docs/FEATURES.md`: group chat (needs moderation) and calibration track records on profiles.
 
-**Owner steering docs** (owner comments go here or on the design canvas): `research/engagement-tactics.md`, `design/onboarding-and-metagame.md`, `game-design/progression.md` §12 open questions, and `design/subscription-proposal.md`.
+**Owner steering docs** (owner comments go here or on the design canvas): `research/engagement-tactics.md`, `design/onboarding-and-metagame.md`, `game-design/progression.md` §12 open questions, and `design/subscription-proposal.md`, `design/group-chat-proposal.md`.
