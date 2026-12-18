@@ -42,6 +42,8 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 8. **Docs vs code:** open discrepancies are listed at the bottom of `game-design/tuning.md`.
 
 ## Open owner decisions
+- **Metagame package** (blocks the next big build): Conservative / Balanced / Max engagement, from `research/engagement-tactics.md` section 5. Lead recommends Balanced. Mockups: canvas pages "Onboarding (proposal)" and "Metagame (proposal)".
+- **Mystery rewards and countdown/urgency styling:** tools we use, or a line we hold?
 - Should the **daily bet limit** be harder to loosen, for example taking effect the next day? Breaks are already extend-only.
 - Should a **pool `cancelled` status** be implemented (creator cancels before start)? It is reserved and currently unused.
 - **Brand name:** "Aidan & Lucas Gaming" is a placeholder.
