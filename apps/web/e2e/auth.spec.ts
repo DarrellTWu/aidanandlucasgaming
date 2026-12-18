@@ -17,7 +17,16 @@ test("sign up a new player with the 18+ attestation", async ({ page }) => {
 
   // Signed in (the season wallet is the 10,000 start plus the backfilled daily coins).
   await expect(page.getByRole("status", { name: /^Balance: [\d,]+ coins/ })).toBeVisible();
+  // New players land on the welcome step, then the odds guide ticks the first starter item.
+  await expect(page).toHaveURL(/\/welcome$/);
+  await expect(page.getByTestId("welcome-headline")).toContainText("coins to play with");
+  await page.getByRole("link", { name: "Learn odds" }).click();
+  await expect(page.getByRole("heading", { name: "What the number means" })).toBeVisible();
+  await page.goto("/");
   await expect(page.getByRole("heading", { name: "Today's matchups" })).toBeVisible();
+  const starter = page.getByTestId("starter-checklist");
+  await expect(starter.getByRole("heading", { name: "Your starter list" })).toBeVisible();
+  await expect(starter.getByLabel("1 of 5 done")).toBeVisible();
 
   // Sign out and back in.
   await page.getByRole("button", { name: "Sign out" }).click();
