@@ -6,7 +6,7 @@ Decision record: [ADR 0011](../adr/0011-xp-and-progression.md). **Status: draft 
 
 ## 1. XP and levels
 - XP is an integer ledger per user (`xp_entries`: user, amount, reason, ref, dedupe key). The total and level are derived from it. Like coins, XP changes only through ledger entries, inside a transaction, and each award is idempotent by its dedupe key.
-- **Level curve:** XP from level L to L+1 = `50 × (L + 1)`. So L1→2 = 100, L4→5 = 250, L19→20 = 1,000. Totals: L5 = 700 XP, L10 = 2,700, L20 = 10,450, L50 (cap for now) = 63,700.
+- **Level curve:** XP from level L to L+1 = `50 × (L + 1)`. So L1→2 = 100, L4→5 = 250, L19→20 = 1,000. Totals: L5 = 700 XP, L10 = 2,700, L20 = 10,450, L50 = 63,700. **No level cap** (owner, 2026-12-18); the same formula continues forever.
 - Target pace for an engaged player (about 115 XP a day plus missions): L5 in the first session, L10 in week 1, L20 in about 2 months, L50 in about a year.
 
 ## 2. XP sources (Balanced package)
@@ -14,13 +14,14 @@ Decision record: [ADR 0011](../adr/0011-xp-and-progression.md). **Status: draft 
 |---|---|---|
 | NPE quests | 50–150 each, 800 total | Once each (§3) |
 | First bet or pick of the day | 25 | Once per NY day |
-| Each settled bet | 5 | First 10 settled bets a day (anti-grind cap) |
+| Each settled bet | 5, +5 if it won | First 10 settled bets a day (anti-grind cap) |
+| **Main sport bonus** | ×2 on the two rows above for bets whose legs are all in your main sport | §10 |
 | Play streak bonus | 10 × streak day, max 70 | Per day with activity (§5) |
-| Weekly mission | 100 each | 3 per week (§6) |
+| Daily mission | 100 each | Up to 3 held at once, 1 reroll a day (§6) |
 | Achievement unlocked | 50 / 100 / 250 / 500 / 1,000 by tier | Once each (§7) |
 | Duel win | 50 | |
 | Tournament / pool finish | top 10%: 200, winner: 500 | Per competition |
-| Weekly board finish | top 10: 300 | Per week, per board |
+| Weekly board finish | top 10: 300 | Per week, per coin board |
 | Season board finish | top 100: 1,000, top 10: 2,500, champion: 5,000 | Per season |
 
 Coins earned have **no** effect on XP, beyond the finishes above.
@@ -30,7 +31,7 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 
 | # | Quest | XP | Teaches |
 |---|---|---|---|
-| 1 | Pick your teams (fandom) | 100 | Identity; unlocks your fandom badge |
+| 1 | Pick your **main sport** and teams | 100 | Identity: main sport (§10) and fandom badge |
 | 2 | Learn how odds work (`/learn/odds`) | 100 | Odds, parlays |
 | 3 | Place your first bet | 150 | Core loop |
 | 4 | Build a parlay (2+ legs) | 150 | The fun bet |
@@ -39,7 +40,7 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 | 7 | Join or start a group | 100 | Friends |
 | | **Total** | **800** | Rookie achievement on completion |
 
-**Progressive reveal (UI only, never a lock):** the bet slip shows Single/Parlay first and reveals Same game, Teaser and Round robin after the first parlay, or at level 3. Any feature can still be reached directly (links, search, invites), so no competitive option is ever withheld.
+**No progressive reveal** (owner, 2026-12-18): every bet type and mode is visible from day one. Advanced sections may be collapsible for legibility, but anyone can expand everything.
 
 ## 4. Unlocks (cosmetic)
 | Level | Unlock |
@@ -57,15 +58,18 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 **Locker** (`/me/locker`): equip one avatar, frame, title, slip skin and up to 2 fandom badges. Everything equipped shows on profile, leaderboard rows, feed and share cards.
 
 ## 5. Play streak
-- A **streak day** is a NY day with at least one bet placed, pool pick made or competition entered.
+- A **streak day** is a NY day on which the player visits while signed in (owner, 2026-12-18: a visit counts for now; may tighten to a bet, pick or entry later).
 - XP bonus per streak day: `10 × streak length`, capped at 70 (day 7 and after).
 - **Freezes:** earn 1 per 7 consecutive days, hold at most 2. One is used automatically on a missed day.
 - **Breaks pause the streak** (ADR 0010): a player on a self-chosen break never loses their streak for it.
 - Streaks pay XP only, never coins.
 
-## 6. Weekly missions
-- 3 per week (Monday ET), drawn from a pool and the same for everyone. 100 XP each. Unfinished missions lapse at week's end.
-- The pool mixes variety ("win a player prop", "bet both leagues"), competition ("finish top half in a tournament", "win a duel") and volume ("place 5 parlays"). Volume missions are capped at 1 of the 3.
+## 6. Daily missions (replaces the weekly draft)
+- A player **holds up to 3 missions**. Missions don't expire.
+- **Dealing:** at the start of each NY day, one new mission is dealt into each empty slot. **Interpretation to confirm:** a full hand gets nothing new, so finishing missions is how you get new ones.
+- **Reroll:** one free reroll a day swaps one held mission for a fresh draw.
+- 100 XP each (×2 main-sport bonus does not apply to missions).
+- Pool mix: variety ("win a player prop", "bet both leagues"), competition ("win a duel", "enter a tournament"), social ("react to 3 friends' bets") and volume ("place 3 parlays"). Draws are personal and weighted toward the player's main sport.
 
 ## 7. Achievements (cosmetic, bragging rights)
 - Today there are 13 badges. They grow to about 40 across categories: **Betting** (first win, long shot, 3-leg club, SGP hit, teaser sweep), **Competition** (duelist, giant slayer, podium, bracket champion, survivor, league champ, season top 100/10/champion), **Social** (recruiter, tastemaker, contrarian, group founder), **Mastery** (calibrated, two sport, prop star) and **Milestones** (levels 10/25/50, 30-day streak).
@@ -79,9 +83,27 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 - ✅ (avatars/frames and the season-ends line pending cosmetics) **Leaderboards hub hero:** prize, podium (top 3), prize lines at 10 and 100, your row pinned.
 - Season and weekly finishes pay XP and award permanent trophies on the profile trophy case.
 
-## 9. Open questions for the owner
-1. Level cap 50 for now, or uncapped with prestige?
-2. Should streak days count a visit, or (as drafted) only a bet, pick or entry?
-3. Public boosted markets (identical for everyone): add later, or never?
-4. Weekly and monthly prizes too, or the season champion only?
-5. Progressive reveal of advanced slip modes: OK, or show everything from day one?
+## 10. Main sport (working name for the "class")
+- During the NPE (quest 1) a player picks a **main sport**: NBA or NFL today, more as sports are added. Working name **"Main"** ("Your main: NBA"), gamer slang for the character you play most. Alternatives: Home league, Allegiance, Specialty.
+- **Double XP** on bet XP (first bet of the day, settled, won) when every leg is in your main sport.
+- **Sport board prizes:** each sport has its own season coin board (the existing league-scoped boards). You are **prize-eligible on your main sport's board**. The cross-sport season board stays open to everyone.
+- **Switching:** once per season. Prize eligibility for a sport board needs that sport to be your main by day 7 of the season and at the season's end, so nobody can switch onto a board they're already leading.
+- **Subscription idea, flagged ⚠:** the owner suggested subscribers get access to every sport's board. Showing on and competing for bragging rights on all boards is fine as a perk. **Prize eligibility bought with a subscription conflicts with the no-pay-to-win hard rule** ("free players are never disadvantaged on … leaderboard eligibility in a way that money can fix"). It also likely turns a free sweepstakes into paid entry (legal risk). **Default until the owner decides:** subscribers can appear on and earn cosmetic rewards from every sport board; prize eligibility stays with your free main sport.
+
+## 11. XP leaderboards
+- A new **XP** metric in the Leaderboards hub, next to Profit and Skill: XP earned this week / month / all time, with the usual scopes (all, following, group; sport scope uses main-sport players).
+- **Rewards are for fun, never prizes:** weekly top 10 get a title for the next week ("Grinder of the Week"), monthly top 3 get an exclusive frame, all-time ranks show on the profile.
+- XP boards reward engagement, coin boards reward results. The hub labels them so nobody confuses them.
+
+## 9. Owner answers (2026-12-18)
+1. Level cap: **uncapped**.
+2. Streak day: **a visit counts** for now.
+3. Public boosted markets: **tabled**.
+4. Prizes: **season champion only** for now. Prizing will be revisited regularly.
+5. Bet types: **all visible from day one** (collapsible OK).
+
+## 12. Open questions for the owner
+1. Daily missions: is the §6 reading right (full hand = no new deal), or should a completed mission be replaced immediately (still max 3 completions a day)?
+2. Name for the class: "Main", or another (Home league, Allegiance, Specialty)?
+3. Subscription and sport boards: OK with the §10 default (cosmetic access to all boards, prize eligibility only on your free main)?
+4. With a main sport, do sport-board prizes start now (NBA champion, NFL champion) or stay season-champion-only per answer 4?
