@@ -10,7 +10,7 @@ test("mobile bottom bar reaches all five destinations", async ({ player }) => {
   const dests: [string, RegExp, string | RegExp][] = [
     ["Play", /\/play$/, "Play"],
     ["Leaders", /\/leaderboard$/, "Leaderboards"],
-    ["Social", /\/social$/, "Social"],
+    ["Social", /\/(social|feed)$/, "Social"], // /social redirects to /feed
     ["Me", /\/me$/, "SteamChaser"],
     ["Board", /\/$/, "Today's matchups"],
   ];
