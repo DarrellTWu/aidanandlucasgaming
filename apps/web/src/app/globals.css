@@ -122,3 +122,30 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 700; }
   .bracket-seed { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 999px; background: var(--color-surface-2); color: var(--color-accent); font-size: 11px; font-weight: 800; }
   .bracket-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; padding: 2px 10px; border-top: 2px solid var(--color-ink); background: var(--color-surface-2); font-size: 11px; font-weight: 800; color: var(--color-muted); }
 }
+
+/* Progression (ADR 0011): avatars, frames, level chip, fandom badges, XP bar, locker tiles. */
+@layer components {
+  .avatar { display: inline-flex; flex: none; align-items: center; justify-content: center; border: 2px solid var(--color-ink); border-radius: 30%; background: var(--color-surface-2); color: var(--color-ink); box-sizing: border-box; }
+  .frame-plain { }
+  .frame-rookie { border: 3px solid var(--color-teal); box-shadow: 0 0 0 2px var(--color-ink); }
+  .frame-neon { border: 3px solid var(--color-pink); box-shadow: 0 0 0 2px var(--color-ink), 0 0 8px 2px rgba(255, 92, 151, 0.55); }
+  .frame-gold { border: 3px solid var(--color-gold); box-shadow: 0 0 0 2px var(--color-ink), 0 0 0 5px var(--color-gold); }
+  .frame-pulse { border: 3px solid var(--color-teal); box-shadow: 0 0 0 2px var(--color-ink); animation: frame-pulse 1.8s ease-in-out infinite; }
+  .frame-champion { border: 3px solid var(--color-gold); box-shadow: 0 0 0 2px var(--color-ink); animation: frame-champion 3s linear infinite; }
+  @keyframes frame-pulse { 0%, 100% { box-shadow: 0 0 0 2px var(--color-ink), 0 0 0 2px transparent; } 50% { box-shadow: 0 0 0 2px var(--color-ink), 0 0 0 6px rgba(39, 211, 191, 0.55); } }
+  @keyframes frame-champion { 0% { border-color: var(--color-gold); } 33% { border-color: var(--color-pink); } 66% { border-color: var(--color-teal); } 100% { border-color: var(--color-gold); } }
+  @media (prefers-reduced-motion: reduce) { .frame-pulse, .frame-champion { animation: none; } }
+  .lvl-chip { display: inline-flex; flex: none; align-items: center; gap: 3px; border: 2px solid var(--color-ink); border-radius: 999px; background: var(--color-yellow); padding: 0 7px; font-family: var(--font-display); font-weight: 700; font-size: 11px; line-height: 18px; color: var(--color-ink); }
+  .fandom-badge { display: inline-flex; flex: none; align-items: center; border: 2px solid var(--color-ink); border-radius: 6px; padding: 0 5px; font-family: var(--font-display); font-weight: 700; font-size: 10px; line-height: 16px; letter-spacing: 0.04em; color: var(--color-ink); }
+  .xp-track { position: relative; height: 10px; overflow: hidden; border: 2px solid var(--color-ink); border-radius: 999px; background: #fff; }
+  .xp-fill { height: 100%; background: var(--color-teal); border-right: 2px solid var(--color-ink); }
+  .xp-fill[data-empty="true"] { border-right: 0; }
+  .tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 3px solid var(--color-ink); border-radius: var(--radius-row); background: #fff; padding: 10px 6px; font-family: var(--font-display); font-weight: 700; font-size: 13px; color: var(--color-ink); text-align: center; cursor: pointer; min-height: 44px; }
+  .tile:hover:not(:disabled) { background: var(--color-surface-2); }
+  .tile[aria-pressed="true"] { background: var(--color-yellow); box-shadow: var(--shadow-pressed); }
+  .tile:disabled { cursor: not-allowed; background: var(--color-surface-2); color: var(--color-muted); border-style: dashed; border-color: var(--color-muted); }
+  .tile:disabled .avatar { opacity: 0.45; filter: grayscale(0.6); }
+  .team-card { display: flex; align-items: center; gap: 8px; min-height: 48px; border: 3px solid var(--color-ink); border-radius: var(--radius-row); background: #fff; padding: 4px 10px; font-weight: 800; font-size: 14px; cursor: pointer; }
+  .team-pick:checked + .team-card { background: var(--color-yellow); box-shadow: var(--shadow-pressed); }
+  .team-pick:focus-visible + .team-card { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+}

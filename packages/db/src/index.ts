@@ -16,3 +16,4 @@ export * from "./repo/futures";
 export * from "./repo/health";
 export * from "./repo/onboarding";
 export * from "./repo/notifications";
+export * from "./repo/progression";

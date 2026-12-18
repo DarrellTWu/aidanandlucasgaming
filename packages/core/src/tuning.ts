@@ -184,3 +184,21 @@ export const REALITY_CHECK_LOSS_FRACTION = 0.5;
 export const NOTIFICATION_LIST_LIMIT = 50;
 /** Notifications older than this are pruned by the tick (read or not). */
 export const NOTIFICATION_RETENTION_DAYS = 60;
+
+// --- Progression (ADR 0011; see docs/game-design/progression.md) -------------------------------
+/** XP from level L to L+1 is XP_LEVEL_STEP x (L + 1). */
+export const XP_LEVEL_STEP = 50;
+/** First bet, pool pick or competition entry of a New York day. */
+export const XP_FIRST_ACTION_DAILY = 25;
+/** Each settled bet (won, lost or push), up to the daily cap. */
+export const XP_SETTLED_BET = 5;
+export const XP_SETTLED_BET_DAILY_CAP = 10;
+export const XP_DUEL_WIN = 50;
+/** Tournament or pool finish: top fraction of the field, and the winner. */
+export const XP_FINISH_TOP_FRACTION = 0.1;
+export const XP_FINISH_TOP = 200;
+export const XP_FINISH_WINNER = 500;
+/** Fewest entrants for a tournament or pool finish to pay XP (stops two-player farming). */
+export const XP_FINISH_MIN_ENTRANTS = 4;
+/** Fandom badges shown next to a name: slots by level (picks themselves are free at any level, one per league). */
+export const FANDOM_SLOT_LEVELS: readonly number[] = [2, 5];

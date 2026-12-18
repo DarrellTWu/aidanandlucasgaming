@@ -25,7 +25,7 @@ The owner chose the **Balanced** metagame package (`research/engagement-tactics.
 **Consequence for the Balanced package:** its "daily reward ladder", "streaks with freezes", "weekly missions" and "season track" all pay **XP**. Its "free platform-funded boosts capped per week" are dropped as personal rewards and survive only as optional public boosted markets (owner to decide; not in phase 1).
 
 ### Levels unlock cosmetics, never competitive features
-- Every bet type, competition and leaderboard is available from level 1. The NPE may **reveal** features progressively in the UI (for example the slip shows advanced modes after your first parlay), but never locks them.
+- Every bet type, competition and leaderboard is available from level 1. Owner decision (2026-12-18): no progressive reveal; the slip shows every bet type from day one.
 - Unlocks are cosmetic: avatars, fandom badges (team and league flair), frames, titles, slip skins, reaction emotes, profile themes.
 - The NPE is short (about 10 minutes, levels 1–5) so new players reach the "full" product fast. Levels after that come at a steady but slowing rate for long-term goals.
 

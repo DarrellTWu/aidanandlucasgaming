@@ -1,6 +1,8 @@
 import { DAILY_ALLOWANCE } from "@alg/core";
 import Link from "next/link";
 import { NavLinks } from "./nav-links";
+import { XpBar } from "./xp-bar";
+import type { LevelProgress } from "@alg/core";
 import { signOutAction } from "@/app/actions";
 import type { Viewer } from "@/lib/data";
 
@@ -39,7 +41,7 @@ export function NotificationBell({ unread }: { unread: number }) {
   );
 }
 
-export function NavBar({ viewer, balance, unread = 0 }: { viewer: Viewer | null; balance: number | null; unread?: number }) {
+export function NavBar({ viewer, balance, unread = 0, progress = null }: { viewer: Viewer | null; balance: number | null; unread?: number; progress?: LevelProgress | null }) {
   const meHref = viewer ? `/u/${encodeURIComponent(viewer.displayName)}` : undefined;
   return (
     <header className="on-purple sticky top-0 z-30 border-b-3 border-line bg-purple">
@@ -54,6 +56,7 @@ export function NavBar({ viewer, balance, unread = 0 }: { viewer: Viewer | null;
         </nav>
         {viewer && balance !== null ? (
           <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
+            {progress && <XpBar progress={progress} />}
             <NotificationBell unread={unread} />
             <span className="hidden -rotate-2 rounded-[10px] border-3 border-line bg-pink px-3 py-1 text-[13px] font-bold text-ink lg:inline-block">
               +{DAILY_ALLOWANCE.toLocaleString("en-US")} coins every day

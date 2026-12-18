@@ -303,3 +303,16 @@ Code vs ADR/docs. The code is documented as truth in this folder. Resolved items
 | League standings order | Wins, fewer losses, draws, profit, hash | `leagueStandings` in `leagues.ts` | Playoff seeding and champion without playoffs | | Byes feel unfair | Low |
 | Seed tiebreak | Hash of (bracket or league id, user id) | `tiebreakHash` in `brackets.ts` | Equal ratings and tied standings | Stable "random" | | Low |
 | Create/join rate limits | Reuse contest create (10/hour) and join (30/10 min) policies | `POLICIES.contestCreate`, `contestJoin` in `apps/web/src/server/rate-limit.ts` | Form abuse | | | Low |
+
+## 15. Progression (ADR 0011)
+
+| Knob | Value | Code location | Affects | Why this value | Risk if wrong | Sensitivity |
+|---|---|---|---|---|---|---|
+| Level curve | XP from L to L+1 = 50 x (L+1) | `XP_LEVEL_STEP` in `tuning.ts`; `xpToNext` in `packages/core/src/progression.ts` | Pace of every level | L5 = 700 XP, L10 = 2,700, L20 = 10,450; uncapped (owner decision 2026-12-18) | Too slow or fast to feel rewarding | Medium |
+| Rookie quests | 7 quests: 100/100/150/150/50/150/100 = 800 XP | `QUESTS` in `progression.ts` | NPE reward; finishing lands at L5 | Quick first session | Too grindy or too generous | Medium |
+| First action of the day | 25 XP, once per NY day (bet, pool entry or competition entry) | `XP_FIRST_ACTION_DAILY` in `tuning.ts`; awarded in `refreshProgress` (`apps/web/src/server/progression-services.ts`) | Daily return | Small and flat | Pressure to play daily | Low |
+| Settled bet XP | 5 XP each, first 10 a day (won, lost or push; no voids, no contest bets) | `XP_SETTLED_BET`, `XP_SETTLED_BET_DAILY_CAP` in `tuning.ts` | Volume XP | The cap stops bet-spam grinding | Rewards volume | Low |
+| Duel win | 50 XP | `XP_DUEL_WIN` in `tuning.ts` | Competition XP | | | Low |
+| Tournament / pool finish | Winner 500, top 10% 200, only in fields of 4+ | `XP_FINISH_WINNER`, `XP_FINISH_TOP`, `XP_FINISH_TOP_FRACTION`, `XP_FINISH_MIN_ENTRANTS` in `tuning.ts`; `finishXp` in `progression.ts` | Competition XP | The minimum field stops two-player farming | Small private pools farm XP | Low |
+| Fandom slots | Badge shown from L2, second from L5 (picks are free, one per league) | `FANDOM_SLOT_LEVELS` in `tuning.ts` | Cosmetic display | Matches progression.md section 4 | | Low |
+| Cosmetic unlock levels | Avatars L1/L3, frames L1/4/7/9/10/20, titles L1/5/6/8/10/15/20, skins L1/7/9 | `AVATARS`, `FRAMES`, `TITLES`, `SKINS` in `progression.ts` | Locker | | | Low |

@@ -13,6 +13,9 @@ import { MobileTabBar, NavBar } from "@/components/nav-bar";
 import { BetSlip, MobileSlipBar } from "@/components/bet-slip";
 import { ActivityPing } from "@/components/activity-ping";
 import { ReminderBanner } from "@/components/health-panels";
+import { LevelUpSheet } from "@/components/level-up-sheet";
+import { LeaderboardVisit } from "@/components/leaderboard-visit";
+import { getViewerProgress } from "@/lib/progress-data";
 
 export const metadata: Metadata = {
   title: "Aidan & Lucas Gaming",
@@ -23,12 +26,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [viewer, wallet, slipWallets, unread] = await Promise.all([getViewer(), getWallet(), getSlipWallets(), getUnreadNotificationCount()]);
+  const [viewer, wallet, slipWallets, unread, progress] = await Promise.all([getViewer(), getWallet(), getSlipWallets(), getUnreadNotificationCount(), getViewerProgress()]);
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col antialiased">
         <SlipProvider wallets={slipWallets}>
-          <NavBar viewer={viewer} balance={wallet?.balance ?? null} unread={unread} />
+          <NavBar viewer={viewer} balance={wallet?.balance ?? null} unread={unread} progress={progress} />
           <div className="mx-auto flex w-full max-w-[1380px] flex-1 items-start gap-7 px-4 pb-44 pt-6 sm:px-8 lg:pb-0">
             <main className="min-w-0 flex-1 lg:pb-12">
               <ReminderBanner />
@@ -44,6 +47,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <MobileSlipBar signedIn={viewer !== null} seasonBalance={wallet?.balance ?? null} />
           <MobileTabBar viewer={viewer} />
           {viewer && <ActivityPing />}
+          {viewer && <LeaderboardVisit />}
+          {progress?.levelUp && <LevelUpSheet level={progress.levelUp.level} unlocks={progress.levelUp.unlocks} />}
           <footer className="border-t-3 border-line bg-surface-2 px-4 py-4 pb-24 text-center text-xs font-bold text-muted lg:pb-4">
             Play money only. Coins have no cash value and can&apos;t be bought or withdrawn.{" "}
             <Link href="/learn/odds" className="underline">How odds work</Link>

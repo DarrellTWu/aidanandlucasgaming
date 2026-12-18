@@ -833,7 +833,64 @@ export const userOnboarding = pgTable("user_onboarding", {
   oddsGuideReadAt: ts("odds_guide_read_at"),
   /** The player hid the Starter checklist card. */
   checklistDismissedAt: ts("checklist_dismissed_at"),
+  /** First time the player opened a leaderboard page (Rookie quest "Check your season rank"). */
+  leaderboardVisitedAt: ts("leaderboard_visited_at"),
+  /** Highest level whose level-up sheet the player has seen. */
+  levelSeen: integer("level_seen").notNull().default(1),
 });
+
+// ---------------------------------------------------------------------------
+// Progression (ADR 0011, docs/game-design/progression.md)
+// ---------------------------------------------------------------------------
+
+/** XP ledger: append-only, like coins. Level and total are derived from the sum. `dedupeKey` makes each award idempotent. */
+export const xpEntries = pgTable(
+  "xp_entries",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    amount: integer("amount").notNull(),
+    /** quest | daily_first | settled_bet | duel_win | tournament_finish | pool_finish | ... */
+    reason: text("reason").notNull(),
+    ref: text("ref"),
+    /** New York day id the award counts toward (daily caps). */
+    day: text("day"),
+    dedupeKey: text("dedupe_key").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("xp_entries_user_dedupe_uq").on(t.userId, t.dedupeKey),
+    index("xp_entries_user_day_idx").on(t.userId, t.reason, t.day),
+    check("xp_entries_amount_pos", sql`${t.amount} > 0`),
+  ],
+);
+
+/** Equipped cosmetics (ids from the core catalog). A missing row or null column means the default. */
+export const userProfileCosmetics = pgTable("user_profile_cosmetics", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  avatar: text("avatar"),
+  frame: text("frame"),
+  title: text("title"),
+  skin: text("skin"),
+});
+
+/** Favourite team per league (one per league). Display slots by level are applied when rendering. */
+export const userFandom = pgTable(
+  "user_fandom",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    league: text("league").$type<League>().notNull(),
+    teamId: text("team_id").notNull(),
+    pickedAt: ts("picked_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.league] })],
+);
 
 // ---------------------------------------------------------------------------
 // In-app notifications (docs/ARCHITECTURE.md)

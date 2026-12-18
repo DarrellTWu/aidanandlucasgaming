@@ -23,6 +23,7 @@ export type NotificationKind =
   | "followed"
   | "tailed"
   | "achievement"
+  | "level_up"
   | "recap_ready";
 
 export type NotificationPayload = Record<string, unknown>;
@@ -155,6 +156,10 @@ const KINDS: Record<NotificationKind, KindDef> = {
   achievement: {
     category: "achievements",
     format: (p) => ({ title: `Badge earned: ${str(p.name, "New badge")}`, body: "Added to your profile." }),
+  },
+  level_up: {
+    category: "achievements",
+    format: (p) => ({ title: `Level ${Math.max(1, num(p.level, 1))} reached`, body: str(p.unlocks, "Keep going. New cosmetics unlock as you level.") }),
   },
   recap_ready: {
     category: "achievements",

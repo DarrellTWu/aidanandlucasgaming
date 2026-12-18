@@ -16,7 +16,8 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 | Social | Groups + invites + referral counts, profiles, shareable bets, feed, reactions, follows, tail/fade (opt-in sharing), 13 achievements (incl. Rookie), monthly recap | `game-design/social-and-progression.md` |
 | Notifications | In-app bell and `/notifications` (bets, competitions, social, achievements; per-category toggles on `/me`); no push or email yet | `game-design/social-and-progression.md` |
 | Healthy play | "Your play" summary, daily bet limit, time reminder, extend-only breaks (enforced on every entry path), "tougher day" card | ADR 0010 |
-| Onboarding | `/welcome` after sign-up, `/learn/odds` explainer, dismissible Starter checklist on the Board, Rookie badge (v1 subset; rest is a proposal) | `design/onboarding-and-metagame.md` |
+| Onboarding | `/welcome` after sign-up, `/learn/odds` explainer, dismissible 7-quest Rookie card on the Board (XP per quest), Rookie badge | `design/onboarding-and-metagame.md`, `game-design/progression.md` |
+| Progression (phase 1) | XP ledger and levels (uncapped), Rookie quests, daily / settled-bet / duel / finish XP, avatars, frames, titles and fandom badges, Locker (`/me/locker`), Pick your teams (`/me/teams`), nav XP bar, level-up sheet and notification. Streaks, weekly missions, achievement XP and board-finish XP are not built | ADR 0011, `game-design/progression.md` |
 | Design | **Arcade League** look, 5-destination nav (Board, Play, Leaderboards, Social, Me) | `design/DECISIONS.md` |
 
 ## Known gaps (in rough priority)

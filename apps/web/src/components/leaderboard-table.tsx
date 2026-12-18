@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { PlayerFlair } from "@alg/core";
 import type { ScoreRow, SkillRowView } from "@/lib/types";
+import { FandomBadge, LevelChip, PlayerAvatar } from "@/components/player-flair";
 
 export const profitText = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toLocaleString("en-US")}`;
 
@@ -15,7 +17,8 @@ const initials = (name: string) => name.replace(/[^A-Za-z0-9]/g, "").slice(0, 2)
 const AVATAR = ["#3fa37a", "#3b9bd0", "#e08a35", "#d9644e", "#b07ae0", "#e0b43b"];
 const avatarColor = (name: string) => AVATAR[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR.length];
 
-function Avatar({ name, size = 28 }: { name: string; size?: number }) {
+function Avatar({ name, size = 28, flair }: { name: string; size?: number; flair?: PlayerFlair }) {
+  if (flair) return <PlayerAvatar avatar={flair.avatar} frame={flair.frame} size={size} name={name} />;
   return (
     <span
       aria-hidden="true"
@@ -41,10 +44,12 @@ function RankMark({ rank }: { rank: number | null }) {
 }
 
 const rowCls = (mine: boolean) => `border-b-2 border-line/15 last:border-0${mine ? " bg-yellow/40" : ""}`;
-const name = (n: string, mine: boolean) => (
+const name = (n: string, mine: boolean, flair?: PlayerFlair) => (
   <span className="flex items-center gap-2.5">
-    <Avatar name={n} />
+    <Avatar name={n} flair={flair} />
     <Link href={profile(n)} className="font-bold hover:text-accent hover:underline">{n}</Link>
+    {flair && <LevelChip level={flair.level} />}
+    {flair?.fandom.map((f) => <FandomBadge key={f.league} name={f.name} teamId={f.teamId} />)}
     {mine && <YouChip />}
   </span>
 );
@@ -81,7 +86,7 @@ function Podium({ rows, viewerId }: { rows: ScoreRow[]; viewerId?: string | null
     <ol aria-label="Top three" className="flex items-end gap-2.5 border-b-3 border-line px-2 sm:hidden">
       {order.map((r, i) => (
         <li key={r.userId} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-0.5">
-          <Avatar name={r.displayName} size={44} />
+          <Avatar name={r.displayName} size={44} flair={r.flair} />
           <Link href={profile(r.displayName)} className="max-w-full truncate font-display text-[13px] font-semibold hover:underline">{r.displayName}</Link>
           {r.userId === viewerId && <YouChip />}
           <span className={`text-xs font-extrabold tabular-nums ${r.profit >= 0 ? "text-accent" : "text-danger"}`}>{profitText(r.profit)}</span>
@@ -121,7 +126,7 @@ export function LeaderboardTable({
           return (
             <li key={r.userId} aria-current={mine ? "true" : undefined} className={`row flex min-h-12 items-center gap-2 px-3 ${mine ? "!bg-yellow/60" : ""}`}>
               <span className="w-8 shrink-0"><span className="sr-only">Rank </span><RankMark rank={r.rank} /></span>
-              <Avatar name={r.displayName} />
+              <Avatar name={r.displayName} flair={r.flair} />
               <span className="min-w-0 flex-1 truncate font-bold">
                 <Link href={profile(r.displayName)} className="hover:underline">{r.displayName}</Link>
               </span>
@@ -152,7 +157,7 @@ export function LeaderboardTable({
             return (
               <tr key={r.userId} className={rowCls(mine)} aria-current={mine ? "true" : undefined}>
                 <td className="px-4 py-2.5 tabular-nums"><RankMark rank={r.rank} /></td>
-                <td className="px-4 py-2.5">{name(r.displayName, mine)}</td>
+                <td className="px-4 py-2.5">{name(r.displayName, mine, r.flair)}</td>
                 <td className={`px-4 py-2.5 text-right font-display text-base font-bold tabular-nums ${r.profit >= 0 ? "text-accent" : "text-danger"}`}>{profitText(r.profit)}</td>
                 <td className="px-4 py-2.5 text-right font-bold tabular-nums">{r.settledBets}</td>
               </tr>
@@ -184,7 +189,7 @@ export function SkillTable({
           return (
             <li key={r.userId} aria-current={mine ? "true" : undefined} className={`row flex min-h-14 items-center gap-2 px-3 py-1.5 ${mine ? "!bg-yellow/60" : ""}`}>
               <span className="w-8 shrink-0"><span className="sr-only">Rank </span><RankMark rank={r.rank} /></span>
-              <Avatar name={r.displayName} />
+              <Avatar name={r.displayName} flair={r.flair} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   <Link href={profile(r.displayName)} className="truncate font-bold hover:underline">{r.displayName}</Link>
@@ -219,7 +224,7 @@ export function SkillTable({
             return (
               <tr key={r.userId} className={rowCls(mine)} aria-current={mine ? "true" : undefined}>
                 <td className="px-4 py-2.5 tabular-nums"><RankMark rank={r.rank} /></td>
-                <td className="px-4 py-2.5">{name(r.displayName, mine)}</td>
+                <td className="px-4 py-2.5">{name(r.displayName, mine, r.flair)}</td>
                 <td className={`px-4 py-2.5 text-right font-display text-base font-bold tabular-nums ${r.z >= 0 ? "text-accent" : "text-danger"}`}>{r.n === 0 ? "—" : sharpnessText(r.z)}</td>
                 <td className="px-4 py-2.5 text-right font-bold tabular-nums">{r.n === 0 ? "—" : `Hit rate ${pct(r.hitRate)} vs market ${pct(r.marketRate)}`}</td>
                 <td className="px-4 py-2.5 text-right font-bold tabular-nums">{r.n}</td>

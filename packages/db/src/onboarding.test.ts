@@ -10,7 +10,11 @@ import {
   getStarterChecklist,
   grantAchievements,
   listUserAchievements,
+  markLeaderboardVisited,
   markOddsGuideRead,
+  setFandomPick,
+  createContest,
+  joinContest,
   migrate,
   placeBet,
   recordActivity,
@@ -92,14 +96,17 @@ describe("starter checklist", () => {
 });
 
 describe("Rookie achievement", () => {
-  it("is earned once all five are done, and only then; granting is idempotent", async () => {
+  it("is earned once all seven Rookie quests are done, and only then; granting is idempotent", async () => {
     await markOddsGuideRead(db, "a", new Date());
     await place("a", [1]);
     await place("a", [1, 2]);
     await createGroup(db, { name: "Crew", ownerId: "a" });
+    await setFandomPick(db, "a", "NBA", "stardust-comets", new Date());
+    await markLeaderboardVisited(db, "a", new Date());
     expect(evaluateAchievements(await getAchievementFacts(db, "a"))).not.toContain("rookie");
 
-    await followUser(db, "a", "b");
+    const c = await createContest(db, { name: "T", kind: "tournament", createdBy: "b", startsAt: new Date("2027-01-01T00:00:00Z"), endsAt: new Date("2027-01-08T00:00:00Z"), visibility: "public" });
+    await joinContest(db, c.id, "a", new Date("2026-12-30T00:00:00Z"));
     const earned = evaluateAchievements(await getAchievementFacts(db, "a"));
     expect(earned).toContain("rookie");
     expect(await grantAchievements(db, "a", earned, new Date())).toEqual(["rookie"]);

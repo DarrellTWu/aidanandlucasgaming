@@ -1,3 +1,4 @@
+import { PlayerName } from "@/components/player-flair";
 import { achievementById } from "@alg/core";
 import Link from "next/link";
 import type { FeedItemView, SharedPickView } from "@/lib/types";
@@ -13,9 +14,7 @@ export function FeedItemRow({ item, signedIn }: { item: FeedItemView; signedIn: 
         {def && item.achievementId && <AchievementIcon id={item.achievementId} tier={def.tier} />}
         <div className="min-w-0 flex-1">
           <p className="text-sm">
-            <Link href={`/u/${encodeURIComponent(item.actorName)}`} className="font-bold hover:text-accent hover:underline">
-              {item.actorName}
-            </Link>{" "}
+            <PlayerName name={item.actorName} flair={item.actorFlair} size={22} />{" "}
             {item.href ? (
               <Link href={item.href} className="hover:text-accent hover:underline">
                 {item.headline}

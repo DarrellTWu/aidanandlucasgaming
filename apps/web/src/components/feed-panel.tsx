@@ -1,3 +1,4 @@
+import { PlayerName } from "@/components/player-flair";
 import Link from "next/link";
 import type { FeedItemView } from "@/lib/types";
 
@@ -21,9 +22,7 @@ export function FeedPanel({ items }: { items: FeedItemView[] }) {
         <ul className="divide-y-2 divide-line text-sm">
           {items.map((i) => (
             <li key={i.id} className="py-1.5">
-              <Link href={`/u/${encodeURIComponent(i.actorName)}`} className="font-bold hover:text-accent hover:underline">
-                {i.actorName}
-              </Link>{" "}
+              <PlayerName name={i.actorName} flair={i.actorFlair} size={20} compact />{" "}
               <span className="text-muted">{i.headline}</span>
             </li>
           ))}

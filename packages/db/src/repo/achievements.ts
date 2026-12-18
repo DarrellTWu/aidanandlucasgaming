@@ -1,9 +1,9 @@
-import { deriveChecklist, emptyFacts, type AchievementFacts, type BetFact, type DuelFact, type League, type TournamentFact } from "@alg/core";
+import { deriveQuests, emptyFacts, type AchievementFacts, type BetFact, type DuelFact, type League, type TournamentFact } from "@alg/core";
 import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { betLegs, bets, contestEntries, contests, events, userAchievements } from "../schema";
 import { countReferrals } from "./groups";
-import { getStarterFacts } from "./onboarding";
+import { getQuestFacts } from "./progression";
 
 const rowsOf = <T>(res: unknown): T[] => (Array.isArray(res) ? res : (res as { rows: T[] }).rows) as T[];
 
@@ -125,7 +125,7 @@ export async function getAchievementFacts(db: Db, userId: string): Promise<Achie
   );
   facts.maxTailers = tail?.n ?? 0;
   facts.referrals = await countReferrals(db, userId);
-  facts.starterComplete = deriveChecklist(await getStarterFacts(db, userId)).complete;
+  facts.starterComplete = deriveQuests(await getQuestFacts(db, userId)).complete;
   return facts;
 }
 

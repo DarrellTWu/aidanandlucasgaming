@@ -12,6 +12,8 @@ import { isOnBreak } from "@alg/core";
 import { getNotificationPrefs } from "@alg/db";
 import { NotificationPrefsForm } from "@/components/notification-prefs";
 import { getReadyDb } from "@/server/db";
+import { FandomBadge, LevelChip, PlayerAvatar } from "@/components/player-flair";
+import { getFlair } from "@/lib/progress-data";
 
 export const metadata = { title: "Me" };
 export const dynamic = "force-dynamic";
@@ -35,6 +37,7 @@ export default async function MePage() {
   const profileHref = `/u/${encodeURIComponent(p.displayName)}`;
   const earned = p.achievements.filter((a) => a.earned).length;
   const play = await getPlayPanel(viewer.id);
+  const flair = (await getFlair([viewer.id])).get(viewer.id) ?? null;
   const notificationPrefs = await getNotificationPrefs(await getReadyDb(), viewer.id);
   const now = new Date();
   const breakUntilLabel = isOnBreak(play.settings.breakUntil, now)
@@ -43,16 +46,22 @@ export default async function MePage() {
   return (
     <div className="space-y-7">
       <header className="card flex flex-wrap items-center gap-4 p-4">
-        <span aria-hidden="true" className="inline-flex h-16 w-16 items-center justify-center rounded-[30%] border-3 border-line bg-yellow font-display text-2xl font-bold">
-          {p.displayName.slice(0, 2).toUpperCase()}
-        </span>
+        <PlayerAvatar avatar={flair?.avatar ?? null} frame={flair?.frame} size={64} name={p.displayName} />
         <div className="min-w-0 flex-1">
-          <h1 className="break-words text-2xl leading-tight sm:text-3xl">{p.displayName}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="break-words text-2xl leading-tight sm:text-3xl">{p.displayName}</h1>
+            {flair && <LevelChip level={flair.level} />}
+            {flair?.fandom.map((f) => <FandomBadge key={f.league} name={f.name} teamId={f.teamId} />)}
+          </div>
+          {flair?.title && <p className="text-sm font-extrabold text-muted" data-testid="profile-title">{flair.title}</p>}
           <p className="text-sm font-bold text-muted tabular-nums">
             {p.followers} {p.followers === 1 ? "follower" : "followers"} &middot; {p.following} following
           </p>
         </div>
-        <ButtonLink href={profileHref} variant="secondary" className="btn-sm w-full sm:w-auto">View public profile</ButtonLink>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <ButtonLink href="/me/locker" variant="yellow" className="btn-sm">Locker</ButtonLink>
+          <ButtonLink href={profileHref} variant="secondary" className="btn-sm">View public profile</ButtonLink>
+        </div>
       </header>
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

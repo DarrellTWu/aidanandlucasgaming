@@ -9,7 +9,7 @@ packages/core   pure domain logic: odds math, slips, grading, seasons, leaderboa
                 contests, pools, brackets, leagues, social, achievements, health.
                 tuning.ts = most tunable numbers (see game-design/tuning.md)
 packages/odds   OddsProvider interface + deterministic SimulatedOddsProvider
-packages/db     Drizzle schema, migrations (drizzle/0000..0010), repositories, PGlite tests
+packages/db     Drizzle schema, migrations (drizzle/0000..0011), repositories, PGlite tests
 apps/web        Next.js 16 app: pages (src/app), server services (src/server),
                 data shaping (src/lib), Arcade UI primitives (src/components/ui),
                 nav source of truth (src/lib/nav.ts), seed script (scripts/seed.ts)

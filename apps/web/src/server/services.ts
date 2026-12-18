@@ -43,6 +43,7 @@ import {
 import type { OddsProvider } from "@alg/odds";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { settleFutures, syncFutures } from "./futures-services";
+import { awardPoolFinals } from "./progression-services";
 import { notifyBracketTick, notifyPoolTick, notifyRecapsReady, notifyTailed, pruneOldNotifications } from "./notification-services";
 import { betPlacementRefusal } from "./health-services";
 import { slipSchema } from "../lib/schemas";
@@ -537,7 +538,9 @@ export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
     }
     await ensureSystemPools(db, now);
     await refreshStartedEvents(db, provider, now);
-    await notifyPoolTick(db, await tickPoolsDetailed(db, now), now);
+    const poolDetail = await tickPoolsDetailed(db, now);
+    await notifyPoolTick(db, poolDetail, now);
+    await awardPoolFinals(db, poolDetail, now);
     await notifyRecapsReady(db, now);
     await pruneOldNotifications(db, now);
   })().finally(() => inFlight.delete(db));

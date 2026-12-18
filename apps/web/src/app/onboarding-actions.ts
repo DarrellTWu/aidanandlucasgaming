@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { dismissStarterChecklist, markOddsGuideRead } from "@alg/db";
 import { getViewer } from "@/lib/data";
 import { getReadyDb } from "@/server/db";
+import { refreshProgress } from "@/server/progression-services";
 import { grantAchievementsFor } from "@/server/social-services";
 
 /** Called when a signed-in player opens the odds explainer. Idempotent; may complete the Starter checklist. */
@@ -14,7 +15,8 @@ export async function markOddsReadAction(): Promise<void> {
   const now = new Date();
   await markOddsGuideRead(db, viewer.id, now);
   await grantAchievementsFor(db, viewer.id, now);
-  revalidatePath("/");
+  await refreshProgress(db, viewer.id, now);
+  revalidatePath("/", "layout");
 }
 
 export async function dismissChecklistAction(): Promise<void> {
