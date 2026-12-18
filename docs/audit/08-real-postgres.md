@@ -4,7 +4,7 @@ Every automated test in the repo runs on PGlite, an in-process, **single-connect
 1. **Driver differences:** PGlite and postgres-js serialize parameters differently.
 2. **Real concurrency:** on a single connection, statements from "parallel" requests are serialized, so missing locks and check-then-act races cannot show up (L-12).
 
-Method: Postgres 16.15 locally (port 54329). I wrote a scratch race test (`race.audit.test.ts`, not committed) that calls the project's real service functions (`placeBetForUser`, `settleOpenBets`, `getWalletForDay`, `reserveBetaUse`) through `createDb("postgres://…")` with a 20-connection pool. I then reran the full db and web suites with `createDb()` pointed at a fresh real-Postgres database per test (results below once they finish).
+Method: Postgres 16.15 locally (port 54329). I wrote a scratch race test (`race.audit.test.ts`, not committed) that calls the project's real service functions (`placeBetForUser`, `settleOpenBets`, `getWalletForDay`, `reserveBetaUse`) through `createDb("postgres://…")` with a 20-connection pool. I then reran the full db and web suites with every `createDb()` / `createDb("pglite:memory")` call redirected to a fresh real-Postgres database (scratch patch in a separate worktree).
 
 ## Findings
 
@@ -32,6 +32,23 @@ Method: Postgres 16.15 locally (port 54329). I wrote a scratch race test (`race.
 - **Status:** Confirmed (PG-01 is the proof)
 - **Evidence:** `.github/workflows/ci.yml` has no Postgres service; `createDb()` with no URL means PGlite in every test; e2e also uses PGlite (`apps/web/e2e/serve.mjs`).
 - **Suggested fix:** Add a `services: postgres:16` job that runs the db and web suites with a `TEST_DATABASE_URL`, creating a fresh database per test file (template database for speed). Keep PGlite for fast local runs.
+
+## Full suites on real Postgres
+| Suite | PGlite (CI today) | Postgres 16 via postgres-js |
+|---|---|---|
+| `packages/db` | 140/140 pass, **93 s** | 130/140 pass, **17 s** |
+| `apps/web` | 197/197 pass (5 skipped), 132 s | 191/197 pass (5 skipped) |
+
+All 16 failures were triaged:
+- **15 are PG-01.** Every test in `packages/db/src/beta.test.ts` and the gate-on tests in `apps/web/src/server/beta-access.test.ts` fail with the same `Received an instance of Date` error. There is no second product bug.
+- **1 is a test-only driver assumption.** `packages/db/src/jobs.test.ts:44-45` reads `fresh.execute(...).rows[0]`, which is PGlite's result shape; postgres-js returns an array. Use `db.execute` through a helper that normalizes both, or query via Drizzle's builder.
+
+Everything else (ledger, settlement, contests, pools, brackets, leagues, social, progression, notifications, push, health, leaderboards) behaves identically on real Postgres. That is a strong result for a codebase only ever tested on PGlite.
+
+### PG-04 — The db suite is 5× faster on real Postgres than on PGlite
+- **Severity:** Low (developer experience)
+- **Evidence:** 17 s vs 93 s for the same 140 tests. T-14 attributes the PGlite time to re-migrating an in-process database per test.
+- **Suggested fix:** Combine with PG-03: run CI on a Postgres service using a migrated template database (`CREATE DATABASE … TEMPLATE`), which is faster and catches PG-01-class bugs. Keep PGlite as the zero-setup default for local runs.
 
 ## Checks that passed (good news)
 | Invariant | Test | Result |
