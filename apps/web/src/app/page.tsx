@@ -8,8 +8,8 @@ import { LiveBoard } from "@/components/live-board";
 import { getViewer } from "@/lib/data";
 import { getProvider } from "@/server/provider";
 import { listLiveBoard } from "@/server/bet-services";
-import { StarterChecklistCard } from "@/components/starter-checklist";
-import { getStarterCard } from "@/lib/onboarding-data";
+import { RookieQuestsCard } from "@/components/rookie-quests";
+import { getQuestCard } from "@/lib/progress-data";
 import { RealityCheckCard } from "@/components/health-panels";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +17,8 @@ export const dynamic = "force-dynamic";
 export default async function BoardPage() {
   const [board, feed, viewer] = await Promise.all([getUpcomingBoard(), getFeedPreview(), getViewer()]);
   const live = await listLiveBoard(getProvider(), new Date());
-  const starter = await getStarterCard();
   const standing = await getSeasonStanding();
+  const quests = await getQuestCard();
   return (
     <div className="space-y-10">
       <header>
@@ -30,7 +30,7 @@ export default async function BoardPage() {
         {standing && <StandingCard standing={standing} />}
       </div>
       <RealityCheckCard />
-      {starter && <StarterChecklistCard checklist={starter} />}
+      {quests && <RookieQuestsCard line={quests} />}
       <BoardTabs active="games" />
       <LiveBoard initial={live} signedIn={viewer !== null} />
       {feed && <FeedPanel items={feed} />}

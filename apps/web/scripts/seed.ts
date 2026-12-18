@@ -14,9 +14,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { createDb, createGroup, followUser, joinGroupByCode, listUpcomingEvents, migrate, schema, setShareOpenPicks, type Db } from "@alg/db";
-import { SimulatedOddsProvider } from "@alg/odds";
-import { dayIdFor, seasonIdFor } from "@alg/core";
+import { createDb, createGroup, equipCosmetic, followUser, joinGroupByCode, listUpcomingEvents, migrate, schema, setFandomPick, setLevelSeen, setShareOpenPicks, type Db } from "@alg/db";
+import { SIM_TEAMS, SimulatedOddsProvider } from "@alg/odds";
+import { AVATARS, FRAMES, TITLES, dayIdFor, levelForXp, seasonIdFor } from "@alg/core";
 import { placeBetForUser, settleOpenBets, syncOdds, type SlipLegRequest } from "../src/server/services";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -177,6 +177,36 @@ async function seedSocial(db: Db, now: Date) {
   console.log(`[seed] social: group "${GROUP}" (${byName.size} members), ${names[0]} and ${names[1]} share open picks`);
 }
 
+/** Plausible XP, levels, avatars, frames, titles and favourite teams so progression screens look alive. Skips players already seeded. */
+async function seedProgression(db: Db, now: Date) {
+  const rows = await db.select({ id: schema.user.id, displayName: schema.user.displayName }).from(schema.user).where(inArray(schema.user.displayName, DEMO_NAMES));
+  const byName = new Map(rows.map((r) => [r.displayName, r.id]));
+  // Spread from veterans (level 12+) down to brand-new players, in the order of DEMO_NAMES.
+  const XP = [4200, 3300, 2800, 2200, 1700, 1300, 1000, 850, 720, 640, 520, 420, 330, 270, 210, 170, 140, 120, 100, 60, 40, 20, 0, 0, 0];
+  for (const [i, name] of DEMO_NAMES.entries()) {
+    const id = byName.get(name);
+    if (!id) continue;
+    const [has] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.xpEntries).where(and(eq(schema.xpEntries.userId, id), eq(schema.xpEntries.reason, "seed")));
+    if ((has?.n ?? 0) > 0) continue;
+    const xp = XP[i] ?? 0;
+    if (xp > 0) await db.insert(schema.xpEntries).values({ userId: id, amount: xp, reason: "seed", ref: "demo", day: dayIdFor(now), dedupeKey: "seed:xp", createdAt: now });
+    const level = levelForXp(xp);
+    await setLevelSeen(db, id, level);
+    // Equip the best of each kind this level allows, rotating through what is unlocked so the board shows variety.
+    const avatars = AVATARS.filter((a) => a.level <= level);
+    const frames = FRAMES.filter((f) => f.level <= level);
+    const titles = TITLES.filter((t) => t.level <= level);
+    await equipCosmetic(db, id, "avatar", avatars[(i * 5) % avatars.length]!.id);
+    await equipCosmetic(db, id, "frame", frames[frames.length - 1 - (i % Math.min(2, frames.length))]!.id);
+    await equipCosmetic(db, id, "title", titles[titles.length - 1]!.id);
+    for (const league of ["NFL", "NBA"] as const) {
+      if (i % 4 === 3 && league === "NBA") continue; // a few players pick only one league
+      const teams = SIM_TEAMS[league];
+      await setFandomPick(db, id, league, teams[(i * 3 + (league === "NBA" ? 1 : 0)) % teams.length]!.id, now);
+    }
+  }
+}
+
 async function main() {
   const db = openDatabase();
   const migrationsFolder = process.env.MIGRATIONS_DIR ?? path.resolve(process.cwd(), "../../packages/db/drizzle");
@@ -275,6 +305,9 @@ async function main() {
   console.log(`[seed] season ${seasonIdFor(realNow)} (today ${dayIdFor(realNow)}). Sign in as ${emailFor("SharpShooter22")} / ${PASSWORD}`);
 
   await seedSocial(db, realNow);
+  await seedProgression(db, realNow);
+  const [xc] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.xpEntries).where(eq(schema.xpEntries.reason, "seed"));
+  console.log(`[seed] progression: ${xc?.n} seeded XP entries`);
 
   const client = (db as unknown as { $client?: { close?: () => Promise<void> } }).$client;
   await client?.close?.();

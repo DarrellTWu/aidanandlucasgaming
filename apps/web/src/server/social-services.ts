@@ -29,6 +29,7 @@ import {
 } from "@alg/db";
 import { eq } from "drizzle-orm";
 import { marketLabelFor, pickLabelFor } from "../lib/labels";
+import { awardContestOutcomes, awardSettledBets } from "./progression-services";
 import { notifyAchievements, notifyContestFinished, notifyGroupJoin, notifySettledBets } from "./notification-services";
 
 export interface TailOrigin {
@@ -77,6 +78,7 @@ export interface SettledBetInfo {
 /** Feed items + achievement grants for bets that just settled. Contest bets are not part of the season game. */
 export async function recordSettlements(db: Db, settled: SettledBetInfo[], now: Date): Promise<void> {
   await notifySettledBets(db, settled, now);
+  await awardSettledBets(db, settled, now);
   const users = new Set<string>();
   for (const s of settled) {
     if (s.bet.contestId) continue;
@@ -121,6 +123,7 @@ export async function recordContestOutcomes(db: Db, contestId: string, now: Date
   const c = await getContestOutcome(db, contestId);
   if (!c) return;
   await notifyContestFinished(db, contestId, now);
+  await awardContestOutcomes(db, contestId, now);
   if (c.kind === "duel" && c.entries.length === 2) {
     for (const e of c.entries) {
       const opp = c.entries.find((x) => x.userId !== e.userId)!;

@@ -1,15 +1,15 @@
 # Progression: XP, levels, NPE, unlocks, achievements, streaks, missions
 
-Decision record: [ADR 0011](../adr/0011-xp-and-progression.md). **Status: draft numbers for owner review (2026-12-18).** Built parts are marked ✅ as they land. Knobs go in [tuning.md](tuning.md) §progression.
+Decision record: [ADR 0011](../adr/0011-xp-and-progression.md). **Status: draft numbers for owner review (2026-12-18).** Built parts are marked ✅ as they land. **Phase 1 built 2026-12-18:** sections 1, 3 and 4, plus the XP sources marked built in section 2. Knobs go in [tuning.md](tuning.md) §progression.
 
 **The one rule:** XP and cosmetics are the engagement currency. Nothing in this doc pays, multiplies or discounts **coins**, odds or ranking.
 
-## 1. XP and levels
+## 1. XP and levels ✅
 - XP is an integer ledger per user (`xp_entries`: user, amount, reason, ref, dedupe key). The total and level are derived from it. Like coins, XP changes only through ledger entries, inside a transaction, and each award is idempotent by its dedupe key.
 - **Level curve:** XP from level L to L+1 = `50 × (L + 1)`. So L1→2 = 100, L4→5 = 250, L19→20 = 1,000. Totals: L5 = 700 XP, L10 = 2,700, L20 = 10,450, L50 = 63,700. **No level cap** (owner, 2026-12-18); the same formula continues forever.
 - Target pace for an engaged player (about 115 XP a day plus missions): L5 in the first session, L10 in week 1, L20 in about 2 months, L50 in about a year.
 
-## 2. XP sources (Balanced package)
+## 2. XP sources (Balanced package) (✅ built: NPE quests, first action of the day, settled bets, duel win, tournament or pool finish; not built: streak, missions, achievements, weekly and season boards)
 | Source | XP | Limit / note |
 |---|---|---|
 | NPE quests | 50–150 each, 800 total | Once each (§3) |
@@ -26,7 +26,7 @@ Decision record: [ADR 0011](../adr/0011-xp-and-progression.md). **Status: draft 
 
 Coins earned have **no** effect on XP, beyond the finishes above.
 
-## 3. New-player experience (NPE) ✅ partly (v1 checklist exists; becomes this)
+## 3. New-player experience (NPE) ✅ (replaces the v1 checklist; the Rookie badge needs all 7 quests)
 A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and on `/welcome`. About 10 minutes in total; finishing it lands the player at level 5.
 
 | # | Quest | XP | Teaches |
@@ -42,7 +42,7 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 
 **No progressive reveal** (owner, 2026-12-18): every bet type and mode is visible from day one. Advanced sections may be collapsible for legibility, but anyone can expand everything.
 
-## 4. Unlocks (cosmetic)
+## 4. Unlocks (cosmetic) ✅ avatars, frames, titles, fandom badges and the Locker are built; emotes and profile themes are not, and slip skins are stubs
 | Level | Unlock |
 |---|---|
 | 1 | 8 starter avatars |
@@ -107,3 +107,10 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 2. Name for the class: "Main", or another (Home league, Allegiance, Specialty)?
 3. Subscription and sport boards: OK with the §10 default (cosmetic access to all boards, prize eligibility only on your free main)?
 4. With a main sport, do sport-board prizes start now (NBA champion, NFL champion) or stay season-champion-only per answer 4?
+
+## 13. Phase 1 implementation notes (2026-12-18)
+- **Quest and daily XP are derived, not event-hooked.** `refreshProgress` runs on each signed-in page render (layout) and after the actions that matter (teams, odds guide, leaderboard visit). It reads what the player has done and awards anything missing; dedupe keys make it idempotent. Settled-bet, duel and finish XP are awarded by the tick and settlement hooks.
+- **Fandom:** picks are free at any level (one team per league, fictional teams from the simulated provider), which makes the "Pick your teams" quest doable at level 1. The display slots are gated: first badge shown from L2, second from L5, in the order picked.
+- **First action of the day** counts the latest bet, pool entry or competition entry. If a player skips the site for days, only the latest active day is credited.
+- **Level-up:** each award that crosses a level writes a `level_up` notification (Achievements category), and the next page shows a once-only sheet (Equip, See leaderboard). Seeded demo players get plausible XP and cosmetics.
+- **Rookie badge** now requires the seven quests. Players who finished the old five-item checklist keep the badge they earned.

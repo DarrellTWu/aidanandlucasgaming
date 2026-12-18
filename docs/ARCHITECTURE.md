@@ -59,6 +59,11 @@ All money amounts are **integer coins** (no fractions). Payouts round down.
 5. **Pools and social tick**: after contests, create system pools, refresh stats of started events, grade pool picks, move pools `open -> live` and finalize decided ones. Finalized contests trigger feed items and achievement checks.
 6. **Leaderboard**: SQL aggregate + `core` ranking rules; profit (month, weekly Mon–Sun ET, calendar year) and skill boards, each by league / following / group scope (ADR 0002 addendum, ADR 0007).
 
+## Progression (XP ledger)
+- **Storage:** `xp_entries` (user, amount > 0, reason, ref, NY day, dedupe_key; unique `(user_id, dedupe_key)`) is the append-only XP ledger, like coins: level and total are derived from the sum. `user_profile_cosmetics` holds equipped avatar/frame/title/skin, `user_fandom` one favourite team per league, and `user_onboarding` gained `leaderboard_visited_at` and `level_seen`. Repo: `packages/db/src/repo/progression.ts` (`awardXp` is transactional and idempotent and emits a `level_up` notification when a level is crossed).
+- **Rules:** `packages/core/src/progression.ts` (level curve, quests, cosmetic catalog, unlocks, fandom slots) and the XP constants in `tuning.ts`.
+- **Awards:** `apps/web/src/server/progression-services.ts`: `refreshProgress` (quests and the first action of the day, run from the layout), `awardSettledBets`, `awardContestOutcomes`, `awardPoolFinals` (hooked from settlement and the tick). All swallow errors: XP never fails the action behind it. No XP path touches coins.
+
 ## Notifications
 
 - **Storage:** `notifications` (id, user_id, kind, payload jsonb, href, dedupe_key, created_at, read_at), unique `(user_id, dedupe_key)` and indexed `(user_id, created_at desc)`; `notification_prefs` holds per-category opt-outs (no row = all on). Repo: `packages/db/src/repo/notifications.ts` (`createNotification`, `notify`, `listNotifications`, `countUnreadNotifications`, `markNotificationRead`, `markAllNotificationsRead`, `pruneNotifications`).

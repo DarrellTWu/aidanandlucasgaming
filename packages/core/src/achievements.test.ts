@@ -89,7 +89,7 @@ describe("evaluators", () => {
     expect(ACHIEVEMENT_CHECKS.recruiter(facts({ referrals: 0 }))).toBe(false);
     expect(ACHIEVEMENT_CHECKS.recruiter(facts({ referrals: 1 }))).toBe(true);
   });
-  it("rookie needs the completed Starter checklist", () => {
+  it("rookie needs the completed Rookie quests", () => {
     expect(ACHIEVEMENT_CHECKS.rookie(facts())).toBe(false);
     expect(ACHIEVEMENT_CHECKS.rookie(facts({ starterComplete: true }))).toBe(true);
   });

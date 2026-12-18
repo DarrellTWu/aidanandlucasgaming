@@ -16,7 +16,8 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 | Social | Groups + invites + referral counts, profiles, shareable bets, feed, reactions, follows, tail/fade (opt-in sharing), 13 achievements (incl. Rookie), monthly recap | `game-design/social-and-progression.md` |
 | Notifications | In-app bell and `/notifications` (bets, competitions, social, achievements; per-category toggles on `/me`); no push or email yet | `game-design/social-and-progression.md` |
 | Healthy play | "Your play" summary, daily bet limit, time reminder, extend-only breaks (enforced on every entry path), "tougher day" card | ADR 0010 |
-| Onboarding | `/welcome` after sign-up, `/learn/odds` explainer, dismissible Starter checklist on the Board, Rookie badge (v1 subset; rest is a proposal) | `design/onboarding-and-metagame.md` |
+| Onboarding | `/welcome` after sign-up, `/learn/odds` explainer, dismissible 7-quest Rookie card on the Board (XP per quest), Rookie badge | `design/onboarding-and-metagame.md`, `game-design/progression.md` |
+| Progression (phase 1) | XP ledger and levels (uncapped), Rookie quests, daily / settled-bet / duel / finish XP, avatars, frames, titles and fandom badges, Locker (`/me/locker`), Pick your teams (`/me/teams`), nav XP bar, level-up sheet and notification. Streaks, weekly missions, achievement XP and board-finish XP are not built | ADR 0011, `game-design/progression.md` |
 | Competition | Placeholder season-prize banner, Board "Your standing" card, Leaderboards hero (podium, prize lines at 10 and 100, pinned own row) | `game-design/progression.md` section 8 |
 | Design | **Arcade League** look, 5-destination nav (Board, Play, Leaderboards, Social, Me) | `design/DECISIONS.md` |
 
@@ -43,7 +44,7 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 8. **Docs vs code:** open discrepancies are listed at the bottom of `game-design/tuning.md`.
 
 ## Open owner decisions
-- **Metagame:** owner chose Balanced with Coins/XP split (ADR 0011). Open questions in `game-design/progression.md` §9.
+- **Metagame:** owner chose Balanced with Coins/XP split (ADR 0011). Open questions in `game-design/progression.md` §12.
 - **Mystery rewards and countdown/urgency styling:** tools we use, or a line we hold?
 - Should the **daily bet limit** be harder to loosen, for example taking effect the next day? Breaks are already extend-only.
 - Should a **pool `cancelled` status** be implemented (creator cancels before start)? It is reserved and currently unused.

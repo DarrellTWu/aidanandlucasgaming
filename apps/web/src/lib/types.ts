@@ -1,3 +1,4 @@
+import type { PlayerFlair } from "@alg/core";
 import type { LbParams } from "./leaderboard-params";
 import type { AchievementTier, ActivityKind, Market, ReactionKind, SportEvent } from "@alg/core";
 
@@ -94,6 +95,8 @@ export interface ScoreRow {
   settledBets: number;
   /** Competition rank (ties share a rank); null when unranked */
   rank: number | null;
+  /** Avatar, frame, level and fandom badges (ADR 0011); filled in by the hub query */
+  flair?: PlayerFlair;
 }
 
 export interface LeaderboardRow extends ScoreRow {
@@ -116,6 +119,7 @@ export interface SkillRowView {
   /** graded legs */
   n: number;
   rank: number | null;
+  flair?: PlayerFlair;
 }
 
 interface LeaderboardCommon {
@@ -222,6 +226,7 @@ export interface FeedItemView {
   id: string;
   kind: ActivityKind;
   actorName: string;
+  actorFlair?: PlayerFlair;
   /** Sentence continuing the actor's name, e.g. "won 1,250 coins on a 3-leg parlay" */
   headline: string;
   href: string | null;

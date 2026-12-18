@@ -8,6 +8,8 @@ import { BadgeGrid, Stat } from "@/components/profile-parts";
 import { SharePicksToggle } from "@/components/share-picks-toggle";
 import { profitText } from "@/components/leaderboard-table";
 import { getProfile } from "@/lib/data";
+import { FandomBadge, LevelChip, PlayerAvatar } from "@/components/player-flair";
+import { getFlair } from "@/lib/progress-data";
 
 export const dynamic = "force-dynamic";
 
@@ -22,17 +24,26 @@ export default async function ProfilePage({ params }: Props) {
   const { displayName } = await params;
   const p = await getProfile(decodeURIComponent(displayName));
   if (!p) notFound();
+  const flair = (await getFlair([p.userId])).get(p.userId) ?? null;
   const { won, lost, push } = p.record;
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 max-w-full">
-          <h1 className="break-words text-2xl sm:text-3xl">{p.displayName}</h1>
+        <div className="flex min-w-0 max-w-full items-start gap-3">
+          <PlayerAvatar avatar={flair?.avatar ?? null} frame={flair?.frame} size={56} name={p.displayName} />
+          <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="break-words text-2xl sm:text-3xl">{p.displayName}</h1>
+            {flair && <LevelChip level={flair.level} />}
+            {flair?.fandom.map((f) => <FandomBadge key={f.league} name={f.name} teamId={f.teamId} />)}
+          </div>
+          {flair?.title && <p className="text-sm font-extrabold text-muted" data-testid="profile-title">{flair.title}</p>}
           <p className="mt-1 text-sm text-muted tabular-nums" data-testid="follow-counts">
             <span data-testid="followers">{p.followers}</span> {p.followers === 1 ? "follower" : "followers"} &middot;{" "}
             <span data-testid="following">{p.following}</span> following
           </p>
           {p.isSelf && <p className="mt-1 text-sm text-muted">This is how other players see you. Open bets stay private unless you share them below.</p>}
+          </div>
         </div>
         {!p.isSelf && p.signedIn && <FollowButton userId={p.userId} displayName={p.displayName} initialFollowing={p.isFollowing} />}
         {!p.isSelf && !p.signedIn && (

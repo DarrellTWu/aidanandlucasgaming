@@ -68,6 +68,12 @@ const TEAM_NAMES: Record<League, readonly string[]> = {
   ],
 };
 
+/** Fictional teams per league, for fandom picks. `id` is a stable slug of the name. */
+export const SIM_TEAMS: Record<League, readonly { id: string; name: string }[]> = {
+  NFL: TEAM_NAMES.NFL.map((name) => ({ id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), name })),
+  NBA: TEAM_NAMES.NBA.map((name) => ({ id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), name })),
+};
+
 const LEAGUE_CONFIG: Record<
   League,
   {

@@ -4,6 +4,9 @@ import { DAILY_ALLOWANCE } from "@alg/core";
 import { ButtonLink } from "@/components/ui";
 import { formatCoins } from "@/lib/coins";
 import { getViewer, getWallet } from "@/lib/data";
+import { RookieQuestsCard } from "@/components/rookie-quests";
+import { getQuestCard } from "@/lib/progress-data";
+import { deriveQuests, emptyQuestFacts } from "@alg/core";
 
 export const metadata = { title: "Welcome" };
 export const dynamic = "force-dynamic";
@@ -18,6 +21,7 @@ export default async function WelcomePage() {
   const viewer = await getViewer();
   if (!viewer) redirect("/sign-up");
   const wallet = await getWallet();
+  const quests = (await getQuestCard()) ?? deriveQuests(emptyQuestFacts());
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header className="card space-y-2 !bg-yellow p-5 sm:p-6">
@@ -30,6 +34,7 @@ export default async function WelcomePage() {
           you want to do first, in any order.
         </p>
       </header>
+      <RookieQuestsCard line={quests} variant="welcome" />
       <ul className="grid gap-4 sm:grid-cols-3">
         {STEPS.map((s) => (
           <li key={s.href} className="card flex flex-col gap-3 p-4">
@@ -41,8 +46,8 @@ export default async function WelcomePage() {
         ))}
       </ul>
       <p className="text-sm font-bold text-muted">
-        Want to look around first? <Link href="/" className="text-accent underline">Skip to the Board</Link>. You&apos;ll find a
-        short starter list there whenever you want it.
+        Want to look around first? <Link href="/" className="text-accent underline">Skip to the Board</Link>. You&apos;ll find the
+        Rookie quests there whenever you want them.
       </p>
     </div>
   );

@@ -2,6 +2,7 @@
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
 import { cache } from "react";
+import { getFlair } from "@/lib/progress-data";
 import { headers } from "next/headers";
 import {
   ACHIEVEMENTS,
@@ -31,6 +32,7 @@ import {
   seasonIdFor,
   tierForRating,
   type League,
+  type PlayerFlair,
   type Market,
   type SportEvent,
 } from "@alg/core";
@@ -401,18 +403,10 @@ export async function getLeaderboardHub(requested: LbParams): Promise<Leaderboar
     const view = (r: (typeof standings)[number]): SkillRowView => ({
       userId: r.userId, displayName: r.displayName, z: r.z, hitRate: r.hitRate, marketRate: r.marketRate, n: r.n, rank: r.rank,
     });
-    return {
-      params,
-      viewerId: viewer?.id ?? null,
-      groups,
-      board: {
-        metric: "skill",
-        periodLabel: win.label,
-        minRequired,
-        ranked: standings.filter((r) => r.eligible).map(view),
-        unranked: standings.filter((r) => !r.eligible).map(view),
-      },
-    };
+    const ranked = standings.filter((r) => r.eligible).map(view);
+    const unranked = standings.filter((r) => !r.eligible).map(view);
+    await attachFlair([...ranked, ...unranked]);
+    return { params, viewerId: viewer?.id ?? null, groups, board: { metric: "skill", periodLabel: win.label, minRequired, ranked, unranked } };
   }
 
   let board: ProfitView;
@@ -433,7 +427,18 @@ export async function getLeaderboardHub(requested: LbParams): Promise<Leaderboar
     const min = period === "week" ? WEEKLY_MIN_SETTLED_BETS : LEAGUE_MIN_SETTLED_BETS;
     board = profitView(rankPeriodScores(rows, min), win.label, min);
   }
+  await attachFlair([...board.ranked, ...board.unranked]);
   return { params, viewerId: viewer?.id ?? null, groups, board };
+}
+
+/** Fills in `flair` (avatar, frame, level, fandom) on board rows. Never fails the board. */
+async function attachFlair(rows: { userId: string; flair?: PlayerFlair }[]): Promise<void> {
+  try {
+    const flair = await getFlair(rows.map((r) => r.userId));
+    for (const r of rows) r.flair = flair.get(r.userId);
+  } catch (e) {
+    console.error("[flair] failed", e);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -637,10 +642,12 @@ function describeActivity(a: ActivityRow): { headline: string; href: string | nu
 
 async function toFeedItems(db: Db, rows: ActivityRow[], viewerId: string): Promise<FeedItemView[]> {
   const reactions = await getReactionSummaries(db, "activity", rows.map((r) => r.id), viewerId);
+  const flair = await getFlair(rows.map((r) => r.actorId)).catch(() => new Map<string, PlayerFlair>());
   return rows.map((r) => ({
     id: r.id,
     kind: r.kind,
     actorName: r.actorName,
+    actorFlair: flair.get(r.actorId),
     ...describeActivity(r),
     whenLabel: feedWhenFmt.format(r.occurredAt),
     reactions: toReactionView(reactions.get(r.id)),

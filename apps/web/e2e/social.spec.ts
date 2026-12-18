@@ -7,7 +7,7 @@ test("create a group and join it from the invite link in a second browser contex
   await owner.getByLabel("Group name").fill(groupName);
   await owner.getByRole("button", { name: "Create group" }).click();
   await expect(owner.getByRole("heading", { level: 1, name: groupName })).toBeVisible();
-  await expect(owner.getByText("1 member")).toBeVisible();
+  await expect(owner.getByText("1 member", { exact: false }).first()).toBeVisible();
   const invite = await owner.getByRole("textbox", { name: "Invite link" }).inputValue();
   expect(invite).toMatch(/\/join\/[A-Za-z0-9]+$/);
 
