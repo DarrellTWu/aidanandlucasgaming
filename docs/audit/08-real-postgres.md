@@ -10,6 +10,7 @@ Method: Postgres 16.15 locally (port 54329). I wrote a scratch race test (`race.
 
 ### PG-01 — Beta-code redemption throws on real Postgres; the beta gate cannot admit anyone by code in production
 - **Severity:** High (blocks the planned private-beta launch; nothing is broken today because `BETA_GATE` is off)
+- **Fixed 2026-12-18** (`claude/awesome-heisenberg-x3ikxd`): the condition now uses `or(isNull(betaCodes.expiresAt), gt(betaCodes.expiresAt, now))`. Verified on Postgres 16 through postgres-js with `DB_PREPARE=1` and `0`: 20 parallel `reserveBetaUse` calls on a 1-use code give exactly 1 `ok: true` and 19 `exhausted`; expired codes report `expired`. `beta.test.ts` and `beta-access.test.ts` pass on Postgres 16 (13/13 each). No other raw `sql` template in `packages/db/src` or `apps/web/src` interpolates a `Date` (the rest already use `.toISOString()::timestamptz`). PG-03 (CI on real Postgres) is still open.
 - **Status:** Confirmed by running the code on Postgres 16 through postgres-js. It fails **on every call**: single or parallel, cold or warm connection, with prepared statements on (`DB_PREPARE=1`, the default for direct URLs) and off (`DB_PREPARE=0`, the default for Neon's pooled URL).
 - **Evidence:** `packages/db/src/repo/beta.ts:72`:
   ```ts
@@ -56,6 +57,6 @@ Everything else (ledger, settlement, contests, pools, brackets, leagues, social,
 | Wallet cannot be overspent by parallel bets | 12 parallel bets, only 3 fit the balance | **Exactly 3 placed**; balance ≥ 0; ledger sum = balance |
 | Daily top-up is not double-granted | 10 parallel `getWalletForDay` for a day 3 days later | 0 errors, granted 28,000 (25,000 + 3 × 1,000), 3 ledger rows, integrity OK |
 | Each bet settles once | 5 concurrent `settleOpenBets` runs over 6 bets | per-run counts `[6,0,0,0,0]`, one payout row per winning bet, integrity OK |
-| Beta-code `max_uses` atomicity | 20 parallel claims on a 1-use code | **Not testable**: crashes first (PG-01). The SQL design (conditional `UPDATE … RETURNING`) is correct once the parameter bug is fixed. |
+| Beta-code `max_uses` atomicity | 20 parallel claims on a 1-use code | **Exactly 1 claimed**, 19 `exhausted` (after the PG-01 fix, both prepare modes). Before the fix it crashed (PG-01). |
 
 These confirm the ledger auditor's conclusion (02) that the coin ledger and settle-once logic hold under real concurrency.
