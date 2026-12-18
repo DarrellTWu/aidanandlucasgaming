@@ -68,50 +68,15 @@
     {
       "idx": 9,
       "version": "7",
-      "when": 1797581896606,
-      "tag": "0009_onboarding",
+      "when": 1797578252827,
+      "tag": "0009_job_leases",
       "breakpoints": true
     },
     {
       "idx": 10,
       "version": "7",
-      "when": 1797584377614,
-      "tag": "0010_notifications",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1797585686855,
-      "tag": "0011_progression",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1797595840779,
-      "tag": "0012_streaks_missions",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1797596973173,
-      "tag": "0013_achievements_showcase",
-      "breakpoints": true
-    },
-    {
-      "idx": 14,
-      "version": "7",
-      "when": 1797597477423,
-      "tag": "0014_progress_refresh_throttle",
-      "breakpoints": true
-    },
-    {
-      "idx": 15,
-      "version": "7",
-      "when": 1797598582450,
-      "tag": "0015_web_push",
+      "when": 1797617485131,
+      "tag": "0010_progression_and_social",
       "breakpoints": true
     }
   ]

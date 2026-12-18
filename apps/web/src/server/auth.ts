@@ -22,10 +22,23 @@ function resolveSecret(): string {
 function resolveBaseUrl(): string | undefined {
   const url = process.env.BETTER_AUTH_URL;
   if (url) return url;
+  // Vercel preview deploys each get their own URL; derive it from Vercel's system env vars so
+  // previews (staging) work without a fixed BETTER_AUTH_URL. Production must still set it.
+  if (process.env.VERCEL_ENV === "preview") {
+    const host = process.env.VERCEL_BRANCH_URL ?? process.env.VERCEL_URL;
+    if (host) return `https://${host}`;
+  }
   if (process.env.NODE_ENV === "production") {
     throw new Error("BETTER_AUTH_URL must be set in production (it also defines the trusted origin).");
   }
   return undefined;
+}
+
+/** The configured origin, plus (on Vercel previews) the per-deployment URL alongside the branch URL. */
+function trustedOrigins(baseURL: string): string[] {
+  const origins = new Set([new URL(baseURL).origin]);
+  if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL) origins.add(`https://${process.env.VERCEL_URL}`);
+  return [...origins];
 }
 
 function create() {
@@ -35,7 +48,7 @@ function create() {
     secret: resolveSecret(),
     baseURL,
     // CSRF/origin checks: only the configured site origin may call the auth API from a browser.
-    trustedOrigins: baseURL ? [new URL(baseURL).origin] : undefined,
+    trustedOrigins: baseURL ? trustedOrigins(baseURL) : undefined,
     advanced: {
       useSecureCookies: isProd,
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax", secure: isProd },

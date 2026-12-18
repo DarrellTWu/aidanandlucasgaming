@@ -29,7 +29,7 @@ import {
   type SportEvent,
   type SurvivorState,
 } from "@alg/core";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { events, groupMembers, markets, poolEntries, poolPicks, pools, selections, user } from "../schema";
 import { getSelectionsWithContext, type EventRow } from "./events";
@@ -651,15 +651,20 @@ function survivorRanks(state: SurvivorState): Map<string, { rank: number; score:
   return out;
 }
 
-async function finalizePool(db: Db, pool: Pool, results: Map<string, { rank: number; score: number; won: boolean }>, now: Date) {
-  await db.transaction(async (tx) => {
+/** Writes final standings and marks the pool final. Idempotent: returns false if it was already final/cancelled. */
+async function finalizePool(db: Db, pool: Pool, results: Map<string, { rank: number; score: number; won: boolean }>, now: Date): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    // Row lock: a concurrent finalizer waits here, then sees 'final' and leaves the standings alone.
+    const [locked] = await tx.select({ status: pools.status }).from(pools).where(eq(pools.id, pool.id)).for("update");
+    if (!locked || locked.status === "final" || locked.status === "cancelled") return false;
     for (const [userId, r] of results) {
       await tx
         .update(poolEntries)
         .set({ finalRank: r.rank, finalScore: r.score, won: r.won })
         .where(and(eq(poolEntries.poolId, pool.id), eq(poolEntries.userId, userId)));
     }
-    await tx.update(pools).set({ status: "final", finalizedAt: now }).where(and(eq(pools.id, pool.id), ne(pools.status, "final")));
+    await tx.update(pools).set({ status: "final", finalizedAt: now }).where(eq(pools.id, pool.id));
+    return true;
   });
 }
 
@@ -689,7 +694,7 @@ export async function tickPoolsDetailed(db: Db, now: Date): Promise<PoolTickDeta
   const active = await db.select().from(pools).where(inArray(pools.status, ["open", "live"]));
   for (const pool of active) {
     const clock = poolStatusAt(pool.status, pool.startsAt, now);
-    if (clock !== pool.status) await db.update(pools).set({ status: clock }).where(eq(pools.id, pool.id));
+    if (clock !== pool.status) await db.update(pools).set({ status: clock }).where(and(eq(pools.id, pool.id), eq(pools.status, pool.status)));
     if (clock !== "live") continue;
     const { rounds, entrants, pickRows, eventsById } = await loadPoolData(db, pool);
     const ids = entrants.map((e) => e.userId);
@@ -709,12 +714,12 @@ export async function tickPoolsDetailed(db: Db, now: Date): Promise<PoolTickDeta
       }
       if (state.finished) {
         const ranks = survivorRanks(state);
-        await finalizePool(db, pool, ranks, now);
-        detail.finalized++;
-        detail.finals.push({ poolId: pool.id, poolName: pool.name, results: [...ranks].map(([userId, r]) => ({ userId, rank: r.rank, won: r.won })) });
+        if (await finalizePool(db, pool, ranks, now)) {
+          detail.finalized++;
+          detail.finals.push({ poolId: pool.id, poolName: pool.name, results: [...ranks].map(([userId, r]) => ({ userId, rank: r.rank, won: r.won })) });
+        }
       } else if (ended && allDecided && ids.length === 0) {
-        await finalizePool(db, pool, new Map(), now);
-        detail.finalized++;
+        if (await finalizePool(db, pool, new Map(), now)) detail.finalized++;
       }
       continue;
     }
@@ -725,9 +730,10 @@ export async function tickPoolsDetailed(db: Db, now: Date): Promise<PoolTickDeta
         ? computePickemStandings({ entrants: ids, picks, eventsById, confidence: !!pool.options.confidence }).overall
         : computePropStandings({ entrants: ids, picks, eventsById, now }).overall;
     const results = new Map(rows.map((r) => [r.userId, { rank: r.rank, score: r.score, won: r.rank === 1 && r.score > 0 }]));
-    await finalizePool(db, pool, results, now);
-    detail.finalized++;
-    detail.finals.push({ poolId: pool.id, poolName: pool.name, results: [...results].map(([userId, r]) => ({ userId, rank: r.rank, won: r.won })) });
+    if (await finalizePool(db, pool, results, now)) {
+      detail.finalized++;
+      detail.finals.push({ poolId: pool.id, poolName: pool.name, results: [...results].map(([userId, r]) => ({ userId, rank: r.rank, won: r.won })) });
+    }
   }
   return detail;
 }

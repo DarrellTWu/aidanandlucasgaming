@@ -1,5 +1,5 @@
 {
-  "id": "96c45419-d8f1-4ba2-b560-4efbdbeb83b7",
+  "id": "38f1fec9-bfa5-4fc0-955a-bbcd7c104711",
   "prevId": "26c6eee5-e0b2-4b6e-a2f6-4b42e99652eb",
   "version": "7",
   "dialect": "postgresql",
@@ -2387,6 +2387,43 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.job_leases": {
+      "name": "job_leases",
+      "schema": "",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "holder": {
+          "name": "holder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_sync_at": {
+          "name": "last_sync_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.league_matches": {
       "name": "league_matches",
       "schema": "",
@@ -4117,51 +4154,6 @@
           ]
         }
       },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.user_onboarding": {
-      "name": "user_onboarding",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "odds_guide_read_at": {
-          "name": "odds_guide_read_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checklist_dismissed_at": {
-          "name": "checklist_dismissed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "user_onboarding_user_id_user_id_fk": {
-          "name": "user_onboarding_user_id_user_id_fk",
-          "tableFrom": "user_onboarding",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

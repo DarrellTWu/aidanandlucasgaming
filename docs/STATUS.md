@@ -1,9 +1,18 @@
 # Status
 
-_Last updated: 2026-12-18 by the project-lead agent. For how to continue the work, read [HANDOFF.md](HANDOFF.md)._
+_Last updated: 2026-12-18 (evening) by the project-lead agent. For how to continue the work, read [HANDOFF.md](HANDOFF.md)._
 
 ## Where we are
-Everything runs **locally only; nothing is deployed.** All of it is covered by unit and PGlite integration tests (~480 tests). A committed Playwright end-to-end suite (`apps/web/e2e`, 16 tests; see HANDOFF.md section 5) covers the main flows and runs in CI.
+**Staging is live on Vercel preview deploys; production is not launched** (owner's decision on 2026-12-18: stay on preview for now). About 630 unit and PGlite integration tests plus the Playwright e2e suite (full seeded suite and a staging-safe smoke suite, see HANDOFF.md section 5) run in GitHub Actions CI on every push. The progression, notification, push and share-card work (kind-curie-upyntl) was merged with the deploy work (jolly-hopper-5i8m5k) on 2026-12-18; previews of that merged branch are the first staging builds with it.
+
+## Environments
+| | Where | State |
+|---|---|---|
+| **Staging** | Vercel **Preview** deploys of any non-`main` branch (project `aidanandlucasgaming-web`, team `dtjwnbas-projects`) | Working. The owner verified sign-up and bet placement on 2026-12-18. Behind Vercel Deployment Protection (Vercel login required). Each preview gets its own Neon database branch. Preview branches created for kind-curie-upyntl's earlier pushes may hold its old, since-replaced migrations 0009-0015 and must be deleted/reset (HANDOFF §4). |
+| **Production** | Vercel Production = branch **`main`** → `https://aidanandlucasgaming-web.vercel.app` | **Not launched.** `main` is still at `7dd349d` (before the deploy fixes), so that URL currently shows a server error (`Can't find meta/_journal.json`). Merging the work branch into `main` fixes it and makes the site **public** (protection covers previews only). |
+| Database | Neon (via Vercel's Neon integration), us-east-1, preview branching on | Migrated by the build step. |
+| Rate limits | Upstash Redis (regional, us-east-1), REST vars in Vercel for Production + Preview | Wired; not yet load-tested on staging. |
+| Cron | none yet | Pages tick lazily. Set up a pinger when production launches (HANDOFF §3). |
 
 | Area | State | Spec |
 |---|---|---|
@@ -18,22 +27,27 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 | Notifications | In-app bell and `/notifications` (bets, competitions, social, achievements; per-category toggles on `/me`); opt-in web push on top (quiet hours, daily cap, streak-at-risk; needs VAPID keys); no email yet | `game-design/social-and-progression.md` |
 | Healthy play | "Your play" summary, daily bet limit, time reminder, extend-only breaks (enforced on every entry path), "tougher day" card | ADR 0010 |
 | Onboarding | `/welcome` after sign-up, `/learn/odds` explainer, dismissible 7-quest Rookie card on the Board (XP per quest), Rookie badge | `design/onboarding-and-metagame.md`, `game-design/progression.md` |
-| Progression (phase 1) | XP ledger and levels (uncapped), Rookie quests, daily / settled-bet / duel / finish XP, avatars, frames, titles and fandom badges, Locker (`/me/locker`), Pick your teams (`/me/teams`), nav XP bar, level-up sheet and notification. Phase 2a adds play streaks, 3 daily missions and main sport (Today panel on `/me` and the Board). Polish adds the sport-board marker, profile trophy case, a 60 s progress-refresh throttle (migration 0014) and a compact mobile Board. Phase 2b adds 43 achievements (XP on unlock, rarity, showcase at `/me/achievements`), board-finish XP, XP leaderboards and award cosmetics | ADR 0011, `game-design/progression.md` |
+| Progression (phase 1) | XP ledger and levels (uncapped), Rookie quests, daily / settled-bet / duel / finish XP, avatars, frames, titles and fandom badges, Locker (`/me/locker`), Pick your teams (`/me/teams`), nav XP bar, level-up sheet and notification. Phase 2a adds play streaks, 3 daily missions and main sport (Today panel on `/me` and the Board). Polish adds the sport-board marker, profile trophy case, a 60 s progress-refresh throttle and a compact mobile Board. Phase 2b adds 43 achievements (XP on unlock, rarity, showcase at `/me/achievements`), board-finish XP, XP leaderboards and award cosmetics | ADR 0011, `game-design/progression.md` |
 | Competition | Placeholder season-prize banner, Board "Your standing" card, Leaderboards hero (podium, prize lines at 10 and 100, pinned own row) | `game-design/progression.md` section 8 |
 | Design | **Arcade League** look, 5-destination nav (Board, Play, Leaderboards, Social, Me) | `design/DECISIONS.md` |
 
 ## Known gaps (in rough priority)
-1. **Production hardening:**
-   - Rate limits are in-memory per process (`apps/web/src/server/rate-limit.ts`). They need a Redis/Upstash `RateLimiter` before running more than one instance.
-   - There is no email verification and no CAPTCHA.
-2. **Background work runs lazily.**
+1. **E2E against staging not yet run.** The full Playwright suite (`apps/web/e2e`, ~33 flows incl. bet kinds, competitions, social, progression, push, share cards) runs in CI against a seeded local build; only the smoke subset can target a deployed preview (see HANDOFF.md section 5).
+2. **Production hardening:**
+   - There is no email verification and no CAPTCHA. **This is why production is not launched yet.**
+   - No error monitoring (e.g. Sentry) yet.
+   - Shared Upstash rate limits are wired and configured on Vercel (in-memory fallback when the env vars are absent or Redis errors).
+3. **Background work runs lazily.**
    - Odds sync, settlement and contest/pool ticks run on page loads (throttled).
-   - Production needs `/api/cron/tick` hit every 1–2 minutes.
-3. **Deploy checks still to do:**
-   - Migrations are found via `process.cwd()/../../packages/db/drizzle`. Set `MIGRATIONS_DIR` if the deploy's working directory differs. Verify on the first deploy.
-   - Migrations run automatically on first DB use.
-4. **Skill board needs real odds.** With simulated odds, "Sharpness" scores cluster near 0, because the simulation has little exploitable edge (see `game-design/README.md` → design tensions).
-5. **Feature gaps:**
+   - Production needs `/api/cron/tick` hit every 1–2 minutes (planned: cron-job.org; Vercel Hobby cron is daily only).
+4. **Deploy follow-ups:**
+   - Multi-instance database safety is done and works on Neon staging: the `pnpm db:migrate` build step, the locked runtime auto-migrate fallback (`SKIP_RUNTIME_MIGRATIONS=1` on Vercel), migration SQL traced into server bundles, pooled vs direct URLs, and a cross-instance tick lease.
+   - Staging has no demo data (the seed has only run locally). Options are in HANDOFF §3.
+   - The smoke suite has not yet been run against staging. It needs a Vercel protection-bypass token, and sign-up's 5/hour/IP limit trips at the suite's ~6 sign-ups.
+   - Vercel also received unused Neon integration vars (`NEON_AUTH_*`, `NEON_AI_GATEWAY_*`, `AWS_*`, `VITE_NEON_AUTH_URL`). They are harmless but could be tidied.
+5. **Skill board needs real odds.** With simulated odds, "Sharpness" scores cluster near 0, because the simulation has little exploitable edge (see `game-design/README.md` → design tensions).
+6. **Feature gaps:**
+   - No email notifications (in-app and opt-in web push only).
    - No group chat.
    - No achievements yet for pools, brackets, leagues or the new bet kinds.
    - Live bets are singles only.
@@ -50,12 +64,11 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 - **Brand name:** "Aidan & Lucas Gaming" is a placeholder.
 
 ## Needs the owner (blocks launch, not development)
-1. **Hosted Postgres.** Recommended: Neon. Provide `DATABASE_URL`.
-2. **Hosting.** Recommended: Vercel, linked to this repo.
-   - Needs the env vars in `.env.example`.
-   - Needs a cron (or external scheduler) for `/api/cron/tick`. Vercel Hobby cron is daily only, so use Pro or an external pinger.
+Done on 2026-12-18: Neon, Vercel (Hobby), Upstash; all env vars set; build command set.
+1. **Decide when to launch production** (merge to `main`). Probably after email verification.
+2. **Cron pinger** (cron-job.org) once production is up. The production `CRON_SECRET` is in the owner's password manager.
 3. **Real odds feed.** Recommended: The Odds API, about $30–120/mo. Needs spend approval, an API key and a licensing check for displaying odds. The host must also be added to the cloud environment's network allowlist.
-4. **Shared rate-limit store.** Recommended: Upstash Redis.
-5. **Email provider** (password reset, verification). Recommended: Resend, with a verified domain.
-6. **Web push VAPID keys.** Generate a production pair once (`npx web-push generate-vapid-keys`) and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:`) on the host. Without them push stays off in production (nothing breaks). The tick should run at least hourly so the evening streak nudge and held pushes go out.
+4. **Web push VAPID keys.** Generate a pair once (`npx web-push generate-vapid-keys`) and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:`) in Vercel env for **Production and Preview**. Without them push stays off on Vercel (`NODE_ENV=production`); nothing breaks. The tick should run at least hourly so the evening streak nudge and held pushes go out.
+5. **Delete/reset stale Neon preview branches** for `claude/kind-curie-upyntl` (created by its pushes before the merge): they may carry the old migrations 0009-0015, which conflict with the collapsed `0009_job_leases` + `0010_progression_and_social` and would make that preview's `pnpm db:migrate` fail.
+6. **Email provider** (password reset, verification). Recommended: Resend, with a verified domain.
 7. **Legal review:** prizes/sweepstakes law, age gating, terms. Needed before prizes or a public launch.

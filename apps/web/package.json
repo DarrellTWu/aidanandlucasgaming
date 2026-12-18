@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "seed": "tsx scripts/seed.ts",
-    "e2e": "playwright test --trace off"
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@alg/core": "workspace:*",
@@ -19,6 +19,7 @@
     "@electric-sql/pglite": "^0.6.3",
     "@fontsource/fredoka": "^5.3.1",
     "@fontsource/nunito": "^5.3.1",
+    "@upstash/redis": "^1.41.1",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.2",
@@ -37,6 +38,7 @@
     "@types/web-push": "^3.6.4",
     "eslint": "^9",
     "eslint-config-next": "^16.5.2",
+    "redis": "^6.4.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^6.0.0",

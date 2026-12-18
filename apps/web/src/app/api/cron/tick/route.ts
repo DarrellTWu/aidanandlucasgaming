@@ -21,6 +21,7 @@ export async function GET(req: Request) {
     return new Response("Unauthorized", { status: 401 });
   }
   const db = await getReadyDb();
-  await tick(db, getProvider(), new Date());
-  return Response.json({ ok: true });
+  // ran: false means another instance held the tick lease, so this call skipped (not an error).
+  const { ran } = await tick(db, getProvider(), new Date());
+  return Response.json({ ok: true, ran });
 }

@@ -1,6 +1,8 @@
 import "server-only";
 import { headers } from "next/headers";
+import { Redis } from "@upstash/redis";
 import { createTokenBucketLimiter, type RateLimiter, type RateLimitPolicy } from "@/lib/rate-limit";
+import { limiterFromEnv } from "@/lib/rate-limit-redis";
 
 export * from "@/lib/rate-limit";
 
@@ -28,12 +30,19 @@ export const POLICIES = {
 const g = globalThis as unknown as { __algLimiter?: RateLimiter };
 
 /**
- * The process-wide limiter. In-memory token buckets are PER PROCESS: on serverless/multi-instance
- * deployments each instance counts separately, so effective limits are looser. Swap in a shared
- * implementation (Redis/Upstash) by returning it from here; see `RateLimiter` in lib/rate-limit.ts.
+ * The process-wide limiter. With Upstash Redis configured (UPSTASH_REDIS_REST_URL/TOKEN, or the
+ * KV_REST_API_URL/TOKEN names Vercel's integration injects) buckets are shared and durable across
+ * instances. Otherwise (dev/tests) they are in-memory and PER PROCESS.
+ *
+ * Fail open: if Redis errors, that call falls back to the in-memory limiter (and logs). A broken
+ * limiter store must not take the site down; the cost is looser limits while it is unreachable.
  */
 export function getLimiter(): RateLimiter {
-  return (g.__algLimiter ??= createTokenBucketLimiter());
+  return (g.__algLimiter ??= limiterFromEnv(process.env, {
+    memory: createTokenBucketLimiter(),
+    createRedis: (url, token) => new Redis({ url, token }),
+    onError: (e) => console.error("[rate-limit] Redis error, failing open to in-memory limiter:", e),
+  }));
 }
 
 /** Best-effort client IP. Only trusts proxy headers set by the platform; falls back to "unknown". */

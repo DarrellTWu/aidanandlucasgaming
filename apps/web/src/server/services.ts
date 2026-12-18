@@ -25,6 +25,7 @@ import {
   createPool,
   getContest,
   getContestEntry,
+  getJobLastSync,
   getSelectionsWithContext,
   getUserByDisplayName,
   getWalletForDay,
@@ -32,12 +33,15 @@ import {
   listOpenBetsWithLegs,
   placeBet,
   recordInviteSignup,
+  releaseJobLease,
   schema,
+  setJobLastSync,
   settleBet as dbSettleBet,
   tickBrackets,
   tickContests,
   tickLeagues,
   tickPoolsDetailed,
+  tryAcquireJobLease,
   upsertEventsWithMarkets,
   type Db,
   type EventRow,
@@ -499,63 +503,89 @@ export async function ensureSystemPools(db: Db, now: Date): Promise<number> {
 // Tick
 // ---------------------------------------------------------------------------
 
-const lastSync = new WeakMap<object, number>();
-const inFlight = new WeakMap<object, Promise<void>>();
+/** How long one instance may hold the tick lease before others may take over (it is released on finish). */
+export const TICK_LEASE_MS = 3 * 60 * 1000;
+const TICK_JOB = "tick";
+
+export interface TickResult {
+  /** false when another instance (or process sharing the database) was already ticking, so this call skipped. */
+  ran: boolean;
+}
+
+const inFlight = new WeakMap<object, Promise<TickResult>>();
 
 /**
- * Sync odds (if the last sync is older than 2 minutes), settle open bets, create flagship
- * tournaments, then advance contests (expire duels, go live, finalize), then brackets and leagues (advance winners, create match duels), then create system pools,
- * grade pool picks and finalize pools.
- * Concurrent callers share one in-flight run (in-process lock).
+ * Sync odds (if the last sync by any instance is older than 2 minutes), settle open bets, create flagship
+ * tournaments, then advance contests (expire duels, go live, finalize), then brackets and leagues (advance
+ * winners, create match duels), then create system pools, grade pool picks and finalize pools; then the
+ * progression/notification follow-ups (board-finish XP + achievements, recap notices, pruning, streak-at-risk
+ * pushes, quiet-hours push flush).
+ *
+ * Concurrency: callers in one process share one in-flight run, and across instances a database lease
+ * (`job_leases`, TICK_LEASE_MS) lets one run at a time while the others skip (`ran: false`). The lease is
+ * a load guard, not the safety net: every step is idempotent on its own (conditional updates, row locks,
+ * unique keys), so an overlap after a lease expires mid-run cannot double-pay or double-create.
  */
-export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
+export function tick(db: Db, provider: OddsProvider, now: Date): Promise<TickResult> {
   const running = inFlight.get(db);
   if (running) return running;
-  const run = (async () => {
-    const last = lastSync.get(db);
-    if (last === undefined || Math.abs(now.getTime() - last) >= SYNC_STALE_MS) {
-      await syncOdds(db, provider, now);
-      lastSync.set(db, now.getTime());
-    }
-    await syncFutures(db, provider, now);
-    await settleOpenBets(db, provider, now);
-    await settleFutures(db, provider, now);
-    await ensureSystemTournaments(db, now);
-    const ticked = await tickContests(db, now);
-    for (const id of ticked.finalizedIds) {
-      try {
-        await recordContestOutcomes(db, id, now);
-      } catch (e) {
-        console.error("[tick] contest follow-ups failed", e);
-      }
-    }
-    // Bracket rounds and league weeks build on finalized duels, so they run right after contests.
+  const run = (async (): Promise<TickResult> => {
+    const holder = crypto.randomUUID();
+    if (!(await tryAcquireJobLease(db, TICK_JOB, holder, TICK_LEASE_MS))) return { ran: false };
     try {
-      const brackets = await tickBrackets(db, now);
-      await notifyBracketTick(db, brackets, now);
-      for (const f of brackets.finalized) await recordBracketChampion(db, f.bracketId, f.championUserId, now);
-      const leagues = await tickLeagues(db, now);
-      for (const f of leagues.finalized) await recordLeagueChampion(db, f.leagueId, f.championUserId, now);
-    } catch (e) {
-      console.error("[tick] brackets/leagues failed", e);
+      await tickSteps(db, provider, now);
+    } finally {
+      await releaseJobLease(db, TICK_JOB, holder).catch((e) => console.error("[tick] lease release failed", e));
     }
-    await ensureSystemPools(db, now);
-    await refreshStartedEvents(db, provider, now);
-    const poolDetail = await tickPoolsDetailed(db, now);
-    await notifyPoolTick(db, poolDetail, now);
-    await awardPoolFinals(db, poolDetail, now);
-    try {
-      for (const userId of await awardBoardFinishes(db, now)) await grantAchievementsFor(db, userId, now);
-    } catch (e) {
-      console.error("[tick] board finishes failed", e);
-    }
-    await notifyRecapsReady(db, now);
-    await pruneOldNotifications(db, now);
-    await sendStreakAtRiskPushes(db, now);
-    await flushPendingPushes(db, now);
+    return { ran: true };
   })().finally(() => inFlight.delete(db));
   inFlight.set(db, run);
   return run;
+}
+
+async function tickSteps(db: Db, provider: OddsProvider, now: Date): Promise<void> {
+  const last = await getJobLastSync(db, TICK_JOB);
+  if (last === null || Math.abs(now.getTime() - last.getTime()) >= SYNC_STALE_MS) {
+    await syncOdds(db, provider, now);
+    await setJobLastSync(db, TICK_JOB, now);
+  }
+  await syncFutures(db, provider, now);
+  await settleOpenBets(db, provider, now);
+  await settleFutures(db, provider, now);
+  await ensureSystemTournaments(db, now);
+  const ticked = await tickContests(db, now);
+  for (const id of ticked.finalizedIds) {
+    try {
+      await recordContestOutcomes(db, id, now);
+    } catch (e) {
+      console.error("[tick] contest follow-ups failed", e);
+    }
+  }
+  // Bracket rounds and league weeks build on finalized duels, so they run right after contests.
+  try {
+    const brackets = await tickBrackets(db, now);
+    await notifyBracketTick(db, brackets, now);
+    for (const f of brackets.finalized) await recordBracketChampion(db, f.bracketId, f.championUserId, now);
+    const leagues = await tickLeagues(db, now);
+    for (const f of leagues.finalized) await recordLeagueChampion(db, f.leagueId, f.championUserId, now);
+  } catch (e) {
+    console.error("[tick] brackets/leagues failed", e);
+  }
+  await ensureSystemPools(db, now);
+  await refreshStartedEvents(db, provider, now);
+  const poolDetail = await tickPoolsDetailed(db, now);
+  await notifyPoolTick(db, poolDetail, now);
+  await awardPoolFinals(db, poolDetail, now);
+  // Progression and notification follow-ups (kind-curie): idempotent via dedupe keys, so a lease overlap is harmless.
+  try {
+    for (const userId of await awardBoardFinishes(db, now)) await grantAchievementsFor(db, userId, now);
+  } catch (e) {
+    console.error("[tick] board finishes failed", e);
+  }
+  await notifyRecapsReady(db, now);
+  await pruneOldNotifications(db, now);
+  await sendStreakAtRiskPushes(db, now);
+  await flushPendingPushes(db, now);
 }
 
 // ---------------------------------------------------------------------------

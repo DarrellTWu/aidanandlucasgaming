@@ -2,8 +2,7 @@
 //
 // LIMITATION: the bundled implementation keeps state in process memory. On multi-instance or
 // serverless hosting each instance has its own buckets (limits are per process and reset on
-// restart/cold start). Implement `RateLimiter` against Redis/Upstash and return it from
-// `getLimiter()` in server/rate-limit.ts for a shared, durable limit.
+// restart/cold start). With Upstash configured, server/rate-limit.ts uses rate-limit-redis.ts instead.
 
 export interface RateLimitPolicy {
   /** Namespace so different actions have independent buckets for the same key. */

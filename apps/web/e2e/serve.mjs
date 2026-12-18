@@ -15,7 +15,7 @@ const env = {
   BETTER_AUTH_SECRET: "e2e-secret-e2e-secret-e2e-secret-0123456789",
   BETTER_AUTH_URL: `http://localhost:${port}`,
   ODDS_SEED: "e2e",
-  CRON_SECRET: "",
+  CRON_SECRET: process.env.E2E_CRON_SECRET ?? "e2e-cron-secret",
   // Throwaway VAPID pair for tests only (never used to deliver anything real).
   VAPID_PUBLIC_KEY: "BBz4KzC5NdVCcDzTKOroe4xtCHJ-1BvLx0X0RoRcnT9FntWww5p7ne_1CIN1oUC2-bj63Km7IpgD2iKmPrmuf6o",
   VAPID_PRIVATE_KEY: "PA7CSdCutmghuI4OMKyihxWCr1A4oinXmig6mK0wWwI",
