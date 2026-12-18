@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { createDb, createGroup, equipCosmetic, followUser, getShowcase, grantAchievements, joinGroupByCode, listUpcomingEvents, listUserAchievements, migrate, pinAchievement, schema, setFandomPick, setLevelSeen, setMainSport, setShareOpenPicks, type Db } from "@alg/db";
+import { createDb, createGroup, equipCosmetic, followUser, getShowcase, joinGroupByCode, listUpcomingEvents, listUserAchievements, migrate, pinAchievement, schema, setFandomPick, setLevelSeen, setMainSport, setShareOpenPicks, type Db } from "@alg/db";
 import { SIM_TEAMS, SimulatedOddsProvider } from "@alg/odds";
 import { AVATARS, FRAMES, STREAK_FREEZE_EVERY, STREAK_FREEZE_MAX, TITLES, achievementById, addDaysToDayId, dayIdFor, levelForXp, seasonIdFor, tierRank } from "@alg/core";
 import { placeBetForUser, settleOpenBets, syncOdds, type SlipLegRequest } from "../src/server/services";
@@ -224,12 +224,12 @@ async function seedProgression(db: Db, now: Date) {
   }
 }
 
-/** Achievements (XP, rarity) and a profile showcase of each player's best three; the top player gets a demo diamond. */
+/** Achievements (XP, rarity) and a profile showcase of each player's best three. */
 async function seedAchievements(db: Db, now: Date) {
   const users = await db.select({ id: schema.user.id, name: schema.user.displayName }).from(schema.user).where(inArray(schema.user.displayName, DEMO_NAMES));
   for (const u of users) {
     await grantAchievementsFor(db, u.id, now);
-    if (u.name === DEMO_NAMES[0]) await grantAchievements(db, u.id, ["season_champion"], now); // demo-only: shows the pinned diamond on boards
+    // (No fake "season_champion" grant: the trophy case reads real board finishes, so a fake diamond would contradict it.)
     if ((await getShowcase(db, u.id)).length > 0) continue;
     const held = (await listUserAchievements(db, u.id)).map((a) => achievementById(a.achievementId)!).filter(Boolean);
     held.sort((a, b) => tierRank(b.tier) - tierRank(a.tier) || a.id.localeCompare(b.id));

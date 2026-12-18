@@ -95,13 +95,16 @@ export default async function ProfilePage({ params }: Props) {
       <TrophyCase trophies={p.trophies} isSelf={p.isSelf} />
 
       <section aria-labelledby="badges" className="space-y-3">
-        <h2 id="badges" className="text-xl">
-          Badges{p.isSelf ? ` (${p.achievements.filter((a) => a.earned).length} of ${p.achievements.length})` : ""}
-        </h2>
-        {p.achievements.length === 0 ? (
-          <p className="text-sm text-muted">No badges yet.</p>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="badges" className="text-xl">
+            Badges ({p.achievements.filter((a) => a.earned).length} of {p.achievements.length})
+          </h2>
+          {p.isSelf && <Link href="/me/achievements" className="text-sm font-extrabold text-accent underline">See all achievements</Link>}
+        </div>
+        {p.achievements.some((a) => a.earned) ? (
+          <BadgeGrid achievements={p.achievements.filter((a) => a.earned)} />
         ) : (
-          <BadgeGrid achievements={p.achievements} />
+          <p className="text-sm text-muted">No badges yet.</p>
         )}
       </section>
 
