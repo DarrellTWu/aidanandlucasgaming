@@ -1,9 +1,18 @@
 # Status
 
-_Last updated: 2026-12-18 by the project-lead agent. For how to continue the work, read [HANDOFF.md](HANDOFF.md)._
+_Last updated: 2026-12-18 (evening) by the project-lead agent. For how to continue the work, read [HANDOFF.md](HANDOFF.md)._
 
 ## Where we are
-Everything runs **locally only; nothing is deployed.** All of it is covered by unit and PGlite integration tests (~480 tests). Flows were checked in a browser by the agent that built them, but the committed end-to-end suite is only a smoke test so far.
+**Staging is live on Vercel preview deploys; production is not launched** (owner's decision on 2026-12-18: stay on preview for now). About 600 unit and PGlite integration tests plus an 8-flow Playwright smoke suite run in GitHub Actions CI on every push.
+
+## Environments
+| | Where | State |
+|---|---|---|
+| **Staging** | Vercel **Preview** deploys of any non-`main` branch (project `aidanandlucasgaming-web`, team `dtjwnbas-projects`) | Working. The owner verified sign-up and bet placement on 2026-12-18. Behind Vercel Deployment Protection (Vercel login required). Each preview gets its own Neon database branch. |
+| **Production** | Vercel Production = branch **`main`** → `https://aidanandlucasgaming-web.vercel.app` | **Not launched.** `main` is still at `7dd349d` (before the deploy fixes), so that URL currently shows a server error (`Can't find meta/_journal.json`). Merging the work branch into `main` fixes it and makes the site **public** (protection covers previews only). |
+| Database | Neon (via Vercel's Neon integration), us-east-1, preview branching on | Migrated by the build step. |
+| Rate limits | Upstash Redis (regional, us-east-1), REST vars in Vercel for Production + Preview | Wired; not yet load-tested on staging. |
+| Cron | none yet | Pages tick lazily. Set up a pinger when production launches (HANDOFF §3). |
 
 | Area | State | Spec |
 |---|---|---|
@@ -20,13 +29,17 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 ## Known gaps (in rough priority)
 1. **Only a smoke e2e suite.** `apps/web/e2e` covers 8 core flows (sign-up, sign-in/out, single bet, parlay, leaderboards, break refusal, mobile nav, cron tick) and runs in CI; the broader flows (same-game parlay, teaser, round robin, futures, duels, pools, groups, tail) are still untested end to end (see HANDOFF.md section 5).
 2. **Production hardening:**
-   - Rate limits fall back to in-memory per process (`apps/web/src/server/rate-limit.ts`) unless you set `UPSTASH_REDIS_REST_URL`/`_TOKEN` (or Vercel `KV_REST_API_*`) to use the shared Upstash limiter (`lib/rate-limit-redis.ts`); required before running more than one instance.
-   - There is no email verification and no CAPTCHA.
+   - There is no email verification and no CAPTCHA. **This is why production is not launched yet.**
+   - No error monitoring (e.g. Sentry) yet.
+   - Shared Upstash rate limits are wired and configured on Vercel (in-memory fallback when the env vars are absent or Redis errors).
 3. **Background work runs lazily.**
    - Odds sync, settlement and contest/pool ticks run on page loads (throttled).
-   - Production needs `/api/cron/tick` hit every 1–2 minutes.
-4. **Deploy checks still to do:**
-   - Multi-instance database safety is done: `pnpm db:migrate` deploy step, locked runtime auto-migrate fallback (`SKIP_RUNTIME_MIGRATIONS=1` turns it off), migration SQL traced into server bundles, pooled vs direct URLs, and a cross-instance tick lease. It was checked against a local Postgres 16, not yet against Neon or PgBouncer. Verify on the first deploy (see HANDOFF.md section 3).
+   - Production needs `/api/cron/tick` hit every 1–2 minutes (planned: cron-job.org; Vercel Hobby cron is daily only).
+4. **Deploy follow-ups:**
+   - Multi-instance database safety is done and works on Neon staging: the `pnpm db:migrate` build step, the locked runtime auto-migrate fallback (`SKIP_RUNTIME_MIGRATIONS=1` on Vercel), migration SQL traced into server bundles, pooled vs direct URLs, and a cross-instance tick lease.
+   - Staging has no demo data (the seed has only run locally). Options are in HANDOFF §3.
+   - The smoke suite has not yet been run against staging. It needs a Vercel protection-bypass token, and sign-up's 5/hour/IP limit trips at the suite's ~6 sign-ups.
+   - Vercel also received unused Neon integration vars (`NEON_AUTH_*`, `NEON_AI_GATEWAY_*`, `AWS_*`, `VITE_NEON_AUTH_URL`). They are harmless but could be tidied.
 5. **Skill board needs real odds.** With simulated odds, "Sharpness" scores cluster near 0, because the simulation has little exploitable edge (see `game-design/README.md` → design tensions).
 6. **Feature gaps:**
    - No notifications of any kind (challenges, settlements).
@@ -46,11 +59,9 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 - **Brand name:** "Aidan & Lucas Gaming" is a placeholder.
 
 ## Needs the owner (blocks launch, not development)
-1. **Hosted Postgres.** Recommended: Neon. Provide `DATABASE_URL`.
-2. **Hosting.** Recommended: Vercel, linked to this repo.
-   - Needs the env vars in `.env.example`.
-   - Needs a cron (or external scheduler) for `/api/cron/tick`. Vercel Hobby cron is daily only, so use Pro or an external pinger.
+Done on 2026-12-18: Neon, Vercel (Hobby), Upstash; all env vars set; build command set.
+1. **Decide when to launch production** (merge to `main`). Probably after email verification.
+2. **Cron pinger** (cron-job.org) once production is up. The production `CRON_SECRET` is in the owner's password manager.
 3. **Real odds feed.** Recommended: The Odds API, about $30–120/mo. Needs spend approval, an API key and a licensing check for displaying odds. The host must also be added to the cloud environment's network allowlist.
-4. **Shared rate-limit store.** Upstash Redis; code done, just needs the env vars (see `.env.example`).
-5. **Email provider** (password reset, verification). Recommended: Resend, with a verified domain.
-6. **Legal review:** prizes/sweepstakes law, age gating, terms. Needed before prizes or a public launch.
+4. **Email provider** (password reset, verification). Recommended: Resend, with a verified domain.
+5. **Legal review:** prizes/sweepstakes law, age gating, terms. Needed before prizes or a public launch.

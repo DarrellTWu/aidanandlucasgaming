@@ -9,7 +9,7 @@ packages/core   pure domain logic: odds math, slips, grading, seasons, leaderboa
                 contests, pools, brackets, leagues, social, achievements, health.
                 tuning.ts = most tunable numbers (see game-design/tuning.md)
 packages/odds   OddsProvider interface + deterministic SimulatedOddsProvider
-packages/db     Drizzle schema, migrations (drizzle/0000..0008), repositories, PGlite tests
+packages/db     Drizzle schema, migrations (drizzle/0000..0009), repositories, PGlite tests
 apps/web        Next.js 16 app: pages (src/app), server services (src/server),
                 data shaping (src/lib), Arcade UI primitives (src/components/ui),
                 nav source of truth (src/lib/nav.ts), seed script (scripts/seed.ts)
@@ -33,7 +33,38 @@ pnpm dev                    # http://localhost:3000, sign in sharpshooter22@seed
 
 To reset the local DB, delete `apps/web/.data/`.
 
-## 3. Deploying (the owner's next focus)
+## 3. Deploying
+
+### Current deployment (set up 2026-12-18)
+- **Vercel** project `aidanandlucasgaming-web` (Hobby, team `dtjwnbas-projects`), linked to this GitHub repo.
+  - Root Directory `apps/web`, Node 22.x, framework Next.js.
+  - **Build Command override:** `pnpm --filter @alg/db db:migrate && next build`.
+  - **Production branch = `main`.** Every other branch builds a protected **Preview**, and previews are our staging.
+  - Note: GitHub's *default* branch is still `claude/epic-bell-xbyf4p`, which matches `main`'s commit. Consider making `main` the default.
+- **Neon** comes from Vercel's Storage integration (us-east-1), with **preview branching on**, so each preview deploy gets its own database branch. Production uses the Neon `main` branch. Only Postgres was enabled; the extra `NEON_AUTH_*`/AI-gateway/`AWS_*` vars it injected are unused.
+- **Upstash Redis:** regional, us-east-1, one database shared by all environments. Keys are prefixed `alg-${VERCEL_ENV}`.
+- **Env vars on Vercel** (Production + Preview unless noted):
+  - `BETTER_AUTH_SECRET` and `CRON_SECRET`: different values per environment. The owner keeps the CRON_SECRETs in a password manager; BETTER_AUTH_SECRET can be regenerated (it only signs sessions).
+  - `BETTER_AUTH_URL`: Production only, `https://aidanandlucasgaming-web.vercel.app`. Previews derive it from `VERCEL_BRANCH_URL`/`VERCEL_URL` (`apps/web/src/server/auth.ts`).
+  - Also: `ODDS_SEED=alpha`, `SKIP_RUNTIME_MIGRATIONS=1`, `UPSTASH_REDIS_REST_URL/_TOKEN`, and `DATABASE_URL` + `DATABASE_URL_UNPOOLED` (set by Neon).
+- **Vercel gotchas learned:**
+  - The env-var list has an environment filter that defaults to one environment, which makes Preview vars look missing.
+  - Write-only "Secret" vars and the Development environment don't mix; leave Development unticked.
+  - A **Redeploy** of a production deployment rebuilds the same old commit. To get a preview of new code, push to the branch.
+- **Agents can't reach Neon/Upstash/Vercel from the cloud sandbox** (network allowlist). To see deploy state without the owner, check `gh api repos/DarrellTWu/aidanandlucasgaming/commits/<sha>/statuses` (Vercel posts a status with the deployment link). Ask the owner for build/runtime log excerpts, never secrets.
+
+### Launching production (not done; owner's call)
+1. Open a PR from the work branch into `main`. CI runs on it; the owner merges.
+2. Vercel deploys production; the build migrates the Neon `main` branch.
+3. Owner sets up cron-job.org: `GET https://aidanandlucasgaming-web.vercel.app/api/cron/tick` every 2 min, header `Authorization: Bearer <Production CRON_SECRET>`.
+4. Smoke-test production by hand (sign-up, bet). Never seed production.
+- The production URL is **public** once deployed: Deployment Protection covers previews only. The owner chose to wait (2026-12-18), likely until email verification exists.
+
+### Staging data and staging smoke tests (open)
+- Staging has no demo data. To seed it, either add a guarded seed path that refuses when `VERCEL_ENV=production`, or have the owner run `pnpm --filter web seed` locally with `DATABASE_URL` set to the preview branch's direct URL.
+- To run the e2e suite against a preview: create a **Protection Bypass for Automation** secret in Vercel and send it as the `x-vercel-protection-bypass` header (playwright `extraHTTPHeaders`). Also handle the 5/hour/IP sign-up limit, either with a pre-created test account or a preview-only limit override. Credentials reach an agent only through the environment's secret store (`request_credential`), never chat.
+
+### Reference
 
 1. **Postgres (Neon):** create a database. Never use `pglite:` in production; it is single-process and the disk is ephemeral.
    - **Two URLs.** `DATABASE_URL` = the **pooled** URL (host contains `-pooler`; PgBouncer in transaction mode). The app sees `-pooler` and turns prepared statements off (override with `DB_PREPARE=0/1`). `DATABASE_URL_UNPOOLED` = the **direct** URL, used for migrations. Neon's Vercel integration sets both. Another host works too: use its pooled URL for `DATABASE_URL` and its direct URL for `DATABASE_URL_UNPOOLED` (or `MIGRATIONS_DATABASE_URL`).
@@ -77,6 +108,13 @@ After the first deploy, run the seed only against a **staging** DB, never produc
   - Pages there: three original directions A, B, C; Competitions; Navigation & new screens; "Arcade — app screens" (includes the **token sheet**, `AR-tokens`); "Arcade — advanced bets".
   - The owner comments on the canvas. Check `read_comments` at the start of each loop.
   - Implementation tokens live in `apps/web/src/app/globals.css`. Record decisions in `docs/design/DECISIONS.md`.
+- **2026-12-18 loop (lead + 3 agents in worktrees):**
+  - Sonnet: CI + smoke e2e, Upstash limiter.
+  - Top tier, kept for concurrency and money-correctness: deploy hardening and the tick/settlement concurrency audit.
+  - The lead merged everything, re-ran all checks, and fixed the lockfile and doc conflicts.
+  - **Token economy (owner's instruction):** use Sonnet/Haiku for build and mechanical work, and reserve the top model for correctness-critical review and coordination.
+  - Merge practice: on `pnpm-lock.yaml` conflicts, take one side and re-run `pnpm install`, then verify `--frozen-lockfile`. After merging, always run test, typecheck, lint and e2e on the combined tree.
+  - Pitfall seen: a `(cmd && cmd) | tail` pipeline hides failures. Check exit codes.
 - **Cost:** mid-tier models handled nearly all build work. The 5-hour usage limit interrupted agents twice. Interrupted agents keep their worktree and can be resumed by message, but the container is ephemeral: anything not committed and pushed is lost when the session ends.
 
 ## End-to-end tests
@@ -90,15 +128,14 @@ Smoke suite in `apps/web/e2e` (Playwright, Chromium). Flows: sign-up with 18+ at
 
 ## 5. Next-loop backlog (suggested order)
 
-1. **Broaden the e2e suite** (smoke suite exists, see "End-to-end tests"; `apps/web/e2e`, `@playwright/test`, Chromium at `/opt/pw-browsers/chromium`; never `playwright install`).
-   - Setup: a fresh temp PGlite, then seed, then `next build && next start`.
-   - Flows: sign-up; single + parlay; same-game parlay; teaser; round robin; futures; Close bet; duel accept with hidden picks; tournament join; survivor and pick'em picks; group invite; tail; leaderboard params; break refusal; mobile nav.
-   - Add `pnpm --filter web e2e` and a GitHub Actions CI workflow running test + typecheck + build + e2e.
-   - (An attempt started on 2026-12-16 but was cut off by a usage limit before it ran; nothing from it was merged.)
-2. **Full visual QA sweep** at 1440 and 390 of every route, plus fixing the minor UI leftovers listed in STATUS.md.
-3. **Deploy to staging** once the owner provides Neon + Vercel (section 3), then production-harden: Redis rate limits, email verification, error monitoring.
-4. **Real odds provider** behind `OddsProvider`, once a key is approved. Results ingestion for settlement; keep the simulator for tests and demos.
-5. **Notifications** (opt-in, informational only): challenge received, bet settled, pool round result.
-6. **Phase 3 business:** free tier + flat subscription (cosmetics, social, analytics; never bankroll, odds or rank), prize program for leaders (after legal review).
-7. **Brand exploration:** replace the placeholder name.
-8. Remaining features from `docs/FEATURES.md`: group chat (needs moderation), more achievements (pools, brackets, leagues, new bet kinds), calibration track records on profiles.
+1. **Email verification + password reset (Resend).** The owner must provide a domain and a Resend key. This is the main blocker for launching production. Consider a CAPTCHA (e.g. Cloudflare Turnstile) on sign-up at the same time.
+2. **Error monitoring** (e.g. Sentry), so staging and production errors are visible without screenshots from the owner.
+3. **Staging tooling:** a guarded staging seed, plus running the smoke suite against previews (bypass token, sign-up limit). See section 3, "Staging data and staging smoke tests".
+4. **Broaden the e2e suite** beyond the 8 smoke flows (see "End-to-end tests"): same-game parlay, teaser, round robin, futures, Close bet, duel accept with hidden picks, tournament join, survivor and pick'em picks, group invite, tail. Use Sonnet; keep tests creating their own users.
+5. **Full visual QA sweep** at 1440 and 390 of every route, plus fixing the minor UI leftovers listed in STATUS.md (good Haiku/Sonnet work).
+6. **Launch production** when the owner says so (section 3, "Launching production").
+7. **Real odds provider** behind `OddsProvider`, once a key is approved. Results ingestion for settlement; keep the simulator for tests and demos.
+8. **Notifications** (opt-in, informational only): challenge received, bet settled, pool round result.
+9. **Phase 3 business:** free tier + flat subscription (cosmetics, social, analytics; never bankroll, odds or rank), prize program for leaders (after legal review). Subscriptions mean moving off Vercel Hobby (non-commercial) to Pro.
+10. **Brand exploration:** replace the placeholder name. This also unblocks a domain for Resend.
+11. Remaining features from `docs/FEATURES.md`: group chat (needs moderation), more achievements (pools, brackets, leagues, new bet kinds), calibration track records on profiles.
