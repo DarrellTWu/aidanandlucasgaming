@@ -74,11 +74,14 @@ After the first deploy, run the seed only against a **staging** DB, never produc
 
 ## 5. Next-loop backlog (suggested order)
 
-1. **Committed e2e suite** (`apps/web/e2e`, `@playwright/test`, Chromium at `/opt/pw-browsers/chromium`; never `playwright install`).
-   - Setup: a fresh temp PGlite, then seed, then `next build && next start`.
-   - Flows: sign-up; single + parlay; same-game parlay; teaser; round robin; futures; Close bet; duel accept with hidden picks; tournament join; survivor and pick'em picks; group invite; tail; leaderboard params; break refusal; mobile nav.
-   - Add `pnpm --filter web e2e` and a GitHub Actions CI workflow running test + typecheck + build + e2e.
-   - (An attempt started on 2026-12-16 but was cut off by a usage limit before it ran; nothing from it was merged.)
+1. ~~**Committed e2e suite**~~ **Done (2026-12-18).** `apps/web/e2e`, `@playwright/test`, 16 tests, about 45 s once built.
+   - Run: `pnpm --filter web e2e` (add `E2E_REUSE_BUILD=1` to reuse an existing `.next` build; `E2E_PORT` changes the port, default 3100).
+   - Setup is `e2e/serve.mjs` (Playwright's `webServer`): fresh temp PGlite dir, `scripts/seed.ts`, `next build` (unless reusing), `next start`. The temp dir is deleted on exit.
+   - Browser: uses `/opt/pw-browsers/chromium` when that path exists (set `E2E_CHROMIUM_PATH` to override); otherwise Playwright's own browser (CI runs `playwright install`). Never run `playwright install` in the cloud sandbox.
+   - Covered: sign-up with 18+ attestation and sign-in; single, parlay, same-game parlay, teaser and round robin; Close bet; leaderboard metric/period/scope links; group create plus invite-link join (second browser context); duel challenge, accept and hidden picks; tournament join and contest bet; pick'em join and picks; tail; break refusing bets; mobile bottom bar at 390px.
+   - Each test uses its own seeded demo player (so tests do not interfere) and a per-player `x-forwarded-for`, so the per-IP sign-in limits are not hit. Specs must not depend on seed randomness (the seed uses `randomInt`); pick games by position on the board, not by team name.
+   - CI: `.github/workflows/ci.yml` runs install, test, typecheck, lint, build, then e2e (with `playwright install --with-deps chromium`).
+   - Not yet covered: futures, survivor pick (the seeded survivor pool is already under way, so it cannot be joined), group invite for brackets and leagues, live bets.
 2. **Full visual QA sweep** at 1440 and 390 of every route, plus fixing the minor UI leftovers listed in STATUS.md.
 3. **Deploy to staging** once the owner provides Neon + Vercel (section 3), then production-harden: Redis rate limits, email verification, error monitoring.
 4. **Real odds provider** behind `OddsProvider`, once a key is approved. Results ingestion for settlement; keep the simulator for tests and demos.

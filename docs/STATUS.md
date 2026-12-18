@@ -3,7 +3,7 @@
 _Last updated: 2026-12-18 by the project-lead agent. For how to continue the work, read [HANDOFF.md](HANDOFF.md)._
 
 ## Where we are
-Everything runs **locally only; nothing is deployed.** All of it is covered by unit and PGlite integration tests (~480 tests). Flows were checked in a browser by the agent that built them, but there is **no committed end-to-end suite** yet.
+Everything runs **locally only; nothing is deployed.** All of it is covered by unit and PGlite integration tests (~480 tests). A committed Playwright end-to-end suite (`apps/web/e2e`, 16 tests; see HANDOFF.md section 5) covers the main flows and runs in CI.
 
 | Area | State | Spec |
 |---|---|---|
@@ -18,7 +18,7 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 | Design | **Arcade League** look, 5-destination nav (Board, Play, Leaderboards, Social, Me) | `design/DECISIONS.md` |
 
 ## Known gaps (in rough priority)
-1. **No committed e2e suite.** First task for the next loop (see HANDOFF.md).
+1. **e2e coverage gaps.** The suite does not yet cover futures, survivor picks (the seeded survivor pool is under way, so it cannot be joined), brackets, leagues or live bets.
 2. **Production hardening:**
    - Rate limits are in-memory per process (`apps/web/src/server/rate-limit.ts`). They need a Redis/Upstash `RateLimiter` before running more than one instance.
    - There is no email verification and no CAPTCHA.
