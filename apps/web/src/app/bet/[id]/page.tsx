@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { BetCard } from "@/components/bet-card";
 import { WinMoment } from "@/components/win-moment";
 import { getSharedBet } from "@/lib/data";
+import { shareMetadata } from "@/lib/share-data";
 import { statusLabel } from "@/lib/bet-status";
 import type { BetView } from "@/lib/types";
 
@@ -37,12 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const shared = await getSharedBet(id);
   if (!shared) return { title: "Bet", robots: { index: false } };
   const { title, description } = summary(shared.bettorName, shared.bet);
-  return {
-    title,
-    description,
-    openGraph: { title, description, type: "website", siteName: "Aidan & Lucas Gaming" },
-    twitter: { card: "summary", title, description },
-  };
+  return shareMetadata({ title, description, ogPath: `/og/bet/${shared.bet.id}`, path: `/bet/${shared.bet.id}`, noindex: shared.bet.status === "open" });
 }
 
 export default async function BetPage({ params }: Props) {

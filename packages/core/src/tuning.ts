@@ -287,6 +287,8 @@ export const XP_SETTLED_BET_WON_BONUS = 5;
 /** Daily missions: slots held at once, XP per completion, free rerolls per New York day. */
 export const MISSION_SLOTS = 3;
 export const XP_MISSION = 100;
+/** XP to the referrer when a player they brought in (share link or group invite) completes the Rookie quests. Recognition-level reward: XP only, never coins. */
+export const XP_REFERRAL = 100;
 export const MISSION_REROLLS_PER_DAY = 1;
 /** Sport-specific missions: chance their sport is the player's main (else a random league), and their extra draw weight when a main is set. */
 export const MISSION_MAIN_LEAGUE_PROB = 0.7;

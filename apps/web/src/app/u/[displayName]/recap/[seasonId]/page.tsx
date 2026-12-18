@@ -7,6 +7,7 @@ import { Card, Chip } from "@/components/ui";
 import { profitText } from "@/components/leaderboard-table";
 import { ShareButton } from "@/components/share-button";
 import { getRecap } from "@/lib/data";
+import { shareMetadata } from "@/lib/share-data";
 import type { RecapView } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -35,12 +36,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const recap = await getRecap(decodeURIComponent(displayName), seasonId);
   if (!recap) return { title: "Season recap", robots: { index: false } };
   const { title, description } = summary(recap);
-  return {
-    title,
-    description,
-    openGraph: { title, description, type: "website", siteName: "Aidan & Lucas Gaming" },
-    twitter: { card: "summary", title, description },
-  };
+  const enc = encodeURIComponent(recap.displayName);
+  return shareMetadata({ title, description, ogPath: `/og/recap/${enc}/${recap.seasonId}`, path: `/u/${enc}/recap/${recap.seasonId}` });
 }
 
 export default async function RecapPage({ params }: Props) {
@@ -92,7 +89,7 @@ export default async function RecapPage({ params }: Props) {
 
       <div className="flex items-center justify-between">
         <Link href={profile} className="inline-flex min-h-11 items-center text-sm font-bold text-accent underline">View profile</Link>
-        <ShareButton path={`${profile}/recap/${r.seasonId}`} title={`${r.displayName}'s ${r.seasonLabel} recap`} />
+        <ShareButton path={`${profile}/recap/${r.seasonId}`} title={`${r.displayName}'s ${r.seasonLabel} recap`} text="My season recap" label="Share my recap" variant="yellow" />
       </div>
       <p className="text-xs font-bold text-muted">Play money only. Coins have no cash value.</p>
     </div>

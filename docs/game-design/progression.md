@@ -19,6 +19,7 @@ Decision record: [ADR 0011](../adr/0011-xp-and-progression.md). **Status: draft 
 | Play streak bonus | 10 × streak day, max 70 | Per day with activity (§5) |
 | Daily mission | 100 each | Up to 3 held at once, 1 reroll a day (§6) |
 | Achievement unlocked ✅ | 50 / 100 / 250 / 500 / 1,000 by tier | Once each (§7); earlier badges backfill on the next refresh |
+| Referral ✅ | 100 to the referrer | Once per referred player (group invite or `?ref=` share link), when that player completes the Rookie quests (§3). XP only, never coins |
 | Duel win | 50 | |
 | Tournament / pool finish | top 10%: 200, winner: 500 | Per competition |
 | Weekly board finish ✅ | top 10: 300 | Per week, global weekly coin board (min 5 settled bets); paid by the tick when the week closes |

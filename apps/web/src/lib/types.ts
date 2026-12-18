@@ -442,6 +442,7 @@ export interface SlipWalletOption {
 export interface SharedBetView {
   bet: BetView;
   bettorName: string;
+  bettorId: string;
   isOwner: boolean;
   signedIn: boolean;
 }

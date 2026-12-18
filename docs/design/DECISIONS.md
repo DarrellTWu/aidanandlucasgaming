@@ -25,6 +25,7 @@ Applies to every screen: no "$" (coins only). Earlier screen-level restrictions 
 
 ## Log
 
+| 2026-12-18 | **Share cards:** `next/og` images in the Arcade look (cream dot-grid ground, purple panels, thick ink outlines, hard shadows, Fredoka + Nunito from bundled woff files in `src/assets/fonts`, OFL licences included) at `/og/bet`, `/og/profile`, `/og/achievement`, `/og/recap` (purple "Wrapped" variant) and `/og/leaderboard` (podium); layouts in `src/server/og/`, data shaping in `lib/share-cards.ts`. Reusable `ShareButton` (Web Share, copy-link fallback, toast; `yellow` variant for celebratory moments) and a public achievement page. |
 | Date | Entry |
 |---|---|
 | 2026-12-18 | **Progression polish:** Board's quest and Today cards collapse into one "Your progress" strip on mobile (always open from `sm` up); desktop bet slip column is not rendered on `/me`, `/u`, `/notifications`, `/learn`, `/welcome`; Leaderboards sport board gets a "Your main" chip, ticket marks for prize-eligible players and a "prizes to be announced" note; profile trophy case (arcade tiles by tone: gold champion, teal top 10, pink top 100, yellow wins). |

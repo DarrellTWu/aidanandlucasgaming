@@ -19,7 +19,7 @@ import {
 } from "@alg/db";
 import { SimulatedOddsProvider } from "@alg/odds";
 import { dayIdFor, seasonIdFor, type SportEvent } from "@alg/core";
-import { placeBetForUser, registerSignup, settleOpenBets, syncOdds, tick } from "./services";
+import { placeBetForUser, recordShareReferral, registerSignup, settleOpenBets, syncOdds, tick } from "./services";
 import { grantAchievementsFor, joinGroupForUser, prepareTail, recordContestOutcomes, verifyTailOrigin } from "./social-services";
 
 const NOW = new Date("2026-12-16T12:00:00Z");
@@ -283,6 +283,26 @@ describe("group join and recruiter", () => {
     await addUser("erin");
     await followUser(db, "erin", "dave");
     expect((await getFeedPage(db, "erin")).items.filter((i) => i.kind === "group_join")).toHaveLength(0);
+  });
+});
+
+describe("share-link referrals", () => {
+  const referredBy = async (id: string) => (await db.select({ r: schema.user.referredByUserId }).from(schema.user).where(eq(schema.user.id, id)))[0]!.r;
+  it("credits the named player once, ignores bad names and self, and defers to a group invite", async () => {
+    expect(await recordShareReferral(db, "bob", "alice")).toBe(true);
+    expect(await referredBy("bob")).toBe("alice");
+    expect(await recordShareReferral(db, "bob", "carol")).toBe(false); // first referral wins
+    expect(await referredBy("bob")).toBe("alice");
+    expect(await recordShareReferral(db, "carol", "carol")).toBe(false); // no self-referral
+    expect(await recordShareReferral(db, "carol", "nobody_here")).toBe(false);
+    expect(await recordShareReferral(db, "carol", "<script>")).toBe(false);
+    expect(await referredBy("carol")).toBeNull();
+    // a sign-up that came through a group invite keeps the invite's referrer
+    const g = await createGroup(db, { name: "Crew", ownerId: "alice" });
+    await addUser("dave");
+    await registerSignup(db, "dave", g.inviteCode);
+    expect(await recordShareReferral(db, "dave", "carol")).toBe(false);
+    expect(await referredBy("dave")).toBe("alice");
   });
 });
 

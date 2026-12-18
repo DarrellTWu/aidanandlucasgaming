@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ACHIEVEMENT_CATEGORIES, SHOWCASE_MAX, type AchievementCategory } from "@alg/core";
 import { toggleShowcaseAction } from "@/app/achievement-actions";
 import { AchievementIcon } from "@/components/icons";
+import { ShareButton } from "@/components/share-button";
 import { PageHeader, TierBadge } from "@/components/ui";
 import { getAchievementsPageData } from "@/lib/achievements-data";
 import { getViewer } from "@/lib/data";
@@ -22,7 +23,7 @@ const PIN_MSG: Record<string, string> = {
   already: "Already pinned.",
 };
 
-function Row({ a, cat, canPin }: { a: AchievementView; cat: string; canPin: boolean }) {
+function Row({ a, cat, canPin, name }: { a: AchievementView; cat: string; canPin: boolean; name: string }) {
   return (
     <li
       data-testid={a.earned ? "ach-earned" : "ach-locked"}
@@ -44,6 +45,13 @@ function Row({ a, cat, canPin }: { a: AchievementView; cat: string; canPin: bool
         </div>
       </div>
       {a.earned && (
+        <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+        <ShareButton
+          path={`/u/${encodeURIComponent(name)}/achievements/${a.id}`}
+          title={`${name} unlocked ${a.name}`}
+          text={a.rarity ? `${a.rarity} have this badge` : undefined}
+          label="Share"
+        />
         <form action={toggleShowcaseAction}>
           <input type="hidden" name="id" value={a.id} />
           <input type="hidden" name="cat" value={cat === "All" ? "" : cat} />
@@ -53,6 +61,7 @@ function Row({ a, cat, canPin }: { a: AchievementView; cat: string; canPin: bool
             <span className="sr-only"> {a.name}</span>
           </button>
         </form>
+        </div>
       )}
     </li>
   );
@@ -94,7 +103,7 @@ export default async function AchievementsPage({ searchParams }: { searchParams:
       </nav>
       <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {list.map((a) => (
-          <Row key={a.id} a={a} cat={cat} canPin={canPin} />
+          <Row key={a.id} a={a} cat={cat} canPin={canPin} name={viewer.displayName} />
         ))}
       </ul>
     </div>

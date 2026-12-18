@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { DAILY_ALLOWANCE, SEASON_START_BANKROLL, XP_BOARD_MONTH_FRAME_TOP, XP_BOARD_WEEK_TITLE_TOP, seasonDaysLeft } from "@alg/core";
+import { ShareButton } from "@/components/share-button";
+import { shareMetadata } from "@/lib/share-data";
+import { SEASON_PRIZE, DAILY_ALLOWANCE, SEASON_START_BANKROLL, XP_BOARD_MONTH_FRAME_TOP, XP_BOARD_WEEK_TITLE_TOP, seasonDaysLeft } from "@alg/core";
 import { formatCoins } from "@/lib/coins";
 import { getLeaderboardHub } from "@/lib/data";
 import { leaderboardHref, parseLeaderboardParams, type LbMetric, type LbPeriod, type LbScope } from "@/lib/leaderboard-params";
@@ -8,7 +10,14 @@ import type { ScoreRow } from "@/lib/types";
 import { LeaderboardTable, SkillTable, XpTable } from "@/components/leaderboard-table";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Leaderboards" };
+export async function generateMetadata() {
+  return shareMetadata({
+    title: "Leaderboards",
+    description: `${SEASON_PRIZE.headline}. Climb the season leaderboard on Aidan & Lucas Gaming. Play money only.`,
+    ogPath: "/og/leaderboard",
+    path: "/leaderboard",
+  });
+}
 
 const METRICS: { id: LbMetric; label: string }[] = [
   { id: "profit", label: "Profit" },
@@ -115,6 +124,11 @@ export default async function LeaderboardPage({
           <p className="mt-1 text-sm font-extrabold text-accent" data-testid="season-ends">
             Season ends in {daysLeft} {daysLeft === 1 ? "day" : "days"}
           </p>
+        )}
+        {prizeMode && (
+          <div className="mt-2">
+            <ShareButton path="/leaderboard" title="Season leaderboard" text="Who's winning the season? Play money only." label="Share the race" />
+          </div>
         )}
       </header>
       {prizeMode && <SeasonPrizeBanner />}

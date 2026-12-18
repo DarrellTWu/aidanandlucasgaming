@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { APIError } from "better-auth/api";
 import {
@@ -28,7 +28,8 @@ import { safeNextPath } from "@/lib/validation";
 import { POLICIES, limitByIp, limitByUser } from "@/server/rate-limit";
 import { getAuth } from "@/server/auth";
 import { getReadyDb } from "@/server/db";
-import { placeBetForUser, registerSignup, type SlipLegRequest } from "@/server/services";
+import { placeBetForUser, recordShareReferral, registerSignup, type SlipLegRequest } from "@/server/services";
+import { REF_COOKIE } from "@/lib/share-cards";
 import { joinGroupForUser } from "@/server/social-services";
 
 // ---------------------------------------------------------------------------
@@ -125,6 +126,13 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
       } catch (e) {
         console.error("[sign-up] invite", e);
       }
+    }
+    // Share-link referral (?ref= cookie): after the invite, so a group invite keeps priority. Never fails a sign-up.
+    const jar = await cookies();
+    const shareRef = jar.get(REF_COOKIE)?.value;
+    if (shareRef) {
+      await recordShareReferral(db, res.user.id, decodeURIComponent(shareRef));
+      jar.delete(REF_COOKIE);
     }
   } catch (e) {
     if (e instanceof APIError) {

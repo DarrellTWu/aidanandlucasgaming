@@ -7,7 +7,7 @@ import { achievementById, avatarById, teamCode, teamColor, teamIdFor, type Avata
 const INK = "#1b1340";
 
 /** 24x24 glyphs, drawn in ink on the avatar's colour. */
-const SHAPES: Record<AvatarShape, React.ReactNode> = {
+export const SHAPES: Record<AvatarShape, React.ReactNode> = {
   star: <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" />,
   bolt: <path d="M13.5 2L5 13.5h5.5L9.5 22 19 9.5h-5.8z" />,
   heart: <path d="M12 20.5C4.5 15 3 11.5 3 9a4.5 4.5 0 0 1 9-1.2A4.5 4.5 0 0 1 21 9c0 2.500-1.500 6-9 11.500z" />,

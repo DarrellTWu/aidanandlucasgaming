@@ -12,6 +12,8 @@ import { FandomBadge, LevelChip, MainChip, PlayerAvatar } from "@/components/pla
 import { AchievementIcon } from "@/components/icons";
 import { TierBadge } from "@/components/ui";
 import { getFlair } from "@/lib/progress-data";
+import { shareMetadata } from "@/lib/share-data";
+import { ShareButton } from "@/components/share-button";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +21,24 @@ type Props = { params: Promise<{ displayName: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { displayName } = await params;
-  return { title: `${decodeURIComponent(displayName)} (profile)` };
+  const name = decodeURIComponent(displayName);
+  const p = await getProfile(name);
+  if (!p) return { title: `${name} (profile)` };
+  const flair = (await getFlair([p.userId])).get(p.userId) ?? null;
+  const bits = [
+    flair ? `Level ${flair.level}` : null,
+    flair?.title ?? null,
+    flair?.main ? `main: ${flair.main}` : null,
+    p.rank === null ? null : `${p.seasonLabel} rank #${p.rank}`,
+    p.showcase.length > 0 ? `${p.showcase.length} showcase badge${p.showcase.length === 1 ? "" : "s"}` : null,
+  ].filter(Boolean);
+  const enc = encodeURIComponent(p.displayName);
+  return shareMetadata({
+    title: `${p.displayName} (player card)`,
+    description: `${p.displayName} on Aidan & Lucas Gaming${bits.length ? `: ${bits.join(", ")}` : ""}. Play money only.`,
+    ogPath: `/og/profile/${enc}`,
+    path: `/u/${enc}`,
+  });
 }
 
 export default async function ProfilePage({ params }: Props) {
@@ -48,6 +67,7 @@ export default async function ProfilePage({ params }: Props) {
           {p.isSelf && <p className="mt-1 text-sm text-muted">This is how other players see you. Open bets stay private unless you share them below.</p>}
           </div>
         </div>
+        <ShareButton path={`/u/${encodeURIComponent(p.displayName)}`} title={`${p.displayName} on Aidan & Lucas Gaming`} text={p.isSelf ? "Check out my player card" : `Check out ${p.displayName}'s player card`} label={p.isSelf ? "Share my card" : "Share"} variant={p.isSelf ? "yellow" : "secondary"} />
         {!p.isSelf && p.signedIn && <FollowButton userId={p.userId} displayName={p.displayName} initialFollowing={p.isFollowing} />}
         {!p.isSelf && !p.signedIn && (
           <Link href={`/sign-in?next=${encodeURIComponent(`/u/${p.displayName}`)}`} className="btn btn-secondary btn-sm">

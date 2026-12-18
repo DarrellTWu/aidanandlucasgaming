@@ -22,8 +22,9 @@ import {
   type Db,
   claimProgressRefresh,
 } from "@alg/db";
-import { QUEST_TOTAL_XP, XP_FIRST_ACTION_DAILY, XP_SETTLED_BET, XP_SETTLED_BET_DAILY_CAP, XP_SETTLED_BET_WON_BONUS, dayIdFor } from "@alg/core";
+import { XP_REFERRAL, QUEST_TOTAL_XP, XP_FIRST_ACTION_DAILY, XP_SETTLED_BET, XP_SETTLED_BET_DAILY_CAP, XP_SETTLED_BET_WON_BONUS, dayIdFor } from "@alg/core";
 import { SimulatedOddsProvider } from "@alg/odds";
+import { eq } from "drizzle-orm";
 import { placeBetForUser, syncOdds } from "./services";
 import { awardSettledBets, refreshProgress } from "./progression-services";
 import { grantAchievementsFor } from "./social-services";
@@ -144,6 +145,25 @@ describe("Rookie quests", () => {
     expect(await kinds("alice")).toContain("level_up");
     await grantAchievementsFor(db, "alice", NOW);
     expect((await listUserAchievements(db, "alice")).map((a) => a.achievementId)).toContain("rookie");
+  });
+
+  it("pays the referrer XP_REFERRAL once when the referred player completes the quests", async () => {
+    await addUser("carol");
+    await db.update(schema.user).set({ referredByUserId: "carol" }).where(eq(schema.user.id, "alice"));
+    await setMainSport(db, "alice", "NBA", NOW);
+    await markOddsGuideRead(db, "alice", NOW);
+    const evs = await upcoming();
+    await placeBetForUser(db, "alice", { stake: 100, legs: [legOf(evs[0]!)] }, NOW);
+    await placeBetForUser(db, "alice", { stake: 100, legs: [legOf(evs[1]!), legOf(evs[2]!)] }, NOW);
+    await createGroup(db, { name: "Crew", ownerId: "alice" });
+    await markLeaderboardVisited(db, "alice", NOW);
+    const c = await createContest(db, { name: "T", kind: "tournament", createdBy: "bob", visibility: "public", startsAt: new Date("2027-01-01T00:00:00Z"), endsAt: new Date("2027-01-08T00:00:00Z") });
+    await joinContest(db, c.id, "alice", NOW);
+    expect(await xpWithout(["streak", "mission", "daily_first"], "carol")).toBe(0);
+    expect(await refreshProgress(db, "alice", NOW, { force: true })).toEqual({ questsComplete: true });
+    expect(await xpWithout(["streak", "mission", "daily_first"], "carol")).toBe(XP_REFERRAL);
+    await refreshProgress(db, "alice", NOW, { force: true });
+    expect(await xpWithout(["streak", "mission", "daily_first"], "carol")).toBe(XP_REFERRAL); // once
   });
 
   it("pays the first-action bonus once per New York day", async () => {
