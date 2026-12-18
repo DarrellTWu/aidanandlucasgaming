@@ -276,9 +276,9 @@ describe("group join and recruiter", () => {
     expect((await getFeedPage(db, "bob")).items.map((i) => i.kind)).toEqual(["group_join"]);
 
     expect(await registerSignup(db, "dave", g.inviteCode)).toBe(g.id);
-    expect(await earned("alice")).toEqual(["recruiter"]);
+    expect(await earned("alice")).toEqual(["founder", "recruiter"]);
     await registerSignup(db, "dave", g.inviteCode);
-    expect(await earned("alice")).toEqual(["recruiter"]);
+    expect(await earned("alice")).toEqual(["founder", "recruiter"]);
     // non-members of the group do not see its join items
     await addUser("erin");
     await followUser(db, "erin", "dave");

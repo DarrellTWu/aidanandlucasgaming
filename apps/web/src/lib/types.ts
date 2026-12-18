@@ -1,6 +1,6 @@
 import type { PlayerFlair } from "@alg/core";
 import type { LbParams } from "./leaderboard-params";
-import type { AchievementTier, ActivityKind, Market, ReactionKind, SportEvent } from "@alg/core";
+import type { AchievementCategory, AchievementTier, ActivityKind, Market, ReactionKind, SportEvent } from "@alg/core";
 
 export interface BoardGame {
   event: SportEvent;
@@ -122,6 +122,15 @@ export interface SkillRowView {
   flair?: PlayerFlair;
 }
 
+/** A row of the XP board (progression.md section 11). */
+export interface XpRowView {
+  userId: string;
+  displayName: string;
+  xp: number;
+  rank: number;
+  flair?: PlayerFlair;
+}
+
 interface LeaderboardCommon {
   /** e.g. "December 2026", "Dec 14 \u2013 Dec 20 (Mon\u2013Sun, ET)", "2026" */
   periodLabel: string;
@@ -133,6 +142,7 @@ export type LeaderboardView = LeaderboardCommon &
   (
     | { metric: "profit"; ranked: ScoreRow[]; unranked: ScoreRow[] }
     | { metric: "skill"; ranked: SkillRowView[]; unranked: SkillRowView[] }
+    | { metric: "xp"; ranked: XpRowView[]; unranked: XpRowView[] }
   );
 
 /** What the hub page needs around the board: who is looking, which groups they can scope to. */
@@ -200,6 +210,8 @@ export interface ProfileView {
   /** Viewer follows this player (false when signed out or on your own profile) */
   isFollowing: boolean;
   achievements: AchievementView[];
+  /** Pinned achievements (up to 3), in slot order, with rarity */
+  showcase: AchievementView[];
   /** Own profile only: "Share my open picks with friends" setting */
   shareOpenPicks: boolean | null;
   /** Open picks this player shares with the viewer's groups (tail / fade offered) */
@@ -213,8 +225,19 @@ export interface AchievementView {
   name: string;
   description: string;
   tier: AchievementTier;
+  category: AchievementCategory;
+  /** How to earn it (shown on locked badges) */
+  hint: string;
+  /** Set when the badge cannot be earned yet (e.g. streaks) */
+  pending: string | null;
+  /** XP the unlock pays */
+  xp: number;
   earned: boolean;
   earnedAt: Date | null;
+  /** Share of active players holding it, e.g. "12.4% of players"; filled in where rarity is shown */
+  rarity?: string;
+  /** Pinned to the player's profile showcase */
+  pinned?: boolean;
 }
 
 export interface SharedPickView {

@@ -6,11 +6,15 @@ Source of truth: `packages/core/src/leaderboard.ts`, `packages/core/src/season.t
 
 | Param | Values | Default |
 |---|---|---|
-| `metric` (sub-tab) | `profit`, `skill` | `profit` |
-| `period` | `week` (Mon-Sun ET), `month` (the season), `year` (calendar year ET) | `month` |
+| `metric` (sub-tab) | `profit`, `skill`, `xp` | `profit` |
+| `period` | `week` (Mon-Sun ET), `month` (the season), `year` (calendar year ET); `all` (all time) for `xp` only | `month` |
 | `scope` | `all`, `NBA`, `NFL`, `following`, `group:<id>` | `all` |
 
 Invalid values fall back to the default per field. Old links still work: `period=season` means `month`, `?league=NBA|NFL` means `scope=NBA|NFL` (an explicit `scope` wins). `following` is shown (and honoured) only when signed in and lists **you plus everyone you follow**; `group:<id>` is honoured only for groups you belong to (otherwise `all`). League scope is not a player filter but narrows which bets count; following/group scopes narrow the players. Group pages show a compact top 5 (`GROUP_BOARD_PREVIEW_SIZE`) of the month's profit board and link to `/leaderboard?scope=group:<id>`.
+
+## XP board (progression.md section 11)
+
+Metric `xp` ranks players by **XP earned in the window** (`getXpBoardRows` sums `xp_entries` by `created_at`; all time = whole ledger). `year` and `all` map to each other when the metric changes (XP has all time instead of year). Scopes: all, following, group; league scope is not offered (a league scope on an XP URL falls back to all). Everyone with XP > 0 is ranked, competition ranking (1,2,2,4) via `rankXp`; ties break by user id. The page says "XP boards reward activity; coin boards decide prizes". Rewards, granted by the tick at period close: weekly top 10 get the "Grinder of the Week" title for the next week, the monthly top 3 get the Marathon frame. XP never feeds the coin boards, odds or prizes.
 
 ## Profit boards at a glance
 
@@ -76,7 +80,7 @@ Rewards being right **relative to the price**, independent of stake size, bet vo
 
 ## Season-prize UI (display only)
 
-On the default view (Profit, Month, All) the hub shows the season-prize banner, a podium for the top three at every screen size, dashed prize-line dividers after rank 10 and rank 100 (`SEASON_PRIZE_LINES`), and the viewer's row pinned at the bottom on mobile when they are below the top 10 or unranked (highlighted in place on desktop). The Board shows the same prize and a "Your standing" card from the same season board (`getSeasonStanding`): rank of ranked players, season profit, profit gap to the next line (`nextPrizeLine`), and days left. Unranked players see "Settle N more bets to get ranked." Other metric/period/scope views are unchanged. Nothing here changes ranking or pays anything.
+On the default view (Profit, Month, All) the hub shows the season-prize banner, a "Season ends in N days" line, a podium for the top three at every screen size (the desktop table starts at rank 4, so the top three are not repeated), dashed prize-line dividers after rank 10 and rank 100 (`SEASON_PRIZE_LINES`), and the viewer's row pinned at the bottom on mobile when they are below the top 10 or unranked (highlighted in place on desktop). The Board shows the same prize and a "Your standing" card from the same season board (`getSeasonStanding`): rank of ranked players, season profit, profit gap to the next line (`nextPrizeLine`), and days left. Unranked players see "Settle N more bets to get ranked." Other metric/period/scope views are unchanged. Nothing here changes ranking or pays anything.
 
 ## Eligibility and "unranked"
 

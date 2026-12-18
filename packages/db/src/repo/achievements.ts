@@ -1,9 +1,22 @@
-import { deriveQuests, emptyFacts, type AchievementFacts, type BetFact, type DuelFact, type League, type TournamentFact } from "@alg/core";
-import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import {
+  RARITY_ACTIVE_MIN_BETS,
+  SHOWCASE_MAX,
+  achievementById,
+  achievementXp,
+  deriveQuests,
+  emptyFacts,
+  levelForXp,
+  type AchievementFacts,
+  type BetFact,
+  type DuelFact,
+  type League,
+  type TournamentFact,
+} from "@alg/core";
+import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { betLegs, bets, contestEntries, contests, events, userAchievements } from "../schema";
+import { betLegs, bets, contestEntries, contests, events, userAchievements, userShowcase } from "../schema";
 import { countReferrals } from "./groups";
-import { getQuestFacts } from "./progression";
+import { awardXp, getQuestFacts, getXpTotal } from "./progression";
 
 const rowsOf = <T>(res: unknown): T[] => (Array.isArray(res) ? res : (res as { rows: T[] }).rows) as T[];
 
@@ -15,6 +28,9 @@ export interface SeasonBetLegs {
   settledAt: Date | null;
   tailMode: "tail" | "fade" | null;
   seasonId: string;
+  kind: NonNullable<BetFact["kind"]>;
+  isLive: boolean;
+  inRoundRobin: boolean;
   legs: BetFact["legs"];
 }
 
@@ -29,6 +45,9 @@ export async function listSettledSeasonBetsWithLegs(db: Db, userId: string, seas
       settledAt: bets.settledAt,
       tailMode: bets.tailMode,
       seasonId: bets.seasonId,
+      kind: bets.kind,
+      isLive: bets.isLive,
+      groupId: bets.groupId,
       legId: betLegs.id,
       league: events.league,
       marketType: betLegs.marketType,
@@ -60,6 +79,9 @@ export async function listSettledSeasonBetsWithLegs(db: Db, userId: string, seas
         settledAt: r.settledAt,
         tailMode: r.tailMode,
         seasonId: r.seasonId,
+        kind: r.kind,
+        isLive: r.isLive,
+        inRoundRobin: r.groupId !== null,
         legs: [],
       };
       byId.set(r.id, b);
@@ -83,6 +105,10 @@ export async function getAchievementFacts(db: Db, userId: string): Promise<Achie
     settledAt: b.settledAt,
     tailMode: b.tailMode,
     legs: b.legs,
+    kind: b.kind,
+    isLive: b.isLive,
+    roundRobin: b.inRoundRobin,
+    profit: b.status === "won" ? (b.payout ?? 0) - b.stake : null,
   }));
 
   const duels = rowsOf<{ winner: string | null; own: number | null; opp: number | null }>(
@@ -126,6 +152,38 @@ export async function getAchievementFacts(db: Db, userId: string): Promise<Achie
   facts.maxTailers = tail?.n ?? 0;
   facts.referrals = await countReferrals(db, userId);
   facts.starterComplete = deriveQuests(await getQuestFacts(db, userId)).complete;
+
+  const [fut] = rowsOf<{ settled: number; won: number }>(
+    await db.execute(sql`
+      select count(*)::int as settled, (count(*) filter (where status = 'won'))::int as won
+      from bets where user_id = ${userId} and kind = 'future' and status in ('won','lost')
+    `),
+  );
+  facts.futuresSettled = fut?.settled ?? 0;
+  facts.futuresWon = fut?.won ?? 0;
+  const [c] = rowsOf<{ founded: number; followers: number; reactions: number; brackets: number; leagues: number; survivor: number; weekly: number; best: number | null }>(
+    await db.execute(sql`
+      select
+        (select count(*)::int from groups where owner_id = ${userId}) as founded,
+        (select count(*)::int from follows where followee_id = ${userId}) as followers,
+        (select count(*)::int from reactions where user_id = ${userId}) as reactions,
+        (select count(*)::int from brackets where champion_user_id = ${userId}) as brackets,
+        (select count(*)::int from leagues where champion_user_id = ${userId}) as leagues,
+        (select count(*)::int from pool_entries pe join pools p on p.id = pe.pool_id
+           where pe.user_id = ${userId} and pe.won = true and p.kind = 'survivor') as survivor,
+        (select count(*)::int from xp_entries where user_id = ${userId} and reason = 'board_week') as weekly,
+        (select min(split_part(ref, ':', 2)::int) from xp_entries where user_id = ${userId} and reason = 'board_season') as best
+    `),
+  );
+  facts.groupsFounded = c?.founded ?? 0;
+  facts.followers = c?.followers ?? 0;
+  facts.reactionsGiven = c?.reactions ?? 0;
+  facts.bracketTitles = c?.brackets ?? 0;
+  facts.leagueTitles = c?.leagues ?? 0;
+  facts.survivorWins = c?.survivor ?? 0;
+  facts.weeklyTop10 = c?.weekly ?? 0;
+  facts.bestSeasonRank = c?.best ?? null;
+  facts.level = levelForXp(await getXpTotal(db, userId));
   return facts;
 }
 
@@ -141,6 +199,30 @@ export async function grantAchievements(db: Db, userId: string, ids: string[], n
     if (rows.length > 0) granted.push(achievementId);
   }
   return granted;
+}
+
+/** Pays the tier XP for each achievement id (once each, deduped by achievement id). Returns how many were newly paid. */
+export async function awardAchievementXp(db: Db, userId: string, ids: string[], now: Date): Promise<number> {
+  let paid = 0;
+  for (const id of ids) {
+    const def = achievementById(id);
+    if (!def) continue;
+    const r = await awardXp(db, { userId, amount: achievementXp(def.tier), reason: "achievement", ref: id, dedupeKey: `ach:${id}`, now });
+    if (r.awarded) paid++;
+  }
+  return paid;
+}
+
+/** XP backfill: every held achievement that has not paid XP yet pays now. Cheap when there is nothing to do. */
+export async function backfillAchievementXp(db: Db, userId: string, now: Date): Promise<number> {
+  const rows = rowsOf<{ id: string }>(
+    await db.execute(sql`
+      select ua.achievement_id as id from user_achievements ua
+      where ua.user_id = ${userId}
+        and not exists (select 1 from xp_entries x where x.user_id = ua.user_id and x.dedupe_key = 'ach:' || ua.achievement_id)
+    `),
+  );
+  return awardAchievementXp(db, userId, rows.map((r) => r.id), now);
 }
 
 export interface EarnedAchievement {
@@ -227,4 +309,70 @@ export async function listSeasonsForUser(db: Db, userId: string): Promise<string
     await db.execute(sql`select season_id as s from wallets where user_id = ${userId} and contest_id is null order by season_id desc`),
   );
   return rows.map((r) => r.s);
+}
+
+// --- Showcase ------------------------------------------------------------------------------------
+
+/** A player's pinned achievement ids, in slot order. */
+export async function getShowcase(db: Db, userId: string): Promise<string[]> {
+  const rows = await db.select({ id: userShowcase.achievementId }).from(userShowcase).where(eq(userShowcase.userId, userId)).orderBy(userShowcase.slot);
+  return rows.map((r) => r.id);
+}
+
+export type PinResult = "pinned" | "already" | "limit" | "not_earned";
+
+/** Pins an earned achievement into the first free slot. Fails at SHOWCASE_MAX pins or when the badge is not earned. */
+export async function pinAchievement(db: Db, userId: string, achievementId: string): Promise<PinResult> {
+  return db.transaction(async (tx) => {
+    const [earned] = await tx
+      .select({ id: userAchievements.id })
+      .from(userAchievements)
+      .where(and(eq(userAchievements.userId, userId), eq(userAchievements.achievementId, achievementId)));
+    if (!earned) return "not_earned";
+    const pins = await tx.select({ id: userShowcase.achievementId, slot: userShowcase.slot }).from(userShowcase).where(eq(userShowcase.userId, userId));
+    if (pins.some((p) => p.id === achievementId)) return "already";
+    if (pins.length >= SHOWCASE_MAX) return "limit";
+    const used = new Set(pins.map((p) => p.slot));
+    let slot = 0;
+    while (used.has(slot)) slot++;
+    await tx.insert(userShowcase).values({ userId, achievementId, slot }).onConflictDoNothing();
+    return "pinned";
+  });
+}
+
+export async function unpinAchievement(db: Db, userId: string, achievementId: string): Promise<void> {
+  await db.delete(userShowcase).where(and(eq(userShowcase.userId, userId), eq(userShowcase.achievementId, achievementId)));
+}
+
+// --- Rarity ------------------------------------------------------------------------------------------
+
+export interface AchievementRarity {
+  /** Active players: at least RARITY_ACTIVE_MIN_BETS bets placed in the season (contest bets excluded) */
+  active: number;
+  /** Active players holding each achievement id (ids nobody holds are absent) */
+  holders: Map<string, number>;
+}
+
+/** Rarity numbers for one season. Holders are counted among active players only, so the share is never above 100%. */
+export async function getAchievementRarity(db: Db, seasonId: string): Promise<AchievementRarity> {
+  const [a] = rowsOf<{ n: number }>(
+    await db.execute(sql`
+      select count(*)::int as n from (
+        select user_id from bets where season_id = ${seasonId} and contest_id is null
+        group by user_id having count(*) >= ${RARITY_ACTIVE_MIN_BETS}
+      ) x
+    `),
+  );
+  const rows = rowsOf<{ id: string; n: number }>(
+    await db.execute(sql`
+      select ua.achievement_id as id, count(*)::int as n
+      from user_achievements ua
+      where ua.user_id in (
+        select user_id from bets where season_id = ${seasonId} and contest_id is null
+        group by user_id having count(*) >= ${RARITY_ACTIVE_MIN_BETS}
+      )
+      group by ua.achievement_id
+    `),
+  );
+  return { active: a?.n ?? 0, holders: new Map(rows.map((r) => [r.id, r.n])) };
 }

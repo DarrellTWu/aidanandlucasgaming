@@ -20,6 +20,7 @@ import {
   getLeagueDetail,
   getEventsByIds,
   getSelectionsWithContext,
+  awardAchievementXp,
   grantAchievements,
   joinGroupByCode,
   recordActivity,
@@ -46,20 +47,31 @@ export interface TailOrigin {
  * Safe to call any number of times. Returns the ids granted by this call.
  */
 export async function grantAchievementsFor(db: Db, userId: string, now: Date): Promise<string[]> {
-  const earned = evaluateAchievements(await getAchievementFacts(db, userId));
-  if (earned.length === 0) return [];
-  const granted = await grantAchievements(db, userId, earned, now);
-  if (granted.length > 0) await notifyAchievements(db, userId, granted, now);
-  for (const achievementId of granted) {
-    await recordActivity(db, {
-      actorId: userId,
-      kind: "achievement",
-      key: `ach:${userId}:${achievementId}`,
-      payload: { achievementId, name: achievementById(achievementId)?.name ?? achievementId },
-      occurredAt: now,
-    });
+  const all: string[] = [];
+  // Unlock XP can lift the level past a milestone achievement, so re-check until nothing new appears.
+  for (let pass = 0; pass < 3; pass++) {
+    const earned = evaluateAchievements(await getAchievementFacts(db, userId));
+    const granted = earned.length === 0 ? [] : await grantAchievements(db, userId, earned, now);
+    // Pays tier XP once per achievement; also covers badges earned before XP existed (dedupe by achievement id).
+    try {
+      await awardAchievementXp(db, userId, earned, now);
+    } catch (e) {
+      console.error("[xp] achievement award failed", e);
+    }
+    if (granted.length > 0) await notifyAchievements(db, userId, granted, now);
+    for (const achievementId of granted) {
+      await recordActivity(db, {
+        actorId: userId,
+        kind: "achievement",
+        key: `ach:${userId}:${achievementId}`,
+        payload: { achievementId, name: achievementById(achievementId)?.name ?? achievementId },
+        occurredAt: now,
+      });
+    }
+    all.push(...granted);
+    if (granted.length === 0) break;
   }
-  return granted;
+  return all;
 }
 
 // ---------------------------------------------------------------------------

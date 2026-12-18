@@ -14,7 +14,7 @@ export type BoardPlayers =
   | { kind: "group"; groupId: string };
 
 /** SQL predicate restricting `userCol` to the board's players. */
-function playersFilter(players: BoardPlayers | undefined, userCol: SQL): SQL {
+export function playersFilter(players: BoardPlayers | undefined, userCol: SQL): SQL {
   if (!players || players.kind === "all") return sql``;
   if (players.kind === "group") {
     return sql`and ${userCol} in (select gm.user_id from group_members gm where gm.group_id = ${players.groupId})`;

@@ -33,4 +33,15 @@ describe("leaderboardHref", () => {
     const url = new URL(leaderboardHref(p), "http://x");
     expect(parseLeaderboardParams(Object.fromEntries(url.searchParams))).toEqual(p);
   });
+  it("XP metric: year maps to all time, league scope falls back to all, and back", () => {
+    expect(parseLeaderboardParams({ metric: "xp", period: "year" })).toEqual({ metric: "xp", period: "all", scope: { kind: "all" } });
+    expect(parseLeaderboardParams({ metric: "xp", period: "all", scope: "NBA" })).toEqual({ metric: "xp", period: "all", scope: { kind: "all" } });
+    expect(parseLeaderboardParams({ metric: "xp", period: "week", scope: "following" })).toMatchObject({ period: "week", scope: { kind: "following" } });
+    expect(parseLeaderboardParams({ metric: "profit", period: "all" }).period).toBe("year");
+  });
+  it("switching metric keeps a sensible period in links", () => {
+    expect(leaderboardHref({ metric: "xp", period: "year" })).toBe("/leaderboard?metric=xp&period=all");
+    expect(leaderboardHref({ metric: "profit", period: "all" })).toBe("/leaderboard?period=year");
+    expect(leaderboardHref({ metric: "xp", scope: { kind: "league", league: "NBA" } })).toBe("/leaderboard?metric=xp");
+  });
 });

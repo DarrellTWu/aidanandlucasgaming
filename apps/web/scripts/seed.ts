@@ -14,10 +14,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { createDb, createGroup, equipCosmetic, followUser, joinGroupByCode, listUpcomingEvents, migrate, schema, setFandomPick, setLevelSeen, setShareOpenPicks, type Db } from "@alg/db";
+import { createDb, createGroup, equipCosmetic, followUser, getShowcase, grantAchievements, joinGroupByCode, listUpcomingEvents, listUserAchievements, migrate, pinAchievement, schema, setFandomPick, setLevelSeen, setShareOpenPicks, type Db } from "@alg/db";
 import { SIM_TEAMS, SimulatedOddsProvider } from "@alg/odds";
-import { AVATARS, FRAMES, TITLES, dayIdFor, levelForXp, seasonIdFor } from "@alg/core";
+import { AVATARS, FRAMES, TITLES, achievementById, dayIdFor, levelForXp, seasonIdFor, tierRank } from "@alg/core";
 import { placeBetForUser, settleOpenBets, syncOdds, type SlipLegRequest } from "../src/server/services";
+import { grantAchievementsFor } from "../src/server/social-services";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -207,6 +208,20 @@ async function seedProgression(db: Db, now: Date) {
   }
 }
 
+/** Achievements (XP, rarity) and a profile showcase of each player's best three; the top player gets a demo diamond. */
+async function seedAchievements(db: Db, now: Date) {
+  const users = await db.select({ id: schema.user.id, name: schema.user.displayName }).from(schema.user).where(inArray(schema.user.displayName, DEMO_NAMES));
+  for (const u of users) {
+    await grantAchievementsFor(db, u.id, now);
+    if (u.name === DEMO_NAMES[0]) await grantAchievements(db, u.id, ["season_champion"], now); // demo-only: shows the pinned diamond on boards
+    if ((await getShowcase(db, u.id)).length > 0) continue;
+    const held = (await listUserAchievements(db, u.id)).map((a) => achievementById(a.achievementId)!).filter(Boolean);
+    held.sort((a, b) => tierRank(b.tier) - tierRank(a.tier) || a.id.localeCompare(b.id));
+    for (const a of held.slice(0, 3)) await pinAchievement(db, u.id, a.id);
+  }
+  console.log(`[seed] achievements granted and showcases pinned for ${users.length} players`);
+}
+
 async function main() {
   const db = openDatabase();
   const migrationsFolder = process.env.MIGRATIONS_DIR ?? path.resolve(process.cwd(), "../../packages/db/drizzle");
@@ -306,6 +321,7 @@ async function main() {
 
   await seedSocial(db, realNow);
   await seedProgression(db, realNow);
+  await seedAchievements(db, realNow);
   const [xc] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.xpEntries).where(eq(schema.xpEntries.reason, "seed"));
   console.log(`[seed] progression: ${xc?.n} seeded XP entries`);
 

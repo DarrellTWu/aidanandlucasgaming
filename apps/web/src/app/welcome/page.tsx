@@ -4,6 +4,7 @@ import { DAILY_ALLOWANCE } from "@alg/core";
 import { ButtonLink } from "@/components/ui";
 import { formatCoins } from "@/lib/coins";
 import { getViewer, getWallet } from "@/lib/data";
+import { SeasonPrizeBanner } from "@/components/season-prize-banner";
 import { RookieQuestsCard } from "@/components/rookie-quests";
 import { getQuestCard } from "@/lib/progress-data";
 import { deriveQuests, emptyQuestFacts } from "@alg/core";
@@ -34,6 +35,7 @@ export default async function WelcomePage() {
           you want to do first, in any order.
         </p>
       </header>
+      <SeasonPrizeBanner compact linkToBoard />
       <RookieQuestsCard line={quests} variant="welcome" />
       <ul className="grid gap-4 sm:grid-cols-3">
         {STEPS.map((s) => (

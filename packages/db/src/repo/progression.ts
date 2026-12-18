@@ -1,5 +1,6 @@
 // Progression repository: the XP ledger, equipped cosmetics, fandom picks, quest facts (ADR 0011).
 import {
+  ACHIEVEMENTS,
   AVATARS,
   DEFAULT_COSMETICS,
   FRAMES,
@@ -16,9 +17,10 @@ import {
   type LevelProgress,
   type QuestFacts,
 } from "@alg/core";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { bracketEntries, contestEntries, groupMembers, poolEntries, userFandom, userOnboarding, userProfileCosmetics, xpEntries } from "../schema";
+import { bracketEntries, contestEntries, groupMembers, poolEntries, userCosmeticGrants, userFandom, userOnboarding, userProfileCosmetics, userShowcase, xpEntries } from "../schema";
+import { playersFilter, type BoardPlayers } from "./leaderboard";
 import { notify } from "./notifications";
 
 const rowsOf = <T>(res: unknown): T[] => (Array.isArray(res) ? res : (res as { rows: T[] }).rows) as T[];
@@ -235,10 +237,42 @@ export async function getCosmetics(db: Db, userId: string): Promise<EquippedCosm
   };
 }
 
-/** Equips one cosmetic if the player's level allows it. Returns false when it is unknown or still locked. */
+/** Active award grants for a player as "kind:id" keys (expired ones are dropped). */
+export async function getActiveGrants(db: Db, userId: string, now: Date = new Date()): Promise<Set<string>> {
+  const rows = await db
+    .select({ kind: userCosmeticGrants.kind, id: userCosmeticGrants.cosmeticId })
+    .from(userCosmeticGrants)
+    .where(and(eq(userCosmeticGrants.userId, userId), or(isNull(userCosmeticGrants.expiresAt), gt(userCosmeticGrants.expiresAt, now))));
+  return new Set(rows.map((r) => `${r.kind}:${r.id}`));
+}
+
+/**
+ * Grants an award cosmetic (idempotent per `source`: a repeat of the same source is a no-op; a new source
+ * replaces the expiry). Returns true when this call created or renewed the grant.
+ */
+export async function grantCosmetic(
+  db: Db,
+  g: { userId: string; kind: CosmeticKind; cosmeticId: string; source: string; expiresAt: Date | null; now?: Date },
+): Promise<boolean> {
+  const [cur] = await db
+    .select({ source: userCosmeticGrants.source })
+    .from(userCosmeticGrants)
+    .where(and(eq(userCosmeticGrants.userId, g.userId), eq(userCosmeticGrants.kind, g.kind), eq(userCosmeticGrants.cosmeticId, g.cosmeticId)));
+  if (cur?.source === g.source) return false;
+  await db
+    .insert(userCosmeticGrants)
+    .values({ userId: g.userId, kind: g.kind, cosmeticId: g.cosmeticId, source: g.source, expiresAt: g.expiresAt, grantedAt: g.now ?? new Date() })
+    .onConflictDoUpdate({
+      target: [userCosmeticGrants.userId, userCosmeticGrants.kind, userCosmeticGrants.cosmeticId],
+      set: { source: g.source, expiresAt: g.expiresAt, grantedAt: g.now ?? new Date() },
+    });
+  return true;
+}
+
+/** Equips one cosmetic if the player's level (or an active award grant) allows it. Returns false when it is unknown or still locked. */
 export async function equipCosmetic(db: Db, userId: string, kind: CosmeticKind, id: string): Promise<boolean> {
   const level = levelForXp(await getXpTotal(db, userId));
-  if (!canEquip(kind, id, level)) return false;
+  if (!canEquip(kind, id, level, await getActiveGrants(db, userId))) return false;
   await db
     .insert(userProfileCosmetics)
     .values({ userId, [kind]: id })
@@ -256,17 +290,26 @@ export interface FlairRow {
   titleId: string | null;
   /** Shown badges only (slots by level), in pick order */
   fandom: { league: League; teamId: string }[];
+  /** Pinned diamond achievement id, if any */
+  diamond: string | null;
 }
 
 export async function getFlairMany(db: Db, userIds: string[]): Promise<Map<string, FlairRow>> {
   const out = new Map<string, FlairRow>();
   const ids = [...new Set(userIds)];
   if (ids.length === 0) return out;
-  const [totals, cos, fan] = await Promise.all([
+  const [totals, cos, fan, diamonds, grants] = await Promise.all([
     getXpTotals(db, ids),
     db.select().from(userProfileCosmetics).where(inArray(userProfileCosmetics.userId, ids)),
     db.select().from(userFandom).where(inArray(userFandom.userId, ids)).orderBy(userFandom.pickedAt, userFandom.league),
+    getPinnedDiamonds(db, ids),
+    db
+      .select({ userId: userCosmeticGrants.userId, kind: userCosmeticGrants.kind, id: userCosmeticGrants.cosmeticId })
+      .from(userCosmeticGrants)
+      .where(and(inArray(userCosmeticGrants.userId, ids), or(isNull(userCosmeticGrants.expiresAt), gt(userCosmeticGrants.expiresAt, new Date())))),
   ]);
+  const grantBy = new Map<string, Set<string>>();
+  for (const g of grants) grantBy.set(g.userId, (grantBy.get(g.userId) ?? new Set()).add(`${g.kind}:${g.id}`));
   const cosBy = new Map(cos.map((c) => [c.userId, c]));
   const fanBy = new Map<string, FlairRow["fandom"]>();
   for (const f of fan) fanBy.set(f.userId, [...(fanBy.get(f.userId) ?? []), { league: f.league, teamId: f.teamId }]);
@@ -274,10 +317,50 @@ export async function getFlairMany(db: Db, userIds: string[]): Promise<Map<strin
     const level = levelForXp(totals.get(id) ?? 0);
     const c = cosBy.get(id);
     const avatar = c?.avatar && AVATARS.some((a) => a.id === c.avatar) ? c.avatar : DEFAULT_COSMETICS.avatar;
-    const frame = c?.frame && FRAMES.some((f) => f.id === c.frame) ? c.frame : DEFAULT_COSMETICS.frame;
-    const title = c?.title && TITLES.some((t) => t.id === c.title) && c.title !== DEFAULT_COSMETICS.title ? c.title : null;
-    out.set(id, { level, avatar, frame, titleId: title, fandom: (fanBy.get(id) ?? []).slice(0, fandomSlots(level)) });
+    const held = grantBy.get(id);
+    const frameOk = (f: string) => FRAMES.some((d) => d.id === f && (!d.award || held?.has(`frame:${f}`)));
+    const titleOk = (t: string) => TITLES.some((d) => d.id === t && (!d.award || held?.has(`title:${t}`)));
+    const frame = c?.frame && frameOk(c.frame) ? c.frame : DEFAULT_COSMETICS.frame;
+    const title = c?.title && titleOk(c.title) && c.title !== DEFAULT_COSMETICS.title ? c.title : null;
+    out.set(id, { level, avatar, frame, titleId: title, fandom: (fanBy.get(id) ?? []).slice(0, fandomSlots(level)), diamond: diamonds.get(id) ?? null });
   }
   return out;
 }
 
+
+/** The pinned diamond achievement per user (the first by slot), for leaderboard rows. Users without one are absent. */
+export async function getPinnedDiamonds(db: Db, userIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const diamonds = ACHIEVEMENTS.filter((a) => a.tier === "diamond").map((a) => a.id);
+  const rows = await db
+    .select({ userId: userShowcase.userId, id: userShowcase.achievementId })
+    .from(userShowcase)
+    .where(and(inArray(userShowcase.userId, userIds), inArray(userShowcase.achievementId, diamonds)))
+    .orderBy(userShowcase.slot);
+  for (const r of rows) if (!out.has(r.userId)) out.set(r.userId, r.id);
+  return out;
+}
+
+// --- XP boards ---------------------------------------------------------------------------------------
+
+export interface XpBoardRow {
+  userId: string;
+  displayName: string;
+  xp: number;
+}
+
+/** XP earned per player, optionally only entries created in [from, to). Players with no XP in the window are absent. */
+export async function getXpBoardRows(db: Db, opts: { from?: Date; to?: Date; players?: BoardPlayers; limit?: number } = {}): Promise<XpBoardRow[]> {
+  const from = opts.from ? sql`and x.created_at >= ${opts.from.toISOString()}::timestamptz` : sql``;
+  const to = opts.to ? sql`and x.created_at < ${opts.to.toISOString()}::timestamptz` : sql``;
+  const filter = playersFilter(opts.players, sql`x.user_id`);
+  const res = await db.execute(sql`
+    select x.user_id as "userId", u.display_name as "displayName", sum(x.amount)::int as "xp"
+    from xp_entries x join "user" u on u.id = x.user_id
+    where true ${from} ${to} ${filter}
+    group by x.user_id, u.display_name
+    order by sum(x.amount) desc, x.user_id
+    limit ${opts.limit ?? 500}
+  `);
+  return rowsOf<XpBoardRow>(res);
+}

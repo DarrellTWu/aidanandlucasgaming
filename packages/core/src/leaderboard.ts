@@ -174,3 +174,28 @@ export function rankSkill(rows: SkillScoreInput[], minLegs: number): SkillStandi
 
 /** z at the displayed precision (one decimal). */
 export const roundZ = (z: number): number => Math.round(z * 10) / 10 + 0;
+
+// --- XP board (progression.md section 11) ----------------------------------------------------------
+
+export interface XpScoreInput {
+  userId: string;
+  displayName: string;
+  /** XP earned in the period (all time: the ledger total) */
+  xp: number;
+}
+
+export interface XpStanding extends XpScoreInput {
+  /** Competition ranking (1,2,2,4); everyone with XP > 0 is ranked, there is no minimum activity gate. */
+  rank: number;
+}
+
+export function rankXp(rows: XpScoreInput[]): XpStanding[] {
+  const scored = rows
+    .filter((r) => r.xp > 0)
+    .sort((a, b) => b.xp - a.xp || (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0));
+  let rank = 0;
+  return scored.map((r, i) => {
+    if (i === 0 || scored[i - 1]!.xp !== r.xp) rank = i + 1;
+    return { ...r, rank };
+  });
+}

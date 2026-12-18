@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { SEASON_PRIZE_LINES, type PlayerFlair } from "@alg/core";
-import type { ScoreRow, SkillRowView } from "@/lib/types";
-import { FandomBadge, LevelChip, PlayerAvatar } from "@/components/player-flair";
+import type { ScoreRow, SkillRowView, XpRowView } from "@/lib/types";
+import { DiamondPin, FandomBadge, LevelChip, PlayerAvatar } from "@/components/player-flair";
 
 export const profitText = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toLocaleString("en-US")}`;
 
@@ -50,6 +50,7 @@ const name = (n: string, mine: boolean, flair?: PlayerFlair) => (
     <Link href={profile(n)} className="font-bold hover:text-accent hover:underline">{n}</Link>
     {flair && <LevelChip level={flair.level} />}
     {flair?.fandom.map((f) => <FandomBadge key={f.league} name={f.name} teamId={f.teamId} />)}
+    {flair?.diamond && <DiamondPin id={flair.diamond} />}
     {mine && <YouChip />}
   </span>
 );
@@ -121,6 +122,7 @@ function Podium({ rows, viewerId }: { rows: ScoreRow[]; viewerId?: string | null
         <li key={r.userId} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-0.5">
           <Avatar name={r.displayName} size={44} flair={r.flair} />
           <Link href={profile(r.displayName)} className="max-w-full truncate font-display text-[13px] font-semibold hover:underline">{r.displayName}</Link>
+          {r.flair?.diamond && <DiamondPin id={r.flair.diamond} />}
           {r.userId === viewerId && <YouChip />}
           <span className={`text-xs font-extrabold tabular-nums ${r.profit >= 0 ? "text-accent" : "text-danger"}`}>{profitText(r.profit)}</span>
           <div className={`flex w-full ${heights[i]} ${bgs[i]} items-start justify-center rounded-t-[14px] border-3 border-b-0 border-line pt-1.5 font-display text-3xl font-bold`}>
@@ -171,6 +173,7 @@ export function LeaderboardTable({
               <Avatar name={r.displayName} flair={r.flair} />
               <span className="min-w-0 flex-1 truncate font-bold">
                 <Link href={profile(r.displayName)} className="hover:underline">{r.displayName}</Link>
+                {r.flair?.diamond && <> <DiamondPin id={r.flair.diamond} /></>}
               </span>
               {mine && <YouChip />}
               <span className="text-xs font-bold tabular-nums text-muted">{r.settledBets} bets</span>
@@ -182,7 +185,8 @@ export function LeaderboardTable({
       </ol>
       {pinRow && <PinnedRow row={pinRow} />}
       {/* desktop table */}
-      <div className="hidden sm:block">
+      {/* With the podium showing, the table starts at rank 4 (the top three are not repeated). */}
+      <div className={`${usePodium ? "pt-3 " : ""}hidden sm:block`} hidden={usePodium && rest.length === 0}>
         <Frame
           caption={caption}
           colSpan={4}
@@ -196,9 +200,9 @@ export function LeaderboardTable({
             </>
           }
         >
-          {rows.map((r, i) => {
+          {rest.map((r, i) => {
             const mine = r.userId === viewerId;
-            const line = prizeLines ? lineBefore(rows[i - 1], r) : null;
+            const line = prizeLines ? lineBefore(i === 0 ? (usePodium ? rows[2] : undefined) : rest[i - 1], r) : null;
             return (
               <Fragment key={r.userId}>
               {line !== null && <PrizeLine line={line} as="tr" />}
@@ -241,6 +245,7 @@ export function SkillTable({
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   <Link href={profile(r.displayName)} className="truncate font-bold hover:underline">{r.displayName}</Link>
+                  {r.flair?.diamond && <DiamondPin id={r.flair.diamond} />}
                   {mine && <YouChip />}
                 </span>
                 <span className="block text-xs font-bold text-muted">
@@ -276,6 +281,57 @@ export function SkillTable({
                 <td className={`px-4 py-2.5 text-right font-display text-base font-bold tabular-nums ${r.z >= 0 ? "text-accent" : "text-danger"}`}>{r.n === 0 ? "—" : sharpnessText(r.z)}</td>
                 <td className="px-4 py-2.5 text-right font-bold tabular-nums">{r.n === 0 ? "—" : `Hit rate ${pct(r.hitRate)} vs market ${pct(r.marketRate)}`}</td>
                 <td className="px-4 py-2.5 text-right font-bold tabular-nums">{r.n}</td>
+              </tr>
+            );
+          })}
+        </Frame>
+      </div>
+    </div>
+  );
+}
+
+export function XpTable({ rows, caption, viewerId }: { rows: XpRowView[]; caption: string; viewerId?: string | null }) {
+  const xpText = (n: number) => n.toLocaleString("en-US");
+  return (
+    <div>
+      <ol aria-label={`${caption} (list)`} className="space-y-2 sm:hidden">
+        {rows.length === 0 && <li className="row px-3 py-4 text-center font-bold text-muted">No XP earned here yet.</li>}
+        {rows.map((r) => {
+          const mine = r.userId === viewerId;
+          return (
+            <li key={r.userId} aria-current={mine ? "true" : undefined} className={`row flex min-h-12 items-center gap-2 px-3 ${mine ? "!bg-yellow/60" : ""}`}>
+              <span className="w-8 shrink-0"><span className="sr-only">Rank </span><RankMark rank={r.rank} /></span>
+              <Avatar name={r.displayName} flair={r.flair} />
+              <span className="min-w-0 flex-1 truncate font-bold">
+                <Link href={profile(r.displayName)} className="hover:underline">{r.displayName}</Link>
+              </span>
+              {r.flair?.diamond && <DiamondPin id={r.flair.diamond} />}
+              {mine && <YouChip />}
+              <span className="w-20 text-right font-display text-base font-bold tabular-nums text-accent">{xpText(r.xp)} XP</span>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="hidden sm:block">
+        <Frame
+          caption={caption}
+          colSpan={3}
+          empty={rows.length === 0}
+          head={
+            <>
+              <th scope="col" className={`${th} w-20`}>Rank</th>
+              <th scope="col" className={th}>Player</th>
+              <th scope="col" className={`${th} text-right`}>XP</th>
+            </>
+          }
+        >
+          {rows.map((r) => {
+            const mine = r.userId === viewerId;
+            return (
+              <tr key={r.userId} className={rowCls(mine)} aria-current={mine ? "true" : undefined}>
+                <td className="px-4 py-2.5 tabular-nums"><RankMark rank={r.rank} /></td>
+                <td className="px-4 py-2.5">{name(r.displayName, mine, r.flair)}</td>
+                <td className="px-4 py-2.5 text-right font-display text-base font-bold tabular-nums text-accent">{xpText(r.xp)}</td>
               </tr>
             );
           })}
