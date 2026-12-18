@@ -972,6 +972,8 @@ export const userMissions = pgTable(
     dealtAt: ts("dealt_at").notNull(),
     dealtDay: text("dealt_day").notNull(),
     completedAt: ts("completed_at"),
+    /** Set when this mission was rerolled: limits each slot to one reroll per New York day */
+    rerolledAt: ts("rerolled_at"),
   },
   (t) => [
     index("user_missions_user_status_idx").on(t.userId, t.status),

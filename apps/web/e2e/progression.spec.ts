@@ -77,8 +77,11 @@ test("a new player picks a main, sees three daily missions and rerolls one", asy
   const before = await panel.getByTestId("mission-card").evaluateAll((els) => els.map((e) => e.getAttribute("data-mission")));
 
   await panel.getByTestId("reroll").first().click();
-  await expect(panel.getByTestId("reroll")).toHaveCount(0);
-  await expect(panel.getByTestId("reroll-note")).toContainText("No rerolls left today");
+  // the other two missions can still be rerolled; the rerolled slot cannot
+  await expect(panel.getByTestId("reroll")).toHaveCount(2);
+  await expect(panel.getByTestId("mission-card").first().getByTestId("reroll")).toHaveCount(0);
+  await expect(panel.getByTestId("mission-card").nth(1).getByTestId("reroll")).toHaveCount(1);
+  await expect(panel.getByTestId("reroll-note")).toContainText("Each mission can be rerolled once a day");
   await expect(panel.getByTestId("mission-card")).toHaveCount(3);
   const after = await panel.getByTestId("mission-card").evaluateAll((els) => els.map((e) => e.getAttribute("data-mission")));
   expect(after[0]).not.toBe(before[0]); // the rerolled slot changed

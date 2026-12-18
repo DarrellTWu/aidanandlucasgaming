@@ -78,6 +78,13 @@
       "when": 1797617485131,
       "tag": "0010_progression_and_social",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797619012412,
+      "tag": "0011_mission_reroll_per_slot",
+      "breakpoints": true
     }
   ]
 }

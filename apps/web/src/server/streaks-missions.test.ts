@@ -127,7 +127,7 @@ describe("daily missions", () => {
     expect(await xpOf("alice", "mission")).toBe(0);
   });
 
-  it("allows one reroll a New York day, never repeating a held mission, and deterministic draws", async () => {
+  it("allows one reroll per slot per New York day, never repeating a held mission, and deterministic draws", async () => {
     await refreshProgress(db, "alice", NOW, { force: true });
     const [a, b] = await listActiveMissions(db, "alice");
     const r1 = await rerollMission(db, "alice", a!.id, NOW, null);
@@ -136,13 +136,18 @@ describe("daily missions", () => {
       expect(r1.mission.slot).toBe(a!.slot);
       expect(r1.mission.templateId).not.toBe(a!.templateId);
     }
+    // a different slot can be rerolled the same day
     const r2 = await rerollMission(db, "alice", b!.id, NOW, null);
-    expect(r2).toEqual({ ok: false, reason: "used" });
+    expect(r2.ok).toBe(true);
+    // the same slot twice the same day is refused (the replacement is the one now held)
+    if (!r1.ok || !r2.ok) throw new Error("unreachable");
+    expect(await rerollMission(db, "alice", r1.mission.id, NOW, null)).toEqual({ ok: false, reason: "used" });
+    expect(await rerollMission(db, "alice", r2.mission.id, NOW, null)).toEqual({ ok: false, reason: "used" });
     expect(await listActiveMissions(db, "alice")).toHaveLength(3);
     expect((await listActiveMissions(db, "alice")).some((m) => m.id === a!.id)).toBe(false);
-    // the old one is history, not deleted, and a reroll is available again tomorrow
+    // the old one is history, not deleted, and the slot can be rerolled again tomorrow
     expect((await db.select().from(schema.userMissions).where(and(eq(schema.userMissions.id, a!.id)))).at(0)!.status).toBe("rerolled");
-    expect((await rerollMission(db, "alice", b!.id, day(1), null)).ok).toBe(true);
+    expect((await rerollMission(db, "alice", r1.mission.id, day(1), null)).ok).toBe(true);
     // somebody else's mission cannot be rerolled
     await refreshProgress(db, "bob", NOW, { force: true });
     const [bobs] = await listActiveMissions(db, "bob");

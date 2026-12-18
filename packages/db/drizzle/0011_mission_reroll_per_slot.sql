@@ -1,0 +1,1 @@
+ALTER TABLE "user_missions" ADD COLUMN "rerolled_at" timestamp with time zone;

@@ -1,10 +1,11 @@
 // Play streak, daily missions and main sport storage (progression.md sections 5, 6, 10). Rules are pure and live in core.
 import {
-  MISSION_REROLLS_PER_DAY,
+  MISSION_REROLLS_PER_SLOT_PER_DAY,
   MISSION_SLOTS,
   UNDERDOG_MIN_RETURN_RATIO,
   advanceStreak,
   canSetMainSport,
+  dayBounds,
   dayIdFor,
   drawMission,
   emptyMissionFacts,
@@ -19,7 +20,7 @@ import {
   type StreakState,
   type StreakStep,
 } from "@alg/core";
-import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { userMainSport, userMissionState, userMissions, userPlaySettings, userStreaks } from "../schema";
 
@@ -170,17 +171,26 @@ export async function dealMissions(db: Db, userId: string, now: Date, main: Leag
 
 export type RerollResult = { ok: true; mission: MissionRow } | { ok: false; reason: "used" | "not_found" };
 
-/** Replaces one held mission with a fresh draw. MISSION_REROLLS_PER_DAY (1) free reroll per New York day. */
+/** Slots whose mission was rerolled on this New York day (each slot gets MISSION_REROLLS_PER_SLOT_PER_DAY free rerolls a day). */
+export async function listRerolledSlotsToday(db: Db | Tx, userId: string, now: Date): Promise<number[]> {
+  const rows = await db
+    .select({ slot: userMissions.slot })
+    .from(userMissions)
+    .where(and(eq(userMissions.userId, userId), eq(userMissions.status, "rerolled"), gte(userMissions.rerolledAt, dayBounds(dayIdFor(now)).start)));
+  return [...new Set(rows.map((r) => r.slot))];
+}
+
+/** Replaces one held mission with a fresh draw. Each slot may be rerolled MISSION_REROLLS_PER_SLOT_PER_DAY (1) time per New York day. */
 export async function rerollMission(db: Db, userId: string, missionId: string, now: Date, main: League | null): Promise<RerollResult> {
   const today = dayIdFor(now);
   return db.transaction(async (tx) => {
     const state = await lockMissionState(tx, userId);
     const [mission] = await tx.select().from(userMissions).where(and(eq(userMissions.id, missionId), eq(userMissions.userId, userId), eq(userMissions.status, "active"))).for("update");
     if (!mission) return { ok: false as const, reason: "not_found" as const };
-    if (MISSION_REROLLS_PER_DAY <= 0 || state.lastRerollDay === today) return { ok: false as const, reason: "used" as const };
+    if (MISSION_REROLLS_PER_SLOT_PER_DAY <= 0 || (await listRerolledSlotsToday(tx, userId, now)).includes(mission.slot)) return { ok: false as const, reason: "used" as const };
     const held = await tx.select().from(userMissions).where(and(eq(userMissions.userId, userId), eq(userMissions.status, "active")));
     const key = drawMission(`${userId}:${state.dealCount}`, main, held.map((m) => ({ templateId: m.templateId, league: m.league })));
-    await tx.update(userMissions).set({ status: "rerolled" }).where(eq(userMissions.id, mission.id));
+    await tx.update(userMissions).set({ status: "rerolled", rerolledAt: now }).where(eq(userMissions.id, mission.id));
     const [fresh] = await tx.insert(userMissions).values({ userId, slot: mission.slot, templateId: key.templateId, league: key.league, dealtAt: now, dealtDay: today }).returning();
     await tx.update(userMissionState).set({ lastRerollDay: today, dealCount: state.dealCount + 1 }).where(eq(userMissionState.userId, userId));
     return { ok: true as const, mission: fresh! };

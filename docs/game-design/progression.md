@@ -17,7 +17,7 @@ Decision record: [ADR 0011](../adr/0011-xp-and-progression.md). **Status: draft 
 | Each settled bet | 5, +5 if it won | First 10 settled bets a day (anti-grind cap) |
 | **Main sport bonus** | ×2 on the two rows above for bets whose legs are all in your main sport | §10 |
 | Play streak bonus | 10 × streak day, max 70 | Per day with activity (§5) |
-| Daily mission | 100 each | Up to 3 held at once, each rerollable once a day (§6) |
+| Daily mission | 100 each | Up to 3 held at once, each rerollable once a day, per mission (§6) |
 | Achievement unlocked ✅ | 50 / 100 / 250 / 500 / 1,000 by tier | Once each (§7); earlier badges backfill on the next refresh |
 | Referral ✅ | 100 to the referrer | Once per referred player (group invite or `?ref=` share link), when that player completes the Rookie quests (§3). XP only, never coins |
 | Duel win | 50 | |
@@ -69,7 +69,7 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 ## 6. Daily missions (replaces the weekly draft) ✅ (phase 2a)
 - A player **holds up to 3 missions**. Missions don't expire.
 - **Dealing:** at the start of each NY day, one new mission is dealt into each empty slot. A full hand gets nothing new, so finishing missions is how you get new ones (confirmed by the owner, 2026-12-18).
-- **Reroll:** **each held mission can be rerolled once per NY day** (owner, 2026-12-18), matching the one new mission a day you would otherwise get. ⏳ Code still allows 1 reroll per day in total; change pending.
+- **Reroll:** **each held mission can be rerolled once per NY day** (owner, 2026-12-18), matching the one new mission a day you would otherwise get. Tracked per slot via `user_missions.rerolled_at`; a slot already rerolled today shows no Reroll button.
 - 100 XP each (×2 main-sport bonus does not apply to missions).
 - Pool mix: variety ("win a player prop", "bet both leagues"), competition ("win a duel", "enter a tournament"), social ("react to 3 friends' bets") and volume ("place 3 parlays"). Draws are personal and weighted toward the player's main sport.
 

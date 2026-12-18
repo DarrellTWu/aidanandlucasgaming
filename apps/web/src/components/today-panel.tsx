@@ -24,11 +24,11 @@ function Snowflake({ className = "h-4 w-4" }: { className?: string }) {
 }
 
 /**
- * "Today": the play streak (days and freezes held) and up to three daily missions with progress, XP and one
- * free reroll a day. `compact` is the Board card; the full panel lives on /me. XP only, never coins.
+ * "Today": the play streak (days and freezes held) and up to three daily missions with progress, XP and a
+ * free reroll per mission a day. `compact` is the Board card; the full panel lives on /me. XP only, never coins.
  */
 export function TodayPanel({ view, compact = false }: { view: TodayView; compact?: boolean }) {
-  const { streak, missions, emptySlots, rerollsLeft, missionXp, main } = view;
+  const { streak, missions, emptySlots, rerolledSlots, missionXp, main } = view;
   const slots = Array.from({ length: MISSION_SLOTS }, (_, i) => missions.find((m) => m.slot === i) ?? null);
   return (
     <section id="today" aria-labelledby={compact ? "today-card-h" : "today-h"} data-testid={compact ? "today-card" : "today-panel"} className="card scroll-mt-24 space-y-3 p-3.5 sm:p-5">
@@ -66,11 +66,11 @@ export function TodayPanel({ view, compact = false }: { view: TodayView; compact
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-extrabold tabular-nums" data-testid="mission-progress">{m.progress} / {m.target}</span>
-                  {rerollsLeft > 0 ? (
+                  {!rerolledSlots.includes(m.slot) ? (
                     <form action={rerollMissionAction}>
                       <input type="hidden" name="id" value={m.id} />
                       <button type="submit" className="btn btn-secondary btn-sm" data-testid="reroll" aria-label={`Reroll mission: ${m.title}`}>
-                        {compact ? "Reroll" : `Reroll (${rerollsLeft} left today)`}
+                        {compact ? "Reroll" : "Reroll (1 today)"}
                       </button>
                     </form>
                   ) : null}
@@ -86,7 +86,7 @@ export function TodayPanel({ view, compact = false }: { view: TodayView; compact
         )}
       </ul>
       <p className="text-xs font-bold text-muted" data-testid="reroll-note">
-        {rerollsLeft > 0 ? `1 free reroll left today. ` : "No rerolls left today; you get one a day. "}
+        Each mission can be rerolled once a day. 
         {emptySlots > 0 ? `${emptySlots} empty ${emptySlots === 1 ? "slot fills" : "slots fill"} tomorrow. ` : ""}
         Missions pay XP only, never coins.
       </p>
