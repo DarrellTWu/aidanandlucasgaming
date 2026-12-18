@@ -76,7 +76,7 @@ Verified = the lead auditor re-checked it independently in code (or by measureme
 | 19 | T-06, A-05, W-06 | Indexes for hot `bets` queries; N+1s; full-leaderboard-for-one-rank. |
 | 20 | PG-03, L-12, T-05, D-14 | Tests: run concurrency tests on real Postgres in CI; add property tests and simulated-EV checks for every bet type (would have caught #2–#4). |
 | 21 | T-02, T-03, T-17, T-18 | Lint all packages, add a formatter, align TypeScript versions, pin Node, split CI jobs, validate env at startup. |
-| 22 | A-03, A-06, W-07 | Layering rule (`no-restricted-imports`), split `lib/data.ts`, move raw Drizzle out of read models and actions. |
+| 22 | A-03, A-06, W-07 (W-17 bundle bloat checked: not an issue) | Layering rule (`no-restricted-imports`), split `lib/data.ts`, move raw Drizzle out of read models and actions. |
 | 23 | T-19 | Doc drift (ARCHITECTURE says "not deployed"; migration ranges stale). |
 
 ## Cross-references

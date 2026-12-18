@@ -198,3 +198,7 @@ Quick numbers (`apps/web/src`, excluding tests): 32 `page.tsx`, 37 files with `f
 - Real bundle sizes, Lighthouse/LCP and measured TTFB (no build or run was allowed). W-01/W-02/W-04/W-17 should be confirmed with timings.
 - Visual colour-contrast checks (only the code was read). The OG image routes' rendering. The full read of every page and component: the deep reads were the board, slip, layout, data layer, profile, groups, contests and actions; the others were sampled by grep.
 - Security of actions, cron and rate limits (03), and ledger/settlement correctness (02).
+
+## Lead auditor follow-up (measured)
+- **W-17 not borne out.** The production build of `028aab6` ships 868 KB of uncompressed client JS in 27 chunks (largest 224 KB, the framework). No client chunk contains the odds simulator or server-side `core` modules (searched for `SimulatedOddsProvider`, `seasonIdFor`, `LEADERBOARD_MIN_SETTLED_BETS`, `ACHIEVEMENTS`). Adding `"sideEffects": false` to `@alg/core` is still harmless hygiene, but it is not a problem today.
+- **W-01/W-02 measured:** see A-01 in [01-architecture.md](01-architecture.md). The Board page runs 2 ticks per render. Disabling the tick did not change latency at seed scale.
