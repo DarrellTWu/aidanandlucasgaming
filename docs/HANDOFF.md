@@ -1,6 +1,6 @@
 # Handoff: how to pick this project up
 
-For the next human or agent session. Read in this order: `CLAUDE.md` → `docs/PRINCIPLES.md` (binding guardrails) → `docs/STATUS.md` → this file → `docs/game-design/README.md`.
+For the next human or agent session. Read in this order: `CLAUDE.md` → `docs/PRINCIPLES.md` (binding hard rules) → `docs/STATUS.md` → this file → `docs/game-design/README.md`.
 
 ## 1. Repo map (one minute)
 

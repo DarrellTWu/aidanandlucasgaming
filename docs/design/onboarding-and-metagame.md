@@ -9,7 +9,7 @@ Today a new player signs up and lands on the Board with 10,000 coins and no guid
 1. **Time to first fun under 2 minutes.** First slip placed, with understanding, inside the first session.
 2. **Friends first.** An invite link is the strongest path in, so it should get the best landing page.
 3. **Teach the odds honestly.** Leaving understanding why parlays pay more and hit less is part of the healthy-alternative mission.
-4. **Progress that rewards variety and learning, never volume.** Nothing daily, no streaks, no timers, no loss-linked rewards, cosmetics only.
+4. **Progress that rewards variety and learning.** (Written under the earlier wellbeing guardrails; being revised after the 2026-12-18 principles change — see the revised research.)
 
 ## Onboarding flow (O1–O6)
 

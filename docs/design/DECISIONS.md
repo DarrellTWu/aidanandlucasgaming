@@ -10,7 +10,7 @@ Design canvas (private to owner): https://claude.ai/artifact/V7fDTU4415q4xrTZai3
 | 2026-12-16 | **Brand:** "Arcade League" is the name of the design direction, not the product. The user-facing brand is the placeholder **Aidan & Lucas Gaming** (short mark "A&L") until the owner picks a name. | Owner |
 | 2026-12-16 | **Competition variety:** weekly, monthly, annual boards + one-shots (duels, tournaments, pools). | Owner |
 
-Guardrails that apply to every screen: no "$" (coins only), no countdown/urgency styling, no streak mechanics, no "bet again" nudges after outcomes; celebratory moments offer Share and See leaderboard only.
+Applies to every screen: no "$" (coins only). Earlier screen-level restrictions (no countdown/urgency styling, no streaks, no "bet again" nudges) were lifted on 2026-12-18; the owner decides these case by case, so mockups may now explore them.
 
 ## Implementation notes
 

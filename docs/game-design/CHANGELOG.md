@@ -6,6 +6,12 @@ Source: ADRs and `git log`. The whole project to date was built on 2026-12-16 (U
 
 Entry format: **date** - what changed - old -> new - why - reference.
 
+## 2026-12-18
+
+| Time | Decision | Old -> new | Why | Ref |
+|---|---|---|---|---|
+| (this change) | **Principles: wellbeing no longer overrides engagement by default** | "wellbeing wins any conflict" + screen guardrails (no streaks, countdowns, bet-again nudges, dark patterns) -> owner decides the engagement/wellbeing balance case by case; hard rules (no real money, no cash-out, no pay-to-win) unchanged. Previously rejected tactics are reopened for review, not adopted. No code or tunable changed | Owner direction | PRINCIPLES.md, CLAUDE.md |
+
 ## 2026-12-16
 
 | Time | Decision | Old -> new | Why | Ref |

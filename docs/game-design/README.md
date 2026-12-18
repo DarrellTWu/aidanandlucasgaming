@@ -2,7 +2,7 @@
 
 How the game works, in one place, so the owners can review and tune it. Everything here is derived from the code as of 2026-12-16 (after pools and social loops merged); where code and ADRs disagree, the code wins and the gap is listed in [tuning.md](tuning.md#discrepancies-found).
 
-Binding guardrails live in [`../PRINCIPLES.md`](../PRINCIPLES.md): no real money, no cash-out, no pay-to-win, no dark patterns. Rule decisions are logged in [CHANGELOG.md](CHANGELOG.md).
+Binding hard rules live in [`../PRINCIPLES.md`](../PRINCIPLES.md): no real money, no cash-out, no pay-to-win. Rule decisions are logged in [CHANGELOG.md](CHANGELOG.md).
 
 | Doc | What it covers |
 |---|---|
@@ -168,6 +168,8 @@ Mitigations that exist: weekly board (fresh every Monday, 5-bet minimum); duels 
 | Season "My Bets", record and profile exclude contest bets. | Contest results live on the contest page, duel rating and tournament finishes. |
 
 ### 6. What we deliberately rejected
+
+_As of 2026-12-18 the owner reopened these for case-by-case review (except anything that breaks a hard rule in PRINCIPLES.md). Treat this table as history, not a ban._
 
 | Feature | Why | Where decided |
 |---|---|---|

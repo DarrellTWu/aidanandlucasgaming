@@ -1,9 +1,9 @@
-# Design Principles & Guardrails
+# Design Principles
 
-Decisions should be checked against these. When engagement and user wellbeing conflict, wellbeing wins.
+Decisions should be checked against these. The owner steers the balance between engagement and player wellbeing case by case (2026-12-18); when a tactic trades one against the other, lay out the trade-off rather than rejecting it up front.
 
 ## North star
-The mission is to **maximize engagement** (users, time on platform, referrals into the circle), not subscriptions. Engagement displaces real-money gambling. Wellbeing still wins any conflict with engagement tactics.
+The mission is to **maximize engagement** (users, time on platform, referrals into the circle), not subscriptions. Engagement displaces real-money gambling.
 
 ## Hard rules
 - No real-money wagering, ever. No cash-out of play money or of any in-game currency.
@@ -23,5 +23,5 @@ The mission is to **maximize engagement** (users, time on platform, referrals in
 - Odds source: licensed odds-data providers vs. an in-house market-maker vs. peer-to-peer pricing. **Partly resolved by ADR 0003** (provider interface with a simulated provider now; real provider and licence still awaiting the owner). Player props: ADR 0004.
 - Prize logistics and legal structure (sweepstakes/contest law varies by state) — needs legal review.
 - Free tier philosophy: what does it include, and what makes the subscription compelling without being pay-to-win (cosmetics, social features, analytics, early access, extra prize eligibility?)
-- How do we measure engagement (DAU/MAU, session time, referrals) and how do we do it without dark patterns? **Partly resolved by ADR 0010:** we measure time on site and bets with first-party, throttled pings into our own database (no third-party trackers) and show the numbers to the player first. Still open: aggregate product metrics (DAU/MAU, referrals) and what we do with them.
+- How do we measure engagement (DAU/MAU, session time, referrals) and what do we do with it? **Partly resolved by ADR 0010:** we measure time on site and bets with first-party, throttled pings into our own database (no third-party trackers) and show the numbers to the player first. Still open: aggregate product metrics (DAU/MAU, referrals) and what we do with them.
 - Brand/name: research and testing for maximum engagement.

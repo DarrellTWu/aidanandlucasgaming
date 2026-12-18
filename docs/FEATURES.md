@@ -2,7 +2,7 @@
 
 What conventional sportsbooks, DFS (daily fantasy) and season-long fantasy/pick'em platforms use to drive engagement, and what we do with each. Verdicts: **Adopt** (as-is), **Adapt** (keep the fun, remove the harm), **Reject** (conflicts with PRINCIPLES.md).
 
-Owner direction (2026-12-16): include every compelling structure these platforms use — duels, tournaments, etc. — unless it is a dark pattern.
+Owner direction (2026-12-16): include every compelling structure these platforms use — duels, tournaments, etc. Owner direction (2026-12-18): earlier "Reject" verdicts made on wellbeing grounds are reopened; the owner decides the engagement/wellbeing balance case by case. Only the hard rules in PRINCIPLES.md (no real money, no cash-out, no pay-to-win) remain fixed.
 
 ## Competition formats (the big structural layer)
 
