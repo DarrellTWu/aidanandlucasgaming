@@ -11,8 +11,13 @@ The weaknesses are in the **application layer** above the packages. There is no 
 ## Findings
 
 ### A-01 — The background "tick" runs inside page renders, several times per request, and writes every time
-- **Severity:** High (performance, cost, and reliability once there is real traffic)
-- **Status:** Confirmed by reading code; quantify with a load test before fixing.
+- **Severity:** Medium today, High before a public launch (write load and growth, not current latency)
+- **Status:** Confirmed by reading code and by measurement (below).
+- **Measured (2026-12-18, instrumented copy of `028aab6`, production build, seeded PGlite, 25 players):**
+  - Board (`/`) runs **2 full ticks per render**; `/leaderboard`, `/bets`, `/me` run 1 each. Each tick took **47–99 ms** inside `tickSteps`.
+  - 20 Board requests at concurrency 10 ran **40 ticks**: none shared the in-process run and none were skipped by the lease, so neither guard did its job under load.
+  - However, **disabling the tick did not measurably change end-to-end latency at this scale**: serial p50 0.12 s with tick vs 0.15 s without; parallel p50 1.20 s vs 1.27 s, both within noise. At seed scale the tick is not the bottleneck; something else in the render dominates. That needs its own profiling (see W-04/W-05/W-06).
+  - So the case for fixing A-01 rests on: (a) every page view is several write transactions (lease upsert, futures upsert, event upserts), which matters on Neon (network round trips per statement, connection slots, compute billing), (b) the cost grows with open bets and active competitions system-wide, and (c) step failures and slow steps (push sends) land on whichever user's request ran them. It does **not** rest on latency measured today.
 - **Evidence:**
   - `apps/web/src/server/runtime.ts:7-15` — `getDbAfterTick()` awaits a full `tick()` before returning the DB handle.
   - `getDbAfterTick()` is called by **25** read functions in `apps/web/src/lib/data.ts` and by most other `lib/*-data.ts` files and server actions.
