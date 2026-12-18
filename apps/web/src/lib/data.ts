@@ -656,7 +656,7 @@ export async function getSharedBet(betId: string): Promise<SharedBetView | null>
     .where(eq(schema.user.id, bet.userId))
     .limit(1);
   const [view] = await toBetViews(db, [bet], { viewerId: viewer?.id ?? null, reactions: true, tailability: true });
-  return { bet: view!, bettorName: owner[0]?.displayName ?? "A player", isOwner, signedIn: viewer !== null };
+  return { bet: view!, bettorName: owner[0]?.displayName ?? "A player", bettorId: bet.userId, isOwner, signedIn: viewer !== null };
 }
 
 // ---------------------------------------------------------------------------

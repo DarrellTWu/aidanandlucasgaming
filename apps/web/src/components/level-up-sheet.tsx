@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ackLevelUpAction } from "@/app/progression-actions";
+import { ShareButton } from "./share-button";
 
 /** Shown once on the next page load after leveling up. It marks itself seen right away, so a reload never repeats it. */
-export function LevelUpSheet({ level, unlocks }: { level: number; unlocks: string[] }) {
+export function LevelUpSheet({ level, unlocks, profilePath }: { level: number; unlocks: string[]; profilePath?: string }) {
   const [open, setOpen] = useState(true);
   useEffect(() => {
     void ackLevelUpAction();
@@ -33,6 +34,7 @@ export function LevelUpSheet({ level, unlocks }: { level: number; unlocks: strin
         )}
         <div className="flex flex-wrap gap-2">
           <Link href="/me/locker" onClick={() => setOpen(false)} className="btn btn-primary btn-sm">Equip</Link>
+          {profilePath && profilePath !== "/u/" && <ShareButton path={profilePath} title={`I reached level ${level} on Aidan & Lucas Gaming`} text={`Level ${level} on Aidan & Lucas Gaming. Play money only.`} />}
           <Link href="/leaderboard" onClick={() => setOpen(false)} className="btn btn-secondary btn-sm">See leaderboard</Link>
         </div>
       </div>

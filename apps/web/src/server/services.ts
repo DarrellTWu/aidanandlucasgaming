@@ -25,6 +25,7 @@ import {
   getContest,
   getContestEntry,
   getSelectionsWithContext,
+  getUserByDisplayName,
   getWalletForDay,
   isGroupMember,
   listOpenBetsWithLegs,
@@ -41,12 +42,13 @@ import {
   type EventRow,
 } from "@alg/db";
 import type { OddsProvider } from "@alg/odds";
-import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { settleFutures, syncFutures } from "./futures-services";
 import { awardBoardFinishes, awardPoolFinals } from "./progression-services";
 import { notifyBracketTick, notifyPoolTick, notifyRecapsReady, notifyTailed, pruneOldNotifications } from "./notification-services";
 import { betPlacementRefusal } from "./health-services";
 import { slipSchema } from "../lib/schemas";
+import { sanitizeRef } from "../lib/share-cards";
 import {
   grantAchievementsFor,
   recordBracketChampion,
@@ -574,4 +576,30 @@ export async function registerSignup(db: Db, userId: string, inviteCode: string 
     console.error("[sign-up] social follow-ups failed", e);
   }
   return group.id;
+}
+
+/**
+ * Records a sign-up that came from a shared link (`?ref=<displayName>`): credits that player as the referrer.
+ * Recognition only (plus referral XP once the new player finishes the Rookie quests). First referral wins: a sign-up
+ * that already has a referrer or invite code is left alone; unknown names and self-referrals are ignored.
+ * Returns true when a referral was recorded. Never throws.
+ */
+export async function recordShareReferral(db: Db, newUserId: string, rawRef: unknown): Promise<boolean> {
+  const name = sanitizeRef(rawRef);
+  if (!name) return false;
+  try {
+    const referrer = await getUserByDisplayName(db, name);
+    if (!referrer || referrer.id === newUserId) return false;
+    const updated = await db
+      .update(schema.user)
+      .set({ referredByUserId: referrer.id })
+      .where(and(eq(schema.user.id, newUserId), isNull(schema.user.referredByUserId), isNull(schema.user.signupInviteCode)))
+      .returning({ id: schema.user.id });
+    if (updated.length === 0) return false;
+    await grantAchievementsFor(db, referrer.id, new Date()); // Talent Scout counts referrals
+    return true;
+  } catch (e) {
+    console.error("[sign-up] share referral failed", e);
+    return false;
+  }
 }

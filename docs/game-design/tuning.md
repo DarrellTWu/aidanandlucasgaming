@@ -114,7 +114,10 @@ All of these are literals or fields of `LEAGUE_CONFIG` in one file; there is no 
 | Members per group | 500 | `MAX_MEMBERS_PER_GROUP` in `tuning.ts` | Group size | | Big communities hit it | Low |
 | Group name length | 40 | `GROUP_NAME_MAX` in `tuning.ts` (also used by `schemas.ts`) | | | | Low |
 | Invite code | 10 chars from 31 symbols | `INVITE_CODE_LENGTH`, `CODE_ALPHABET` | Guessability | Rate-limited preview | Guessing attempts | Low |
-| Referral rule | Group owner credited on new sign-up via invite; no reward | `recordInviteSignup` in `groups.ts` | Referral metric | Recognition only | Want to credit sharer | Low |
+| Referral rule | Group owner credited on new sign-up via invite; a `?ref=<name>` share link credits that player (group invite wins; first wins; no self). No coins | `recordInviteSignup` in `groups.ts`; `recordShareReferral` in `apps/web/src/server/services.ts` | Referral metric | Recognition | Want a bigger reward | Low |
+| Referral XP | 100 XP to the referrer once, when the referred player completes the Rookie quests | `XP_REFERRAL` in `tuning.ts`; `awardReferrerXp` in `progression-services.ts` | Referrer XP | ADR 0011 allows referral XP, never coins | Referral farming | Low |
+| Share-ref cookie | `alg_ref`, 30 days, first valid ref wins | `REF_COOKIE`, `REF_COOKIE_MAX_AGE_S` in `apps/web/src/lib/share-cards.ts` | Attribution window | | Attribution too short or long | Low |
+| Share-card caching | Settled / public cards: public, 5 min (+10 min stale); open or owner-only: private, no-store | `renderCard` in `apps/web/src/server/og/kit.tsx` | Staleness of previews | | Cards look stale | Low |
 | Display name | `^[A-Za-z0-9_]{3,20}$` | `DISPLAY_NAME_RE` in `apps/web/src/lib/validation.ts` | Identity | | | Medium (existing names) |
 | Password length | 8-128 | `signUpSchema` in `schemas.ts`; `minPasswordLength: 8` in `apps/web/src/server/auth.ts` — **NOT CENTRALIZED** | | | | Low |
 | Profile recent bets | 20 | `getProfile` in `data.ts` — **NOT CENTRALIZED** | | | | Low |
@@ -251,7 +254,7 @@ Mission metrics (README): engaged users, time on platform, referrals. Health met
 | Registered users, sign-ups per day | Reach | **Yes** | `user.created_at` |
 | Engaged users (DAU/WAU/MAU) | Mission | **Partly** | No activity log. Proxy: distinct `bets.user_id` by `placed_at`, `contest_entries.joined_at`, `ledger_entries` (daily_topup is written on any activity day, which is a decent "was active" signal, with a lag for missed days), and Better Auth `session` rows. Page views are not recorded |
 | Time on platform | Mission | **No** | No session/event telemetry. `session.created_at/updated_at` is too coarse |
-| Referrals (friends brought in) | Mission | **Yes** | `count(*) where referred_by_user_id is not null`, by owner. Note it counts sign-ups through group invite links only, credited to the group owner |
+| Referrals (friends brought in) | Mission | **Yes** | `count(*) where referred_by_user_id is not null`, by owner. Counts sign-ups through group invite links (credited to the group owner) and `?ref=` share links (credited to the sharer) |
 | Group count, members per group, group boards active | Social health | **Yes** | `groups`, `group_members` |
 | % busted players | Is the allowance enough? | **Yes** | Season wallets with `balance < 10` (`MIN_STAKE`) and no open bets, per day / at end of day; also players with balance < 10 who return next day |
 | Retention after bust | Does busting churn people? | **Partly** | Compare return rate (bets on later days) of busted vs non-busted from `bets` and `wallets`; needs a daily snapshot of balances (derive from the ledger) |

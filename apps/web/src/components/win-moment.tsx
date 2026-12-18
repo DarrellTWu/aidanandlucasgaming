@@ -32,7 +32,7 @@ export function WinMoment({ headline, net, sub, sharePath, shareTitle }: { headl
       <h2 className="relative mt-4 font-display text-6xl font-bold leading-none text-yellow tabular-nums [text-shadow:0_4px_0_#1b1340]">+{net.toLocaleString("en-US")}</h2>
       <p className="relative mt-2 text-base font-bold">{sub}</p>
       <div className="relative mt-6 flex flex-wrap justify-center gap-3">
-        <ShareButton path={sharePath} title={shareTitle} label="Share with friends" />
+        <ShareButton path={sharePath} title={shareTitle} label="Share with friends" variant="yellow" />
         <ButtonLink href="/leaderboard" variant="secondary" className="btn-sm">See leaderboard</ButtonLink>
       </div>
     </section>

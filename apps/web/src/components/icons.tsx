@@ -1,7 +1,7 @@
 // Inline SVG icons (no emoji anywhere): reactions and achievement badges.
 import type { AchievementTier, ReactionKind } from "@alg/core";
 
-const stroke = {
+export const stroke = {
   fill: "none",
   stroke: "currentColor",
   strokeWidth: 1.8,
@@ -31,7 +31,7 @@ export function ReactionIcon({ kind, className = "h-4 w-4" }: { kind: ReactionKi
   );
 }
 
-const tierFill: Record<AchievementTier, string> = {
+export const tierFill: Record<AchievementTier, string> = {
   bronze: "#e29a5b",
   silver: "#d5dbe8",
   gold: "#ffc933",
@@ -39,7 +39,7 @@ const tierFill: Record<AchievementTier, string> = {
   diamond: "#a9c8ff",
 };
 
-const glyph: Record<string, React.ReactNode> = {
+export const glyph: Record<string, React.ReactNode> = {
   first_win: <path d="M8.5 12.5l2.5 2.5 4.5-5" />,
   three_leg_club: <path d="M8.5 9.5h5l-3 2.5h2.5a1.8 1.8 0 1 1-1.8 2.3" />,
   long_shot: <path d="M9 15l6-6M10 9h5v5" />,

@@ -16,6 +16,8 @@ import { ActivityPing } from "@/components/activity-ping";
 import { ReminderBanner } from "@/components/health-panels";
 import { LevelUpSheet } from "@/components/level-up-sheet";
 import { LeaderboardVisit } from "@/components/leaderboard-visit";
+import { ShareRefProvider } from "@/components/share-button";
+import { RefCapture } from "@/components/ref-capture";
 import { getViewerProgress } from "@/lib/progress-data";
 
 export const metadata: Metadata = {
@@ -31,6 +33,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col antialiased">
+        <ShareRefProvider value={viewer?.displayName ?? null}>
+        {!viewer && <RefCapture />}
         <SlipProvider wallets={slipWallets}>
           <NavBar viewer={viewer} balance={wallet?.balance ?? null} unread={unread} progress={progress} />
           <div className="mx-auto flex w-full max-w-[1380px] flex-1 items-start gap-7 px-4 pb-44 pt-6 sm:px-8 lg:pb-0">
@@ -49,12 +53,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <MobileTabBar viewer={viewer} />
           {viewer && <ActivityPing />}
           {viewer && <LeaderboardVisit />}
-          {progress?.levelUp && <LevelUpSheet level={progress.levelUp.level} unlocks={progress.levelUp.unlocks} />}
+          {progress?.levelUp && <LevelUpSheet level={progress.levelUp.level} unlocks={progress.levelUp.unlocks} profilePath={`/u/${encodeURIComponent(viewer?.displayName ?? "")}`} />}
           <footer className="border-t-3 border-line bg-surface-2 px-4 py-4 pb-24 text-center text-xs font-bold text-muted lg:pb-4">
             Play money only. Coins have no cash value and can&apos;t be bought or withdrawn.{" "}
             <Link href="/learn/odds" className="underline">How odds work</Link>
           </footer>
         </SlipProvider>
+        </ShareRefProvider>
       </body>
     </html>
   );

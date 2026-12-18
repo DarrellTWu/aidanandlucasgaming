@@ -23,6 +23,7 @@ import {
   weekBounds,
   STREAK_FREEZE_EVERY,
   XP_MISSION,
+  XP_REFERRAL,
   XP_SETTLED_BET,
   XP_SETTLED_BET_DAILY_CAP,
   XP_SETTLED_BET_WON_BONUS,
@@ -57,11 +58,13 @@ import {
   markMissionDone,
   notify,
   touchStreak,
+  schema,
   type Db,
   type MissionRow,
   type PoolTickDetail,
   claimProgressRefresh,
 } from "@alg/db";
+import { eq } from "drizzle-orm";
 import type { SettledBetInfo } from "./social-services";
 
 async function safely(label: string, fn: () => Promise<void>): Promise<void> {
@@ -90,6 +93,7 @@ export async function refreshProgress(db: Db, userId: string, now: Date, opts: {
         if (q.done) await awardXpSafe(db, { userId, amount: q.xp, reason: "quest", ref: q.id, dedupeKey: `quest:${q.id}`, now });
       }
       questsComplete = line.complete;
+      if (questsComplete) await awardReferrerXp(db, userId, now);
     }
     await backfillAchievementXp(db, userId, now);
     const last = await latestPlayAt(db, userId);
@@ -269,4 +273,11 @@ async function awardXpMonthRewards(db: Db, seasonId: string, now: Date): Promise
   for (const r of board.filter((x) => x.rank <= XP_BOARD_MONTH_FRAME_TOP)) {
     await grantCosmetic(db, { userId: r.userId, kind: "frame", cosmeticId: XP_BOARD_FRAME_ID, source: `xp_month:${seasonId}`, expiresAt: null, now });
   }
+}
+
+/** The referrer (share link or group invite) gets XP once when the player they brought in completes the Rookie quests. XP only, never coins. */
+async function awardReferrerXp(db: Db, newUserId: string, now: Date): Promise<void> {
+  const [row] = await db.select({ ref: schema.user.referredByUserId }).from(schema.user).where(eq(schema.user.id, newUserId)).limit(1);
+  if (!row?.ref || row.ref === newUserId) return;
+  await awardXpSafe(db, { userId: row.ref, amount: XP_REFERRAL, reason: "referral", ref: newUserId, dedupeKey: `referral:${newUserId}`, now });
 }

@@ -34,7 +34,8 @@ Source of truth: `packages/db/src/repo/{groups,social,achievements}.ts`, `packag
 | What counts | A **new sign-up** through a group invite link. The sign-up stores `signup_invite_code` and `referred_by_user_id` |
 | Who is credited | The **group owner** at that time, not the member who shared the link. No self-referral |
 | First sign-up wins | The referral is recorded only if the user has no recorded invite code yet |
-| Reward | **None.** Recognition only, never coins (code comments; PRINCIPLES). The count is shown as "Friends you've brought in" |
+| Reward | **No coins, ever** (PRINCIPLES). Recognition ("Friends you've brought in") plus **100 XP to the referrer** once, when the referred player completes the Rookie quests (`XP_REFERRAL`; progression.md section 2). Applies to group-invite and share-link referrals alike |
+| Share-link referrals | Shared links carry `?ref=<displayName>` (see Share cards). A visitor's first valid `ref` is kept in the `alg_ref` cookie (30 days) and recorded at sign-up through the same `referred_by_user_id` column (no new table). **Group invite wins**: a sign-up that already has an invite code or referrer is not overwritten. Unknown names, malformed values and self-referrals are ignored; signed-in visitors are not captured |
 | Visibility | Only on your own profile |
 | Group join | The new user is also joined to the group; a full group still records the referral but does not join |
 | Not counted | Existing users joining a group by link are not referrals; the count has no time window |
@@ -60,6 +61,20 @@ Not shown: other open bets, contest bets, balance.
 ### Shareable bets (`/bet/<id>`)
 
 A bet's page is visible to anyone once it is settled, and to its owner at any time. Open bets of others are shown only if the owner turned on "share my open picks" and the viewer shares a group with them (contest bets never). Bets can carry reactions and tail/fade buttons. The Share button is hidden on open bets.
+
+### Share cards (viral loop)
+
+Every celebratory or brag-worthy page has a 1200x630 image (`next/og`, Arcade League look, bundled Fredoka and Nunito fonts under `apps/web/src/assets/fonts`, OFL licences alongside) and large-card metadata (`og:image` and `twitter:card = summary_large_image`, absolute URLs from `BETTER_AUTH_URL`, else the request host). Images live at `/og/...` and are built only from public data: never balances, never open bets the viewer may not see.
+
+| Card | Page it previews | Shows |
+|---|---|---|
+| `/og/bet/<id>` | `/bet/<id>` | Up to 4 legs (+N more), odds, stake to payout, WON / LOST / PUSH / OPEN stamp, net profit on wins, player name with avatar, frame, level and main. Open bets render only for viewers allowed to see them (owner; opted-in group co-members); crawlers and everyone else get a generic brand card with no data and no caching |
+| `/og/profile/<name>` | `/u/<name>` | Level, title, avatar and frame, main, first fandom badge, season rank, season profit, record, top 3 showcase badges |
+| `/og/achievement/<name>/<id>` | `/u/<name>/achievements/<id>` (new public page, earned badges only; others 404) | Tier, XP, description, "X% of players have this", earned date |
+| `/og/recap/<name>/<season>` | `/u/<name>/recap/<season>` | "Wrapped": season profit, rank, best hit, biggest winning parlay, favourite team (most-bet team in moneyline and spread legs) |
+| `/og/leaderboard` | `/leaderboard` | Top 3 of the season profit board on a podium and the placeholder prize line |
+
+Share buttons (`ShareButton`: Web Share API, else copy the link with a toast) are on settled bets (bet page, My Bets, feed, win moment), the level-up sheet, profile, `/me/achievements` (each earned badge), the achievement page, the recap and the season leaderboard. Open bets have no Share button. A signed-in sharer's name is appended as `?ref=` automatically.
 
 ### Ratings and tiers
 
