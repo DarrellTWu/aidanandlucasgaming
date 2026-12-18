@@ -62,7 +62,7 @@ export function ChallengeForm() {
         <WindowAndLeague idPrefix="duel" />
       </div>
       <button type="submit" disabled={pending} className={button}>{pending ? "Sending..." : "Send challenge"}</button>
-      <p role="alert" className="min-h-5 text-sm text-danger">{state.error}</p>
+      <p role="alert" className="min-h-5 empty:hidden text-sm text-danger">{state.error}</p>
     </form>
   );
 }
@@ -88,7 +88,7 @@ export function GroupTournamentForm({ groupId }: { groupId: string }) {
         <WindowAndLeague idPrefix="gt" />
       </div>
       <button type="submit" disabled={pending} className={button}>{pending ? "Creating..." : "Create tournament"}</button>
-      <p role="alert" className="min-h-5 text-sm text-danger">{state.error}</p>
+      <p role="alert" className="min-h-5 empty:hidden text-sm text-danger">{state.error}</p>
     </form>
   );
 }

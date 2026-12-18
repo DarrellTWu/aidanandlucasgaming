@@ -400,7 +400,7 @@ export function GroupPoolForm({ groupId }: { groupId: string }) {
         <p className="text-xs text-muted">Survivor: entry closes at the first kickoff, and anyone without a pick by a round&apos;s first kickoff is out for that round.</p>
       )}
       <button type="submit" disabled={pending} className={button}>{pending ? "Creating..." : "Create pool"}</button>
-      <p role="alert" className="min-h-5 text-sm text-danger">{state.error}</p>
+      <p role="alert" className="min-h-5 empty:hidden text-sm text-danger">{state.error}</p>
     </form>
   );
 }

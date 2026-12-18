@@ -37,9 +37,8 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
    - Live bets are singles only.
    - No survivor second-chance.
 7. **Minor UI leftovers:**
-   - The group page offers "Start a league" while a league is already running.
-   - The used-team state on survivor picks has never been seen with real data.
-   - Some screens were only checked by screenshot at one size.
+   - The used-team state on survivor picks has never been seen with real data (the seeded survivor pool is under way and cannot be joined).
+   - The skill board's unranked table has a blank rank column header.
 8. **Docs vs code:** open discrepancies are listed at the bottom of `game-design/tuning.md`.
 
 ## Open owner decisions

@@ -22,7 +22,7 @@ export function CreateGroupForm() {
         />
         <button type="submit" disabled={pending} className={button}>{pending ? "Creating..." : "Create group"}</button>
       </div>
-      <p role="alert" className="min-h-5 text-sm text-danger">{state.error}</p>
+      <p role="alert" className="min-h-5 empty:hidden text-sm text-danger">{state.error}</p>
     </form>
   );
 }

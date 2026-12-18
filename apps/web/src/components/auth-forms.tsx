@@ -10,7 +10,7 @@ const button =
 
 function ErrorText({ error }: { error?: string }) {
   return (
-    <p role="alert" className="min-h-5 text-sm text-danger">
+    <p role="alert" className="min-h-5 empty:hidden text-sm text-danger">
       {error}
     </p>
   );

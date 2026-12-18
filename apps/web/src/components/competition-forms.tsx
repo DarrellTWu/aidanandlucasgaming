@@ -55,7 +55,7 @@ export function BracketForm({ groupId, options, idPrefix = "br" }: { groupId?: s
         {groupId ? "Only members of this group can join." : "Share the invite link on the bracket page to let friends in."} Seeded by duel rating when it starts; if the bracket is not full, the top seeds get byes.
       </p>
       <button type="submit" disabled={pending} className={button}>{pending ? "Creating..." : "Create bracket"}</button>
-      <p role="alert" className="min-h-5 text-sm text-danger">{state.error}</p>
+      <p role="alert" className="min-h-5 empty:hidden text-sm text-danger">{state.error}</p>
     </form>
   );
 }
@@ -92,7 +92,7 @@ export function LeagueForm({ groupId, months }: { groupId: string; months: { mon
       </div>
       <p className="text-xs text-muted">Members opt in until the first Monday, then one duel a week against a different member. With four or more players the last week is playoffs.</p>
       <button type="submit" disabled={pending} className={button}>{pending ? "Creating..." : "Create league"}</button>
-      <p role="alert" className="min-h-5 text-sm text-danger">{state.error}</p>
+      <p role="alert" className="min-h-5 empty:hidden text-sm text-danger">{state.error}</p>
     </form>
   );
 }

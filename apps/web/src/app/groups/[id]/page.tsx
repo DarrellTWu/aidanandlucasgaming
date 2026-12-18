@@ -128,10 +128,12 @@ export default async function GroupPage({ params, searchParams }: { params: Prom
             ))}
           </ul>
         )}
-        <div className="card p-4">
-          <h3 className="mb-3 text-lg">Start a league</h3>
-          <LeagueForm groupId={group.id} months={leagueMonths} />
-        </div>
+        {competitions.leagues.some((c) => c.status === "open" || c.status === "live") ? null : (
+          <div className="card p-4">
+            <h3 className="mb-3 text-lg">Start a league</h3>
+            <LeagueForm groupId={group.id} months={leagueMonths} />
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="pools">
