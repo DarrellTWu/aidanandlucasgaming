@@ -1,3 +1,4 @@
+import { after } from "next/server";
 // Web push delivery (docs/ARCHITECTURE.md "Web push"). Pushes ride on in-app notifications: when notify() creates a
 // row and the player has opted in (has a subscription) and left the category on, a push goes out, subject to
 // quiet hours and a daily cap. Everything here swallows errors: push never fails or undoes the action behind it.
@@ -162,10 +163,19 @@ export async function deliverPush(db: Db, notificationId: string, opts: DeliverO
 export function installPushHook(): void {
   setNotificationCreatedHook(async (db, n) => {
     if (!pushEnabled()) return;
+    const run = async () => {
+      try {
+        await withTimeout(deliverPush(db, n.id, { now: new Date() }), PUSH_SEND_TIMEOUT_MS * 2, "failed" as DeliverOutcome);
+      } catch (e) {
+        console.error("[push] delivery failed", n.kind, e);
+      }
+    };
+    // Inside a request, deliver after the response is sent so a bet, follow or settlement never waits on a push
+    // service. Outside a request scope (scripts, tests) after() throws, so deliver inline.
     try {
-      await withTimeout(deliverPush(db, n.id, { now: new Date() }), PUSH_SEND_TIMEOUT_MS * 2, "failed" as DeliverOutcome);
-    } catch (e) {
-      console.error("[push] delivery failed", n.kind, e);
+      after(run);
+    } catch {
+      await run();
     }
   });
 }
