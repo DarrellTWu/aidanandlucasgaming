@@ -22,11 +22,14 @@ test("sign up a new player with the 18+ attestation", async ({ page }) => {
   await expect(page.getByTestId("welcome-headline")).toContainText("coins to play with");
   await page.getByRole("link", { name: "Learn odds" }).click();
   await expect(page.getByRole("heading", { name: "What the number means" })).toBeVisible();
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Today's matchups" })).toBeVisible();
+  // The guide is marked read by a background call after the page renders; reload the Board until it shows.
   const starter = page.getByTestId("starter-checklist");
-  await expect(starter.getByRole("heading", { name: "Your starter list" })).toBeVisible();
-  await expect(starter.getByLabel("1 of 5 done")).toBeVisible();
+  await expect(async () => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Today's matchups" })).toBeVisible();
+    await expect(starter.getByRole("heading", { name: "Your starter list" })).toBeVisible();
+    await expect(starter.getByLabel("1 of 5 done")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
 
   // Sign out and back in.
   await page.getByRole("button", { name: "Sign out" }).click();
