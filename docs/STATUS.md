@@ -1,4 +1,4 @@
-_Latest work: `claude/kind-curie-upyntl` @ 2026-12-18 (merging `claude/jolly-hopper-5i8m5k` in progress)._
+_Latest work: `claude/kind-curie-upyntl` @ 2026-12-18 (includes `claude/jolly-hopper-5i8m5k`)._
 
 # Status
 
