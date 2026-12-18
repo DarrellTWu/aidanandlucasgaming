@@ -26,6 +26,8 @@ export interface PlaceBetInput {
   kind?: Exclude<BetKind, "future">;
   /** Placed in play at a re-derived live price. */
   isLive?: boolean;
+  /** Placement time (the caller's clock). Defaults to the database clock; daily limits count by this. */
+  placedAt?: Date;
 }
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -70,6 +72,7 @@ async function insertBetTx(
       kind: input.kind ?? "standard",
       isLive: input.isLive ?? false,
       groupId: input.groupId ?? null,
+      ...(input.placedAt ? { placedAt: input.placedAt } : {}),
     })
     .returning();
   const legRows = await tx
@@ -116,6 +119,7 @@ export interface PlaceBetGroupInput {
   userId: string;
   seasonId: string;
   dayId: string;
+  placedAt?: Date;
   contestId?: string | null;
   /** selections in the round robin (N) and legs per parlay (k) */
   selectionCount: number;
@@ -158,6 +162,7 @@ export async function placeBetGroup(db: Db, input: PlaceBetGroupInput): Promise<
           stake: stakePerBet,
           potentialPayout: b.potentialPayout,
           legs: b.legs,
+          placedAt: input.placedAt,
           groupId: group!.id,
         }),
       );

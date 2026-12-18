@@ -174,6 +174,7 @@ export async function placeSgpForUser(db: Db, userId: string, input: unknown, no
       userId,
       seasonId: seasonIdFor(now),
       dayId: dayIdFor(now),
+      placedAt: now,
       contestId,
       stake,
       potentialPayout: payout,
@@ -257,6 +258,7 @@ export async function placeTeaserForUser(db: Db, userId: string, input: unknown,
       userId,
       seasonId: seasonIdFor(now),
       dayId: dayIdFor(now),
+      placedAt: now,
       contestId,
       stake,
       potentialPayout: payout,
@@ -312,6 +314,7 @@ export async function placeRoundRobinForUser(db: Db, userId: string, input: unkn
       userId,
       seasonId: seasonIdFor(now),
       dayId: dayIdFor(now),
+      placedAt: now,
       contestId,
       selectionCount: legs.length,
       legsPerParlay: k,
@@ -389,6 +392,7 @@ export async function placeLiveBetForUser(db: Db, provider: OddsProvider, userId
       userId,
       seasonId: seasonIdFor(now),
       dayId: dayIdFor(now),
+      placedAt: now,
       contestId,
       stake,
       potentialPayout: payout,
@@ -430,7 +434,7 @@ export async function placeFutureForUser(db: Db, userId: string, input: unknown,
   if (stake > wallet.balance) return insufficient();
   const payout = futuresPayout(stake, americanOdds);
   try {
-    const bet = await placeFutureBet(db, { userId, seasonId, dayId, selectionId, stake, potentialPayout: payout });
+    const bet = await placeFutureBet(db, { userId, seasonId, dayId, selectionId, stake, potentialPayout: payout, placedAt: now });
     return { ok: true, betId: bet.id, betIds: [bet.id], groupId: null, stake, totalStake: stake, potentialPayout: payout, balance: wallet.balance - stake };
   } catch (e) {
     if (e instanceof InsufficientBalanceError) return insufficient();

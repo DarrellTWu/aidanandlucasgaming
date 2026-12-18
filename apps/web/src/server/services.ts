@@ -387,6 +387,7 @@ export async function placeBetForUser(
       legs: dbLegs,
       tailedFromBetId: origin?.betId ?? null,
       tailMode: origin?.mode ?? null,
+      placedAt: now,
     });
     if (originalOwnerId) {
       // Tastemaker counts tailers: re-check the original bettor. Never fail a placed bet over it.

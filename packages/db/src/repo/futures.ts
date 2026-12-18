@@ -65,6 +65,8 @@ export interface PlaceFutureInput {
   selectionId: string;
   stake: number;
   potentialPayout: number;
+  /** Placement time (the caller's clock). Defaults to the database clock. */
+  placedAt?: Date;
 }
 
 /** Debit the stake and record a futures bet (season wallet). Price/market validation is the caller's job. */
@@ -88,7 +90,7 @@ export async function placeFutureBet(db: Db, input: PlaceFutureInput): Promise<B
     if (!sel) throw new NotFoundError("futures selection");
     const [bet] = await tx
       .insert(bets)
-      .values({ userId, walletId: wallet.id, seasonId, contestId: null, stake, potentialPayout, kind: "future" })
+      .values({ userId, walletId: wallet.id, seasonId, contestId: null, stake, potentialPayout, kind: "future", ...(input.placedAt ? { placedAt: input.placedAt } : {}) })
       .returning();
     await tx.insert(betFutures).values({
       betId: bet!.id,
