@@ -1,7 +1,7 @@
 // How a player is shown everywhere: avatar + frame, level chip, title and fandom badges (ADR 0011).
 // Server-safe (no hooks). Pass `flair` from getFlair(); without it the row falls back to a plain initials avatar.
 import Link from "next/link";
-import { avatarById, teamCode, teamColor, teamIdFor, type AvatarShape, type PlayerFlair } from "@alg/core";
+import { avatarById, teamCode, teamColor, teamIdFor, type AvatarShape, type League, type PlayerFlair } from "@alg/core";
 
 const INK = "#1b1340";
 
@@ -144,6 +144,15 @@ export function PlayerName({
       {flair?.fandom.map((f) => <FandomBadge key={f.league} name={f.name} teamId={f.teamId} />)}
       {flair && showTitle && flair.title && <span className="hidden text-xs font-extrabold text-muted sm:inline">{flair.title}</span>}
       {children}
+    </span>
+  );
+}
+
+/** "Your main: NBA" (own pages) or "Main: NBA" (others'). The sport a player plays most. */
+export function MainChip({ league, own = false, className = "" }: { league: League; own?: boolean; className?: string }) {
+  return (
+    <span data-testid="main-chip" className={`chip !bg-yellow !text-ink ${className}`} title={own ? "Your main sport: double XP on bets in it" : `Main sport: ${league}`}>
+      {own ? "Your main" : "Main"}: {league}
     </span>
   );
 }

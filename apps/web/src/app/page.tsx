@@ -9,7 +9,8 @@ import { getViewer } from "@/lib/data";
 import { getProvider } from "@/server/provider";
 import { listLiveBoard } from "@/server/bet-services";
 import { RookieQuestsCard } from "@/components/rookie-quests";
-import { getQuestCard } from "@/lib/progress-data";
+import { getQuestCard, getTodayView } from "@/lib/progress-data";
+import { TodayPanel } from "@/components/today-panel";
 import { RealityCheckCard } from "@/components/health-panels";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function BoardPage() {
   const live = await listLiveBoard(getProvider(), new Date());
   const standing = await getSeasonStanding();
   const quests = await getQuestCard();
+  const today = await getTodayView();
   return (
     <div className="space-y-10">
       <header>
@@ -31,6 +33,7 @@ export default async function BoardPage() {
       </div>
       <RealityCheckCard />
       {quests && <RookieQuestsCard line={quests} />}
+      {today && <TodayPanel view={today} compact />}
       <BoardTabs active="games" />
       <LiveBoard initial={live} signedIn={viewer !== null} />
       {feed && <FeedPanel items={feed} />}

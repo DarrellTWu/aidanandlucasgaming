@@ -8,7 +8,7 @@ import { BadgeGrid, Stat } from "@/components/profile-parts";
 import { SharePicksToggle } from "@/components/share-picks-toggle";
 import { profitText } from "@/components/leaderboard-table";
 import { getProfile } from "@/lib/data";
-import { FandomBadge, LevelChip, PlayerAvatar } from "@/components/player-flair";
+import { FandomBadge, LevelChip, MainChip, PlayerAvatar } from "@/components/player-flair";
 import { getFlair } from "@/lib/progress-data";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +36,7 @@ export default async function ProfilePage({ params }: Props) {
             <h1 className="break-words text-2xl sm:text-3xl">{p.displayName}</h1>
             {flair && <LevelChip level={flair.level} />}
             {flair?.fandom.map((f) => <FandomBadge key={f.league} name={f.name} teamId={f.teamId} />)}
+            {flair?.main && <MainChip league={flair.main} />}
           </div>
           {flair?.title && <p className="text-sm font-extrabold text-muted" data-testid="profile-title">{flair.title}</p>}
           <p className="mt-1 text-sm text-muted tabular-nums" data-testid="follow-counts">

@@ -24,6 +24,8 @@ export type NotificationKind =
   | "tailed"
   | "achievement"
   | "level_up"
+  | "mission_complete"
+  | "streak_milestone"
   | "recap_ready";
 
 export type NotificationPayload = Record<string, unknown>;
@@ -160,6 +162,17 @@ const KINDS: Record<NotificationKind, KindDef> = {
   level_up: {
     category: "achievements",
     format: (p) => ({ title: `Level ${Math.max(1, num(p.level, 1))} reached`, body: str(p.unlocks, "Keep going. New cosmetics unlock as you level.") }),
+  },
+  mission_complete: {
+    category: "achievements",
+    format: (p) => ({ title: `Mission complete: ${str(p.title, "Daily mission")}`, body: `+${Math.max(0, num(p.xp, 100))} XP. A new mission is dealt tomorrow.` }),
+  },
+  streak_milestone: {
+    category: "achievements",
+    format: (p) => ({
+      title: `${Math.max(1, num(p.days, 7))}-day streak`,
+      body: p.freezeEarned === true ? "You earned a streak freeze. It covers a missed day automatically." : "Your streak keeps growing. Streaks only pay XP.",
+    }),
   },
   recap_ready: {
     category: "achievements",

@@ -52,14 +52,18 @@ describe("quests", () => {
     expect(QUEST_TOTAL_XP).toBe(800);
     expect(levelForXp(QUEST_TOTAL_XP)).toBe(5);
   });
+  it("quest 1 completes when a main sport is picked, not by teams alone", () => {
+    expect(deriveQuests({ ...emptyQuestFacts(), fandomPicks: 2 }).quests[0]!.done).toBe(false);
+    expect(deriveQuests({ ...emptyQuestFacts(), mainPicked: true }).quests[0]!.done).toBe(true);
+  });
   it("derives done flags from facts", () => {
     const empty = deriveQuests(emptyQuestFacts());
     expect(empty.doneCount).toBe(0);
-    const f = { ...emptyQuestFacts(), fandomPicks: 1, bets: 2, readOddsGuide: true };
+    const f = { ...emptyQuestFacts(), fandomPicks: 1, mainPicked: true, bets: 2, readOddsGuide: true };
     const line = deriveQuests(f);
     expect(line.quests.filter((q) => q.done).map((q) => q.id)).toEqual(["pick_teams", "learn_odds", "first_bet"]);
     expect(line.earnedXp).toBe(350);
-    const all = deriveQuests({ fandomPicks: 2, readOddsGuide: true, bets: 3, multiLegBets: 1, leaderboardVisited: true, competitionEntries: 1, groups: 1 });
+    const all = deriveQuests({ fandomPicks: 2, mainPicked: true, readOddsGuide: true, bets: 3, multiLegBets: 1, leaderboardVisited: true, competitionEntries: 1, groups: 1 });
     expect(all.complete).toBe(true);
     expect(all.earnedXp).toBe(800);
   });

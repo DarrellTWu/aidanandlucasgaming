@@ -14,10 +14,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { createDb, createGroup, equipCosmetic, followUser, joinGroupByCode, listUpcomingEvents, migrate, schema, setFandomPick, setLevelSeen, setShareOpenPicks, type Db } from "@alg/db";
+import { createDb, createGroup, equipCosmetic, followUser, joinGroupByCode, listUpcomingEvents, migrate, schema, setFandomPick, setLevelSeen, setMainSport, setShareOpenPicks, type Db } from "@alg/db";
 import { SIM_TEAMS, SimulatedOddsProvider } from "@alg/odds";
-import { AVATARS, FRAMES, TITLES, dayIdFor, levelForXp, seasonIdFor } from "@alg/core";
+import { AVATARS, FRAMES, TITLES, addDaysToDayId, dayIdFor, levelForXp, seasonIdFor } from "@alg/core";
 import { placeBetForUser, settleOpenBets, syncOdds, type SlipLegRequest } from "../src/server/services";
+import { refreshMissions } from "../src/server/progression-services";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -183,6 +184,7 @@ async function seedProgression(db: Db, now: Date) {
   const byName = new Map(rows.map((r) => [r.displayName, r.id]));
   // Spread from veterans (level 12+) down to brand-new players, in the order of DEMO_NAMES.
   const XP = [4200, 3300, 2800, 2200, 1700, 1300, 1000, 850, 720, 640, 520, 420, 330, 270, 210, 170, 140, 120, 100, 60, 40, 20, 0, 0, 0];
+  const STREAKS = [30, 22, 18, 14, 12, 9, 8, 7, 6, 5, 5, 4, 3, 3, 2, 2, 1, 1, 1];
   for (const [i, name] of DEMO_NAMES.entries()) {
     const id = byName.get(name);
     if (!id) continue;
@@ -203,6 +205,20 @@ async function seedProgression(db: Db, now: Date) {
       if (i % 4 === 3 && league === "NBA") continue; // a few players pick only one league
       const teams = SIM_TEAMS[league];
       await setFandomPick(db, id, league, teams[(i * 3 + (league === "NBA" ? 1 : 0)) % teams.length]!.id, now);
+    }
+    // Phase 2a: a main sport for everyone past the first quest, a play streak that carries on tomorrow, and a dealt hand of missions.
+    if (xp >= 100) {
+      await setMainSport(db, id, i % 2 === 0 ? "NBA" : "NFL", now);
+      const streak = STREAKS[i] ?? 0;
+      if (streak > 0) {
+        await db
+          .insert(schema.userStreaks)
+          .values({ userId: id, current: streak, longest: streak + (i % 4), freezes: i % 3, lastDay: addDaysToDayId(dayIdFor(now), -1) })
+          .onConflictDoUpdate({ target: schema.userStreaks.userId, set: { current: streak, longest: streak + (i % 4), freezes: i % 3, lastDay: addDaysToDayId(dayIdFor(now), -1) } });
+      }
+      // Dealt two days ago so the demo bets since then count toward progress (some complete and pay XP).
+      await refreshMissions(db, id, new Date(now.getTime() - 2 * DAY_MS));
+      await refreshMissions(db, id, now);
     }
   }
 }
