@@ -82,10 +82,13 @@ After the first deploy, run the seed only against a **staging** DB, never produc
    - Each test uses its own seeded demo player (so tests do not interfere) and a per-player `x-forwarded-for`, so the per-IP sign-in limits are not hit. Specs must not depend on seed randomness (the seed uses `randomInt`); pick games by position on the board, not by team name.
    - CI: `.github/workflows/ci.yml` runs install, test, typecheck, lint, build, then e2e (with `playwright install --with-deps chromium`).
    - Not yet covered: futures, survivor pick (the seeded survivor pool is already under way, so it cannot be joined), group invite for brackets and leagues, live bets.
-2. **Full visual QA sweep** at 1440 and 390 of every route, plus fixing the minor UI leftovers listed in STATUS.md.
+2. ~~**Full visual QA sweep**~~ Done 2026-12-18 (two passes; leftovers in STATUS.md).
+2b. **Progression (ADR 0011, `game-design/progression.md`):** phases 1, 2a and 2b are built: XP ledger, levels, Rookie quests, cosmetics, Locker, streaks, daily missions, main sport, 43 achievements, XP boards and board-finish XP. Next: sport-board prizes (owner decision), Pro cosmetics (`design/subscription-proposal.md`), web push for missions and streaks.
 3. **Deploy to staging** once the owner provides Neon + Vercel (section 3), then production-harden: Redis rate limits, email verification, error monitoring.
 4. **Real odds provider** behind `OddsProvider`, once a key is approved. Results ingestion for settlement; keep the simulator for tests and demos.
 5. ~~**Notifications**~~ **In-app done (2026-12-18).** Web push / email can reuse the `notifications` table, the kind registry (`packages/core/src/notifications.ts`) and `notify()`; add a delivery worker keyed on unsent rows and a per-channel preference.
-6. **Phase 3 business:** free tier + flat subscription (cosmetics, social, analytics; never bankroll, odds or rank), prize program for leaders (after legal review).
+6. **Phase 3 business:** free tier + flat subscription, proposal in `design/subscription-proposal.md` (cosmetics, expression, insights, group tools; never coins, XP, odds, rank or prize eligibility), plus a prize program for leaders (placeholder banner live; needs legal review). Billing needs the owner's Stripe account.
 7. **Brand exploration:** replace the placeholder name.
-8. Remaining features from `docs/FEATURES.md`: group chat (needs moderation), more achievements (pools, brackets, leagues, new bet kinds), calibration track records on profiles.
+8. Remaining features from `docs/FEATURES.md`: group chat (needs moderation) and calibration track records on profiles.
+
+**Owner steering docs** (owner comments go here or on the design canvas): `research/engagement-tactics.md`, `design/onboarding-and-metagame.md`, `game-design/progression.md` §12 open questions, and `design/subscription-proposal.md`.
