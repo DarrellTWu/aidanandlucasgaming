@@ -10,6 +10,8 @@ export function Field({
   pattern,
   help,
   defaultValue,
+  required = true,
+  uppercase = false,
 }: {
   id: string;
   label: string;
@@ -20,6 +22,8 @@ export function Field({
   pattern?: string;
   help?: string;
   defaultValue?: string;
+  required?: boolean;
+  uppercase?: boolean;
 }) {
   return (
     <div>
@@ -28,14 +32,14 @@ export function Field({
         id={id}
         name={id}
         type={type}
-        required
+        required={required}
         autoComplete={autoComplete}
         minLength={minLength}
         maxLength={maxLength}
         pattern={pattern}
         defaultValue={defaultValue}
         aria-describedby={help ? `${id}-help` : undefined}
-        className={input}
+        className={uppercase ? `${input} uppercase tracking-widest` : input}
       />
       {help && <p id={`${id}-help`} className="mt-1 text-xs text-muted">{help}</p>}
     </div>

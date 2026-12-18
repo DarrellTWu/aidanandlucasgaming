@@ -20,3 +20,4 @@ export * from "./repo/progression";
 export * from "./repo/streaks-missions";
 export * from "./repo/push";
 export * from "./repo/jobs";
+export * from "./repo/beta";

@@ -83,6 +83,7 @@ export const signUpSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters.").max(128, "Password is too long (128 max)."),
   age: z.literal("on", { error: "You must confirm you are 18 or older." }),
   invite: inviteCodeSchema.optional(),
+  betaCode: z.string().trim().max(40).optional(),
 });
 
 export const signInSchema = z.object({

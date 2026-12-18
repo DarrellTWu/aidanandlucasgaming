@@ -1074,3 +1074,51 @@ export const jobLeases = pgTable("job_leases", {
   /** Last odds sync by any instance (job clock, i.e. the `now` the tick ran with). */
   lastSyncAt: ts("last_sync_at"),
 });
+
+// ---------------------------------------------------------------------------
+// Private beta gate (docs/STATUS.md "Private beta readiness"). Only consulted when BETA_GATE=on.
+// ---------------------------------------------------------------------------
+
+export const betaCodes = pgTable("beta_codes", {
+  id: text("id").primaryKey().$defaultFn(uuid),
+  /** Canonical uppercase, no separators (see normalizeBetaCode). */
+  code: text("code").notNull().unique(),
+  label: text("label"),
+  /** Null = unlimited. */
+  maxUses: integer("max_uses"),
+  uses: integer("uses").notNull().default(0),
+  expiresAt: ts("expires_at"),
+  revokedAt: ts("revoked_at"),
+  /** Admin's email (not a FK: admins are named by ADMIN_EMAILS). */
+  createdBy: text("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const betaRedemptions = pgTable(
+  "beta_redemptions",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    codeId: text("code_id")
+      .notNull()
+      .references(() => betaCodes.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    redeemedAt: ts("redeemed_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("beta_redemptions_user_uq").on(t.userId), index("beta_redemptions_code_idx").on(t.codeId)],
+);
+
+export const betaWaitlist = pgTable(
+  "beta_waitlist",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    /** Lowercased; unique so repeat submissions dedupe. */
+    email: text("email").notNull(),
+    note: text("note"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    /** Set when an admin issued a code from the waitlist shortcut. */
+    invitedCodeId: text("invited_code_id").references(() => betaCodes.id, { onDelete: "set null" }),
+  },
+  (t) => [uniqueIndex("beta_waitlist_email_uq").on(t.email)],
+);

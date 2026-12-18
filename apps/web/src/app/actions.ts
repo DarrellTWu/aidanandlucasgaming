@@ -27,6 +27,7 @@ import {
 import { safeNextPath } from "@/lib/validation";
 import { POLICIES, limitByIp, limitByUser } from "@/server/rate-limit";
 import { getAuth } from "@/server/auth";
+import { abortBetaAccess, claimBetaAccess, finishBetaAccess } from "@/server/beta";
 import { getReadyDb } from "@/server/db";
 import { placeBetForUser, recordShareReferral, registerSignup, type SlipLegRequest } from "@/server/services";
 import { REF_COOKIE } from "@/lib/share-cards";
@@ -84,14 +85,14 @@ export async function placeBetAction(input: PlaceBetInput): Promise<PlaceBetResu
 export interface AuthFormState {
   error?: string;
   /** Echoed back so React's post-action form reset doesn't wipe what the user typed. */
-  values?: { displayName?: string; email?: string; age?: boolean };
+  values?: { displayName?: string; email?: string; age?: boolean; betaCode?: string };
 }
 
 const str = (fd: FormData, k: string) => (typeof fd.get(k) === "string" ? (fd.get(k) as string).trim() : "");
 const TOO_MANY = "Too many attempts. Please wait a few minutes and try again.";
 
 export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<AuthFormState> {
-  const values = { displayName: str(fd, "displayName"), email: str(fd, "email"), age: fd.get("age") === "on" };
+  const values = { displayName: str(fd, "displayName"), email: str(fd, "email"), age: fd.get("age") === "on", betaCode: str(fd, "betaCode") };
   const err = (error: string): AuthFormState => ({ error, values });
 
   const parsed = signUpSchema.safeParse({
@@ -100,9 +101,10 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
     password: formString(fd, "password"),
     age: formString(fd, "age"),
     invite: formString(fd, "invite") || undefined,
+    betaCode: formString(fd, "betaCode") || undefined,
   });
   if (!parsed.success) return err(firstIssue(parsed.error));
-  const { displayName, email, password, invite } = parsed.data;
+  const { displayName, email, password, invite, betaCode } = parsed.data;
 
   if (!(await limitByIp(POLICIES.signUp))) return err(TOO_MANY);
 
@@ -114,11 +116,22 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
     .limit(1);
   if (taken.length > 0) return err("That display name is taken. Please pick another.");
 
+  // Private beta gate (no-op unless BETA_GATE=on). Claims a code use atomically; undone below if sign-up fails.
+  const access = await claimBetaAccess(db, { betaCode, invite, email });
+  if (!access.ok) return err(access.error);
+
   let joinedGroupId: string | null = null;
+  let accountCreated = false;
   try {
     const res = await getAuth().api.signUpEmail({
       body: { email, password, name: displayName, displayName, ageAttestedAt: new Date() },
     });
+    accountCreated = true;
+    try {
+      await finishBetaAccess(db, access, res.user.id);
+    } catch (e) {
+      console.error("[sign-up] beta redemption", e);
+    }
     if (invite) {
       // Never fail a successful sign-up because of the invite.
       try {
@@ -135,6 +148,7 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
       jar.delete(REF_COOKIE);
     }
   } catch (e) {
+    if (!accountCreated) await abortBetaAccess(db, access).catch((er) => console.error("[sign-up] beta release", er));
     if (e instanceof APIError) {
       const msg = String(e.message ?? "");
       if (/exist|already/i.test(msg)) return err("An account with that email already exists. Try signing in.");

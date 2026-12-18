@@ -1,4 +1,4 @@
-_Latest work: `claude/kind-curie-upyntl` @ 2026-12-18 (includes `claude/jolly-hopper-5i8m5k`)._
+_Latest work: `worktree-agent-a3e7dfbcdca23a2ed` (private beta gate, built on `claude/kind-curie-upyntl`) @ 2026-12-18._
 
 # Status
 
@@ -32,6 +32,15 @@ _Last updated: 2026-12-18 (evening) by the project-lead agent. For how to contin
 | Progression (phase 1) | XP ledger and levels (uncapped), Rookie quests, daily / settled-bet / duel / finish XP, avatars, frames, titles and fandom badges, Locker (`/me/locker`), Pick your teams (`/me/teams`), nav XP bar, level-up sheet and notification. Phase 2a adds play streaks, 3 daily missions and main sport (Today panel on `/me` and the Board). Polish adds the sport-board marker, profile trophy case, a 60 s progress-refresh throttle and a compact mobile Board. Phase 2b adds 43 achievements (XP on unlock, rarity, showcase at `/me/achievements`), board-finish XP, XP leaderboards and award cosmetics | ADR 0011, `game-design/progression.md` |
 | Competition | Placeholder season-prize banner, Board "Your standing" card, Leaderboards hero (podium, prize lines at 10 and 100, pinned own row) | `game-design/progression.md` section 8 |
 | Design | **Arcade League** look, 5-destination nav (Board, Play, Leaderboards, Social, Me) | `design/DECISIONS.md` |
+
+## Private beta readiness
+**Built (2026-12-18, migration `0012_beta_gate`):** an invite-only sign-up gate, off by default. With `BETA_GATE=on`, sign-up needs a beta code (admin-created, optional max uses/expiry, revocable, redeemed atomically and rate-limited per IP) or a valid group invite from an existing member (`BETA_ALLOW_GROUP_INVITES`, default on); `?ref=` share links alone do not grant access; existing accounts and sign-in are never gated; the raw auth sign-up endpoint is closed while the gate is on. Gated `/sign-up` explains the private beta, prefills the code from `/sign-up?beta=CODE` and has a waitlist form (email + optional note, deduped, nothing emailed). `/admin/beta` (only `ADMIN_EMAILS`, 404 for everyone else) creates/revokes codes, copies invite links and lists the waitlist with a "create a 1-use code" shortcut. Tests: core + PGlite unit/integration, and `pnpm --filter web e2e:beta`. Design: ARCHITECTURE "Private beta gate", tuning.md section 16.
+
+**Owner steps to open the beta:**
+1. In Vercel, **Production** env vars: `BETA_GATE=on` and `ADMIN_EMAILS=<your sign-in email(s)>` (optional `BETA_ALLOW_GROUP_INVITES=off`).
+2. Merge to `main`, then **immediately** sign up with an `ADMIN_EMAILS` address: those emails skip the gate so the owner can bootstrap (there is no email verification yet, so anyone who registers an admin address first would own that admin login; do this right after the deploy).
+3. Open `/admin/beta`, create codes and send the links (`/sign-up?beta=CODE`); check the waitlist from time to time.
+Still true for launch: no email verification and no cron pinger yet (see below).
 
 ## Known gaps (in rough priority)
 1. **E2E against staging not yet run.** The full Playwright suite (`apps/web/e2e`, ~33 flows incl. bet kinds, competitions, social, progression, push, share cards) runs in CI against a seeded local build; only the smoke subset can target a deployed preview (see HANDOFF.md section 5).

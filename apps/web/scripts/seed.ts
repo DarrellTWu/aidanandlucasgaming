@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { createDb, createGroup, createPool, equipCosmetic, followUser, getShowcase, joinGroupByCode, listUpcomingEvents, listUserAchievements, migrate, pinAchievement, schema, setFandomPick, setLevelSeen, setMainSport, setShareOpenPicks, type Db } from "@alg/db";
+import { createBetaCode, createDb, createGroup, createPool, equipCosmetic, followUser, getShowcase, joinGroupByCode, listUpcomingEvents, listUserAchievements, migrate, pinAchievement, schema, setFandomPick, setLevelSeen, setMainSport, setShareOpenPicks, type Db } from "@alg/db";
 import { SIM_TEAMS, SimulatedOddsProvider } from "@alg/odds";
 import { AVATARS, FRAMES, STREAK_FREEZE_EVERY, STREAK_FREEZE_MAX, TITLES, achievementById, addDaysToDayId, dayBounds, dayIdFor, levelForXp, seasonIdFor, tierRank } from "@alg/core";
 import { placeBetForUser, settleOpenBets, syncOdds, type SlipLegRequest } from "../src/server/services";
@@ -356,6 +356,8 @@ async function main() {
 
   await seedSocial(db, realNow);
   await seedOpenSurvivor(db, realNow);
+  // Known dev/e2e beta code (only matters when BETA_GATE=on). Never created by a migration.
+  await createBetaCode(db, { code: "BETA-DEV1", label: "Dev seed code (unlimited)", createdBy: "seed" });
   await seedProgression(db, realNow);
   await seedAchievements(db, realNow);
   const [xc] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.xpEntries).where(eq(schema.xpEntries.reason, "seed"));

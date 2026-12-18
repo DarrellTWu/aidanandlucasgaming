@@ -8,7 +8,7 @@ import { getLeaderboardRows, type LeaderboardRow } from "./leaderboard";
 
 export const INVITE_CODE_LENGTH = 10;
 // No 0/O/1/l/I lookalikes.
-const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+export const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
 export type Group = typeof groups.$inferSelect;
 

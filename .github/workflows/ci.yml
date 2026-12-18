@@ -31,6 +31,10 @@ jobs:
         run: E2E_REUSE_BUILD=1 pnpm --filter web e2e
         env:
           CI: "true"
+      - name: End-to-end tests (private beta gate on)
+        run: E2E_REUSE_BUILD=1 pnpm --filter web e2e:beta
+        env:
+          CI: "true"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

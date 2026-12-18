@@ -10,6 +10,9 @@ const external = process.env.E2E_BASE_URL;
 const port = process.env.E2E_PORT ?? "3100";
 const baseURL = external ?? `http://localhost:${port}`;
 
+// E2E_BETA_GATE=1: server started with BETA_GATE=on, runs only the gate spec. Otherwise the gate stays off and that spec is skipped.
+const betaGate = process.env.E2E_BETA_GATE === "1";
+
 export const CRON_SECRET = process.env.E2E_CRON_SECRET ?? "e2e-cron-secret";
 
 // Use the pre-installed Chromium when present (cloud sandboxes); CI uses `playwright install`.
@@ -18,7 +21,8 @@ const executablePath = fs.existsSync(preinstalled) ? preinstalled : undefined;
 
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: external ? "smoke.spec.ts" : "**/*.spec.ts",
+  testMatch: external ? "smoke.spec.ts" : betaGate ? "beta-gate.spec.ts" : "**/*.spec.ts",
+  testIgnore: betaGate ? undefined : "beta-gate.spec.ts",
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
@@ -42,6 +46,6 @@ export default defineConfig({
         timeout: 600_000,
         reuseExistingServer: false,
         stdout: "pipe",
-        env: { E2E_CRON_SECRET: CRON_SECRET },
+        env: { E2E_CRON_SECRET: CRON_SECRET, E2E_BETA_GATE: betaGate ? "1" : "" },
       },
 });

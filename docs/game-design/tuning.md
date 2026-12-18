@@ -146,6 +146,8 @@ Defined in `POLICIES` in `apps/web/src/server/rate-limit.ts` (centralized). `cap
 | `follow` | 30 | 30 per 10 min | user | follow / unfollow |
 | `settings` | 10 | 10 per 5 min | user | share-open-picks toggle |
 | `joinPreview` | 30 | 30 per 10 min | IP | invite preview |
+| `betaCode` | 8 | 8 per 10 min | IP | beta code / group-invite checks at gated sign-up |
+| `betaWaitlist` | 5 | 5 per hour | IP | waitlist form |
 | `authApi` | 30 | 30 per minute | IP | auth route handler |
 | Better Auth built-in | 60 per 60 s global; sign-in 5 per 60 s; sign-up 5 per hour | `rateLimit` in `apps/web/src/server/auth.ts` — **NOT CENTRALIZED** (second layer, separate numbers) | | |
 
@@ -341,3 +343,14 @@ Code vs ADR/docs. The code is documented as truth in this folder. Resolved items
 | Underdog mission | Winning bet at +150 or longer | `MISSION_UNDERDOG_MIN_AMERICAN` in `tuning.ts` | One mission template | | | Low |
 | Main sport | 2x XP on first-action and settled-bet XP when every leg is in it; 1 switch a season (first pick free); prize eligibility needs it by day 7 and at season end | `MAIN_SPORT_XP_MULTIPLIER`, `MAIN_SPORT_SWITCHES_PER_SEASON`, `MAIN_SPORT_ELIGIBLE_BY_DAY` in `tuning.ts`; `isSportPrizeEligible` in `packages/core/src/mainsport.ts` | XP, future sport-board prizes | Owner spec | Switching abuse once prizes exist | Medium |
 | Cosmetic unlock levels | Avatars L1/L3, frames L1/4/7/9/10/20, titles L1/5/6/8/10/15/20, skins L1/7/9 | `AVATARS`, `FRAMES`, `TITLES`, `SKINS` in `progression.ts` | Locker | | | Low |
+
+## 16. Private beta gate
+| Knob | Value | Code location | Notes |
+|---|---|---|---|
+| Gate switch | `BETA_GATE` env, default off | `betaGateConfig` in `packages/core/src/beta.ts` | Off = sign-up unchanged |
+| Group invites grant access | `BETA_ALLOW_GROUP_INVITES` env, default on | same | |
+| Admins | `ADMIN_EMAILS` env (comma-separated) | same; `getBetaAdminEmail` in `apps/web/src/server/beta.ts` | Others get a 404 on `/admin/beta` |
+| Beta code length / alphabet | 8 characters from the lookalike-free invite alphabet (uppercase) | `BETA_CODE_LENGTH`, `BETA_CODE_ALPHABET` in `beta.ts` | ~31^8 combinations; guessing is also rate limited |
+| Code attempt rate limit | 8 burst, 8 per 10 min, per IP | `BETA_CODE_ATTEMPT_BURST`, `BETA_CODE_ATTEMPT_WINDOW_S`; `POLICIES.betaCode` | |
+| Waitlist rate limit | 5 burst, 5 per hour, per IP | `BETA_WAITLIST_BURST`, `BETA_WAITLIST_WINDOW_S`; `POLICIES.betaWaitlist` | |
+| Limits on admin input | label 80 chars, max uses 1-10,000 (blank = unlimited), waitlist note 280 chars | `BETA_LABEL_MAX`, `BETA_MAX_USES_CAP`, `BETA_WAITLIST_NOTE_MAX` | |

@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import { BETA_CODE_ATTEMPT_BURST, BETA_CODE_ATTEMPT_WINDOW_S, BETA_WAITLIST_BURST, BETA_WAITLIST_WINDOW_S } from "@alg/core";
 import { Redis } from "@upstash/redis";
 import { createTokenBucketLimiter, type RateLimiter, type RateLimitPolicy } from "@/lib/rate-limit";
 import { limiterFromEnv } from "@/lib/rate-limit-redis";
@@ -24,6 +25,8 @@ export const POLICIES = {
   follow: { name: "follow", capacity: 30, refillPerSec: 30 / 600 },
   settings: { name: "settings", capacity: 10, refillPerSec: 10 / 300 },
   joinPreview: { name: "join-preview", capacity: 30, refillPerSec: 30 / 600 },
+  betaCode: { name: "beta-code", capacity: BETA_CODE_ATTEMPT_BURST, refillPerSec: BETA_CODE_ATTEMPT_BURST / BETA_CODE_ATTEMPT_WINDOW_S },
+  betaWaitlist: { name: "beta-waitlist", capacity: BETA_WAITLIST_BURST, refillPerSec: BETA_WAITLIST_BURST / BETA_WAITLIST_WINDOW_S },
   authApi: { name: "auth-api", capacity: 30, refillPerSec: 30 / 60 },
 } satisfies Record<string, RateLimitPolicy>;
 

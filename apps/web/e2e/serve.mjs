@@ -21,6 +21,11 @@ const env = {
   VAPID_PRIVATE_KEY: "PA7CSdCutmghuI4OMKyihxWCr1A4oinXmig6mK0wWwI",
   VAPID_SUBJECT: "mailto:e2e@example.com",
 };
+// E2E_BETA_GATE=1 runs the invite-only gate spec: gate on, SharpShooter22 (a seeded demo player) is the admin.
+if (process.env.E2E_BETA_GATE === "1") {
+  env.BETA_GATE = "on";
+  env.ADMIN_EMAILS = "sharpshooter22@seed.test";
+}
 delete env.NODE_ENV;
 
 function run(cmd, args) {
