@@ -1,42 +1,57 @@
-# Status & owner decisions needed
+# Status
 
-_Last updated: 2026-12-16 by the project-lead agent._
+_Last updated: 2026-12-18 by the project-lead agent. For how to continue the work, read [HANDOFF.md](HANDOFF.md)._
 
 ## Where we are
-- Phase 0: stack chosen (ADR 0001), bankroll/ranking model (ADR 0002, revised per owner: no caps, fixed +1,000/day), odds strategy (ADR 0003).
-- Everything below works locally; nothing is deployed yet.
-- **Phase 1 (MVP) working locally:** sign up (18+ attestation), simulated NBA/NFL board, singles + parlays, automatic settlement, My Bets, monthly leaderboard. ~100 tests (unit + PGlite integration) and a Playwright click-through.
-- **Contests (ADR 0005) implemented:** 1v1 duels (invite or open challenge, window presets, Elo rating + Bronze..Diamond tiers), tournaments (flagship "NBA Night" / "NFL Sunday Open" created by the tick job, plus group tournaments), contest wallets isolated from the season game, hidden opponent picks until games start, bet-slip wallet selector, `/contests` pages, profile rating + finishes.
-- **Pools (ADR 0006) implemented:** survivor, pick'em (optional confidence, spread locked per pick) and prop pick'em (2-6 picks, fixed points table); system "NFL Survivor" (monthly) and weekly "NBA Pick'em" created by the tick job, group pools from group pages, `/pools` lobby + `/pools/[id]` with per-game lock state, standings and hidden-until-kickoff pick history. No coins at stake.
-- **Phase 2 so far:** player props (ADR 0004), weekly and per-league leaderboard views (ADR 0002 addendum); groups/private leagues with invite links + referral tracking, public profiles, shareable bet pages; mobile tab bar; dev seed data.
+Everything runs **locally only; nothing is deployed.** All of it is covered by unit and PGlite integration tests (~480 tests). Flows were checked in a browser by the agent that built them, but there is **no committed end-to-end suite** yet.
 
-- **Social loops implemented:** tail / fade (opt-in "share my open picks with group members", default off; server-verified legs, current prices, `N tailed · M faded`), settled-only activity feed `/feed` + board panel (`activity` table, idempotent keys, cursor pagination), reactions (fire/clap/laugh/ice SVG icons, one per user per item), follows, 12 skill/variety achievements (`user_achievements`, granted idempotently on settlement / contest finalize / tail / sign-up) shown as profile badges and feed items, shareable season recap `/u/[name]/recap/[season]`. Migration 0005 (`social_loops`).
+| Area | State | Spec |
+|---|---|---|
+| Accounts | Email + password (Better Auth), 18+ attestation, display names | ADR 0001 |
+| Economy | Monthly seasons, 10,000 start, fixed +1,000/day (backfilled), no stake/payout caps | ADR 0002, `game-design/economy.md` |
+| Odds | Deterministic **simulated** NBA/NFL league with fictional teams/players; live in-play state; monthly futures | ADR 0003, 0008 |
+| Bet types | Moneyline, spread, total, player props, parlays, same-game parlays, teasers, round robins, futures, live (singles), Close bet | ADR 0004, 0008 |
+| Leaderboards | One hub: Profit / Skill ("Sharpness") × Week / Month / Year × All / NBA / NFL / Following / Group | ADR 0007 |
+| Competitions | Duels (Elo, tiers, open challenges), tournaments (system + group), knockout brackets, group leagues, pools (survivor, pick'em, prop pick'em) | ADR 0005, 0006, 0009 |
+| Social | Groups + invites + referral counts, profiles, shareable bets, feed, reactions, follows, tail/fade (opt-in sharing), 12 achievements, monthly recap | `game-design/social-and-progression.md` |
+| Healthy play | "Your play" summary, daily bet limit, time reminder, extend-only breaks (enforced on every entry path), "tougher day" card | ADR 0010 |
+| Design | **Arcade League** look, 5-destination nav (Board, Play, Leaderboards, Social, Me) | `design/DECISIONS.md` |
 
-- **Advanced bet types engine (ADR 0008):** same-game parlays, teasers, round robins, monthly futures, live betting, Close bet are built and tested in core/odds/db/server (`apps/web/src/server/bet-services.ts`, actions in `app/bet-actions-v2.ts`). **UI is not built.** Migration 0006. Gaps: no feed items/achievements for the new kinds or closed bets; live bets are singles only; no if-bets.
+## Known gaps (in rough priority)
+1. **No committed e2e suite.** First task for the next loop (see HANDOFF.md).
+2. **Production hardening:**
+   - Rate limits are in-memory per process (`apps/web/src/server/rate-limit.ts`). They need a Redis/Upstash `RateLimiter` before running more than one instance.
+   - There is no email verification and no CAPTCHA.
+3. **Background work runs lazily.**
+   - Odds sync, settlement and contest/pool ticks run on page loads (throttled).
+   - Production needs `/api/cron/tick` hit every 1–2 minutes.
+4. **Deploy checks still to do:**
+   - Migrations are found via `process.cwd()/../../packages/db/drizzle`. Set `MIGRATIONS_DIR` if the deploy's working directory differs. Verify on the first deploy.
+   - Migrations run automatically on first DB use.
+5. **Skill board needs real odds.** With simulated odds, "Sharpness" scores cluster near 0, because the simulation has little exploitable edge (see `game-design/README.md` → design tensions).
+6. **Feature gaps:**
+   - No notifications of any kind (challenges, settlements).
+   - No group chat.
+   - No achievements yet for pools, brackets, leagues or the new bet kinds.
+   - Live bets are singles only.
+   - No survivor second-chance.
+7. **Minor UI leftovers:**
+   - The group page offers "Start a league" while a league is already running.
+   - The used-team state on survivor picks has never been seen with real data.
+   - Some screens were only checked by screenshot at one size.
+8. **Docs vs code:** open discrepancies are listed at the bottom of `game-design/tuning.md`.
 
-- **Healthy-play tools (ADR 0010):** "Your play" summary and "Limits and breaks" on /me, daily bet limit, time reminder banner, extend-only breaks enforced in every bet/contest/pool path, one-per-day reality check card on the board, own-data activity pings (`/api/activity/ping`). Migration 0007 (`healthy_play`; renumber if another branch also adds 0007). Gaps: no coin/loss limits, no email/push, time is an estimate.
+## Open owner decisions
+- Should the **daily bet limit** be harder to loosen, for example taking effect the next day? Breaks are already extend-only.
+- Should a **pool `cancelled` status** be implemented (creator cancels before start)? It is reserved and currently unused.
+- **Brand name:** "Aidan & Lucas Gaming" is a placeholder.
 
-## Known gaps
-- Social: tail/fade only applies to bets whose games have not started, so in practice only shared open bets; no notifications; feed items are written at settlement/finalize time (a crash between the two loses that item, achievements self-heal on the next evaluation). Podium requires 4+ entrants.
-- Rate limiting is in-memory token buckets (`apps/web/src/server/rate-limit.ts`): **per process**, so on serverless/multi-instance hosting limits are looser and reset on cold start. Swap in a Redis/Upstash `RateLimiter` before scaling out. No email verification.
-- Lazy in-request odds sync/settlement; production should hit `/api/cron/tick` every minute or two (Vercel cron).
-- Migrations folder path assumes the web app runs with cwd `apps/web` (override with `MIGRATIONS_DIR`) — verify on first deploy.
-
-- Contests gaps: knockout brackets and monthly group leagues are built (ADR 0009; achievements for them not yet); no notifications for challenges; duel/contest names are auto-generated; flagship tournament prizes await the Phase 3 prize program; a contest finalizes at `endsAt` once its bets settle (it never waits on games nobody bet on; ADR 0005).
-- Pools gaps: no survivor re-buy/second-chance, no pool invites outside groups, no notifications, prop entries are one per round and freeze at the first game, no pool-based badges yet. Migration 0004 (`pools`).
-
-## Design
-- Mockup canvas (private to the owner): https://claude.ai/artifact/V7fDTU4415q4xrTZai3gTB — three visual directions (A Night Game, B Arcade League, C Sports Section) + Competitions page. **Awaiting owner pick/comments**; the built app now uses direction B (Arcade League), see docs/design/DECISIONS.md.
-
-## Needs the owner (blocking launch, not blocking development)
-Everything below has a local stand-in so development continues without it.
-
-1. **Hosted database** — Postgres for a deployed environment. Recommendation: Neon (free tier fine to start). Needs: an account and a `DATABASE_URL`. Local dev/tests use PGlite (in-process), so nothing is blocked today.
-2. **Hosting** — Recommendation: Vercel (Next.js native, cron jobs for odds sync/settlement). Needs: account + linking this GitHub repo.
-3. **Real odds data** — Recommendation: The Odds API (~$30–$120/mo tiers). Needs: approval of spend, API key, and a licensing check for showing odds publicly. Until then we use a deterministic simulated league with fictional teams.
-4. **Email** (password reset / magic links) — Recommendation: Resend. Needs: account + verified domain. MVP uses email+password without verification.
-5. **Legal** — contest/sweepstakes law for prizes, age gating, terms. Not needed until prizes or public launch.
-6. **Review ADR 0002** — the bankroll/ranking model is the core game design; please sanity-check it.
-
-## Sandbox notes
-- This cloud environment can reach npm/GitHub but not arbitrary hosts. A real odds provider host (e.g. api.the-odds-api.com) would need to be added to the environment's network allowlist.
+## Needs the owner (blocks launch, not development)
+1. **Hosted Postgres.** Recommended: Neon. Provide `DATABASE_URL`.
+2. **Hosting.** Recommended: Vercel, linked to this repo.
+   - Needs the env vars in `.env.example`.
+   - Needs a cron (or external scheduler) for `/api/cron/tick`. Vercel Hobby cron is daily only, so use Pro or an external pinger.
+3. **Real odds feed.** Recommended: The Odds API, about $30–120/mo. Needs spend approval, an API key and a licensing check for displaying odds. The host must also be added to the cloud environment's network allowlist.
+4. **Shared rate-limit store.** Recommended: Upstash Redis.
+5. **Email provider** (password reset, verification). Recommended: Resend, with a verified domain.
+6. **Legal review:** prizes/sweepstakes law, age gating, terms. Needed before prizes or a public launch.

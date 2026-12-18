@@ -2,7 +2,7 @@
 
 Play-money sportsbook designed as a healthy alternative to real-money sports betting. Read `README.md` and `docs/PRINCIPLES.md` first; the guardrails there are binding (no real money, no cash-out, no pay-to-win, no dark patterns).
 
-Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/adr/`. Status/next steps: `docs/STATUS.md`. Game design (rules, economy, scoring, knobs): `docs/game-design/README.md`.
+Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/adr/`. Status: `docs/STATUS.md`. Picking up the work / deploying / next backlog: `docs/HANDOFF.md`. Game design (rules, economy, scoring, knobs): `docs/game-design/README.md`.
 
 ## Commands (pnpm workspaces, Node 22)
 - `pnpm install`
