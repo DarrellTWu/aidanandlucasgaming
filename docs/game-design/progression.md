@@ -9,7 +9,7 @@ Decision record: [ADR 0011](../adr/0011-xp-and-progression.md). **Status: draft 
 - **Level curve:** XP from level L to L+1 = `50 × (L + 1)`. So L1→2 = 100, L4→5 = 250, L19→20 = 1,000. Totals: L5 = 700 XP, L10 = 2,700, L20 = 10,450, L50 = 63,700. **No level cap** (owner, 2026-12-18); the same formula continues forever.
 - Target pace for an engaged player (about 115 XP a day plus missions): L5 in the first session, L10 in week 1, L20 in about 2 months, L50 in about a year.
 
-## 2. XP sources (Balanced package) (✅ built: NPE quests, first action of the day, settled bets, duel win, tournament or pool finish, achievements, weekly and season board finishes; not built: streak, missions)
+## 2. XP sources (Balanced package) (✅ built: NPE quests, first action of the day, settled bets, duel win, tournament or pool finish, achievements, weekly and season board finishes, streak, missions, main-sport 2x and the +5 won bonus)
 | Source | XP | Limit / note |
 |---|---|---|
 | NPE quests | 50–150 each, 800 total | Once each (§3) |
@@ -57,14 +57,14 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 
 **Locker** (`/me/locker`): equip one avatar, frame, title, slip skin and up to 2 fandom badges. Everything equipped shows on profile, leaderboard rows, feed and share cards.
 
-## 5. Play streak
+## 5. Play streak ✅ (phase 2a)
 - A **streak day** is a NY day on which the player visits while signed in (owner, 2026-12-18: a visit counts for now; may tighten to a bet, pick or entry later).
 - XP bonus per streak day: `10 × streak length`, capped at 70 (day 7 and after).
 - **Freezes:** earn 1 per 7 consecutive days, hold at most 2. One is used automatically on a missed day.
 - **Breaks pause the streak** (ADR 0010): a player on a self-chosen break never loses their streak for it.
 - Streaks pay XP only, never coins.
 
-## 6. Daily missions (replaces the weekly draft)
+## 6. Daily missions (replaces the weekly draft) ✅ (phase 2a)
 - A player **holds up to 3 missions**. Missions don't expire.
 - **Dealing:** at the start of each NY day, one new mission is dealt into each empty slot. **Interpretation to confirm:** a full hand gets nothing new, so finishing missions is how you get new ones.
 - **Reroll:** one free reroll a day swaps one held mission for a fresh draw.
@@ -77,7 +77,7 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 - **Rarity:** the share of **active players** holding each badge. Active = at least one non-contest bet placed in the current season (`RARITY_ACTIVE_MIN_BETS` = 1). Holders are counted among active players only, so it never exceeds 100%. Computed by one query pair (`getAchievementRarity`), cached per request. Shown as "12.4% of players" (or "<0.1%").
 - **Page** `/me/achievements`: category tabs (All plus five), tier styling, rarity, XP, earned date; locked badges are greyed with "How: ..."; pin or unpin earned ones. Linked from `/me` and the profile.
 - **Showcase:** pin up to 3 earned achievements (`SHOWCASE_MAX`; table `user_showcase`, limit enforced in the repo). The profile shows them with rarity. A pinned **diamond** shows as a small medal on leaderboard rows (`PlayerFlair.diamond`).
-- **Streak milestones** (`streak_7`, `streak_30`) are defined and shown as "Not live yet" but cannot be earned until streak data exists (§5); `bestStreak` is 0 until then.
+- **Streak milestones** (`streak_7`, `streak_30`) are earned from the longest play streak recorded in `user_streaks` (§5).
 - Checks run whenever bets settle, contests and brackets finish, board finishes are paid, a signed-in page renders (throttled) and on `/me/achievements`. Level milestones chain: unlock XP can lift the level and unlock the next milestone.
 - Facts come only from existing data: bets (kind, live, round robin, profit), futures, duels, tournaments, pools (survivor), brackets and leagues (champion), groups owned, followers, reactions given, referrals, XP level, and board finishes from the XP ledger.
 
@@ -146,8 +146,8 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 | `level_10` | Level 10 | silver | 100 | Reach level 10 |
 | `level_25` | Level 25 | gold | 250 | Reach level 25 |
 | `level_50` | Level 50 | diamond | 1000 | Reach level 50 |
-| `streak_7` | Week Streak | silver | 100 | 7-day play streak (unearnable until streaks are built) |
-| `streak_30` | Month Streak | gold | 250 | 30-day play streak (unearnable until streaks are built) |
+| `streak_7` | Week Streak | silver | 100 | 7-day play streak |
+| `streak_30` | Month Streak | gold | 250 | 30-day play streak |
 
 
 ## 8. Competition foregrounding (UI)
@@ -156,7 +156,7 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 - ✅ **Leaderboards hub hero:** prize, "Season ends in N days", podium (top 3, not repeated in the desktop table), prize lines at 10 and 100, your row pinned.
 - ✅ Season and weekly finishes pay XP (§2) and unlock the Weekly Top 10, Season Top 100, Top 10 and Champion achievements. A profile trophy case is not built: the achievements and showcase cover it for now.
 
-## 10. Main sport (working name for the "class")
+## 10. Main sport (working name for the "class") ✅ (phase 2a; sport-board UI marker and prizes not built)
 - During the NPE (quest 1) a player picks a **main sport**: NBA or NFL today, more as sports are added. Working name **"Main"** ("Your main: NBA"), gamer slang for the character you play most. Alternatives: Home league, Allegiance, Specialty.
 - **Double XP** on bet XP (first bet of the day, settled, won) when every leg is in your main sport.
 - **Sport board prizes:** each sport has its own season coin board (the existing league-scoped boards). You are **prize-eligible on your main sport's board**. The cross-sport season board stays open to everyone.
@@ -191,4 +191,9 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 ### Phase 2b notes (2026-12-18)
 - **Board finishes** are paid by `awardBoardFinishes` in the tick, looking back 2 closed weeks and 2 closed seasons so a missed tick or fresh deploy catches up. Dedupe `board:week:<weekId>` and `board:season:<seasonId>` per player; the XP row's `ref` is `<period>:<rank>`, which is also how the board-finish achievements read the player's history. Ranks use the same ordering and minimum settled bets as the hub's global profit boards (weekly: realized profit, 5 bets; season: month profit, 10 bets). A week that straddles two months is ranked in the month of its last day, like the hub.
 - **Cosmetic grants:** `user_cosmetic_grants (user, kind, cosmetic, source, expires_at)`; a repeat of the same source is a no-op, a new source renews it. Auto-equip happens only when the grant is first created, so a player's own later choice is never overridden.
-- Migration `0012_achievements_showcase` adds `user_showcase`, `user_cosmetic_grants` and an index on `xp_entries(created_at)` for the XP boards.
+- Migration `0013_achievements_showcase` adds `user_showcase`, `user_cosmetic_grants` and an index on `xp_entries(created_at)` for the XP boards.
+## 14. Phase 2a implementation notes (2026-12-18)
+- **Streak:** recorded by `refreshProgress` on any signed-in render (`user_streaks`); XP per day via ledger key `streak:<day>`. Missed days are settled when the player returns: a break window (`break_from_day` set by `startBreak`, through the day of `breakUntil`) is skipped, then freezes, then the streak restarts. A freeze-covered day does not add to the length. A milestone notification fires every 7th day.
+- **Missions:** the section 6 reading is implemented as written (a full hand gets nothing new; a completed mission's slot refills at the next NY day). Progress is derived from existing data since `dealt_at` (placements by placement time, wins and settles by settlement time). Seeds are `userId:dealCounter`, so draws are reproducible. A reroll replaces one held mission, never with a template already held. Completion pays 100 XP (key `mission:<id>`) and sends a `mission_complete` notification.
+- **Main sport:** history table `user_main_sport` (a pick carries over to later seasons). Quest 1 (`pick_teams`, id kept for ledger compatibility) completes on picking a main. The 2x applies to the first bet of the NY day for the first-action award, and to each settled bet whose legs are all in the main. Not applied to missions.
+- **Deviations:** the first-action 2x looks at the day's earliest bet; pool or competition entries never double.

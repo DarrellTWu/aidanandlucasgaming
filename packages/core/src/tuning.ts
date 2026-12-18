@@ -254,3 +254,26 @@ export const XP_BOARD_MONTH_FRAME_TOP = 3;
 export const RARITY_ACTIVE_MIN_BETS = 1;
 /** Fandom badges shown next to a name: slots by level (picks themselves are free at any level, one per league). */
 export const FANDOM_SLOT_LEVELS: readonly number[] = [2, 5];
+
+// --- Progression phase 2a: streaks, daily missions, main sport (progression.md sections 5, 6, 10) ---
+/** Play streak bonus per streak day: XP_STREAK_PER_DAY x streak length, capped. */
+export const XP_STREAK_PER_DAY = 10;
+export const XP_STREAK_CAP = 70;
+/** One freeze is earned every N consecutive streak days; at most this many are held. A freeze is used automatically on a missed day. */
+export const STREAK_FREEZE_EVERY = 7;
+export const STREAK_FREEZE_MAX = 2;
+/** Settled-bet XP gets this extra when the bet won. */
+export const XP_SETTLED_BET_WON_BONUS = 5;
+/** Daily missions: slots held at once, XP per completion, free rerolls per New York day. */
+export const MISSION_SLOTS = 3;
+export const XP_MISSION = 100;
+export const MISSION_REROLLS_PER_DAY = 1;
+/** Sport-specific missions: chance their sport is the player's main (else a random league), and their extra draw weight when a main is set. */
+export const MISSION_MAIN_LEAGUE_PROB = 0.7;
+export const MISSION_SPORT_WEIGHT = 2;
+/** "Hit an underdog" mission: smallest winning price (American odds). */
+export const MISSION_UNDERDOG_MIN_AMERICAN = 150;
+/** Main sport: XP multiplier on bet XP when every leg is in it, switches allowed per season, and the season day by which it must be set to be prize-eligible. */
+export const MAIN_SPORT_XP_MULTIPLIER = 2;
+export const MAIN_SPORT_SWITCHES_PER_SEASON = 1;
+export const MAIN_SPORT_ELIGIBLE_BY_DAY = 7;

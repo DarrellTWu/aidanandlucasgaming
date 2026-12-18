@@ -15,7 +15,7 @@ import {
 } from "@alg/core";
 import { and, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { bets, userActivityDays, userPlaySettings } from "../schema";
+import { bets, userActivityDays, userPlaySettings, userStreaks } from "../schema";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Q = Tx | Db;
@@ -93,6 +93,10 @@ export async function startBreak(db: Db, userId: string, option: BreakOption, no
     if (!res.ok)
       return { ok: false as const, until: row!.breakUntil!, message: "Your break is already set for longer than that. A break can be extended but not shortened." };
     await tx.update(userPlaySettings).set({ breakUntil: res.until, updatedAt: now }).where(eq(userPlaySettings.userId, userId));
+    // A new break (not an extension of a running one) starts today: its days pause the play streak.
+    if (!isOnBreak(row!.breakUntil, now)) {
+      await tx.insert(userStreaks).values({ userId, breakFromDay: dayIdFor(now), updatedAt: now }).onConflictDoUpdate({ target: userStreaks.userId, set: { breakFromDay: dayIdFor(now) } });
+    }
     return { ok: true as const, until: res.until };
   });
 }

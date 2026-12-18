@@ -14,7 +14,7 @@ import {
 } from "@alg/core";
 import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { betLegs, bets, contestEntries, contests, events, userAchievements, userShowcase } from "../schema";
+import { betLegs, bets, contestEntries, contests, events, userAchievements, userShowcase, userStreaks } from "../schema";
 import { countReferrals } from "./groups";
 import { awardXp, getQuestFacts, getXpTotal } from "./progression";
 
@@ -184,6 +184,8 @@ export async function getAchievementFacts(db: Db, userId: string): Promise<Achie
   facts.weeklyTop10 = c?.weekly ?? 0;
   facts.bestSeasonRank = c?.best ?? null;
   facts.level = levelForXp(await getXpTotal(db, userId));
+  const [st] = await db.select({ longest: userStreaks.longest, current: userStreaks.current }).from(userStreaks).where(eq(userStreaks.userId, userId));
+  facts.bestStreak = Math.max(st?.longest ?? 0, st?.current ?? 0);
   return facts;
 }
 

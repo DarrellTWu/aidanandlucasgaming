@@ -104,8 +104,8 @@ export const ACHIEVEMENTS = [
   { id: "level_10", name: "Level 10", description: lvl(LEVEL_MILESTONES[0]!), tier: "silver", category: "Milestones" },
   { id: "level_25", name: "Level 25", description: lvl(LEVEL_MILESTONES[1]!), tier: "gold", category: "Milestones" },
   { id: "level_50", name: "Level 50", description: lvl(LEVEL_MILESTONES[2]!), tier: "diamond", category: "Milestones" },
-  { id: "streak_7", name: "Week Streak", description: `Keep a ${STREAK_MILESTONES[0]}-day play streak.`, tier: "silver", category: "Milestones", pending: "Streaks are not live yet." },
-  { id: "streak_30", name: "Month Streak", description: `Keep a ${STREAK_MILESTONES[1]}-day play streak.`, tier: "gold", category: "Milestones", pending: "Streaks are not live yet." },
+  { id: "streak_7", name: "Week Streak", description: `Keep a ${STREAK_MILESTONES[0]}-day play streak.`, tier: "silver", category: "Milestones" },
+  { id: "streak_30", name: "Month Streak", description: `Keep a ${STREAK_MILESTONES[1]}-day play streak.`, tier: "gold", category: "Milestones" },
 ] as const satisfies readonly AchievementDef[];
 
 export type AchievementId = (typeof ACHIEVEMENTS)[number]["id"];

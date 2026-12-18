@@ -14,13 +14,14 @@ import {
   migrate,
   schema,
   setFandomPick,
+  setMainSport,
   setNotificationCategory,
   createGroup,
   createContest,
   joinContest,
   type Db,
 } from "@alg/db";
-import { QUEST_TOTAL_XP, XP_FIRST_ACTION_DAILY, XP_SETTLED_BET, XP_SETTLED_BET_DAILY_CAP, dayIdFor } from "@alg/core";
+import { QUEST_TOTAL_XP, XP_FIRST_ACTION_DAILY, XP_SETTLED_BET, XP_SETTLED_BET_DAILY_CAP, XP_SETTLED_BET_WON_BONUS, dayIdFor } from "@alg/core";
 import { SimulatedOddsProvider } from "@alg/odds";
 import { placeBetForUser, syncOdds } from "./services";
 import { awardSettledBets, refreshProgress } from "./progression-services";
@@ -38,6 +39,8 @@ const legOf = (ev: Ev) => {
   const sel = ev.markets.find((m) => m.type === "moneyline")!.selections.find((s) => s.side === "home")!;
   return { selectionId: sel.id, eventId: ev.id, americanOdds: sel.americanOdds, line: sel.line };
 };
+/** XP total ignoring some reasons (streak and mission XP are tested on their own). */
+const xpWithout = async (reasons: string[], u: string) => (await db.select().from(schema.xpEntries)).filter((r) => r.userId === u && !reasons.includes(r.reason)).reduce((n, r) => n + r.amount, 0);
 const kinds = async (u: string) => (await listNotifications(db, u)).map((n) => n.kind);
 
 beforeEach(async () => {
@@ -83,21 +86,22 @@ describe("XP ledger", () => {
 describe("Rookie quests", () => {
   it("awards each quest once as it is completed, and the first action of the day", async () => {
     expect(await refreshProgress(db, "alice", NOW)).toEqual({ questsComplete: false });
-    expect(await getXpTotal(db, "alice")).toBe(0);
+    expect(await xpWithout(["streak", "mission"], "alice")).toBe(0);
 
-    await setFandomPick(db, "alice", "NBA", "stardust-comets", NOW);
+    // a main that is not the league of the first bet, so no double XP here (see "main sport XP")
+    await setMainSport(db, "alice", (await upcoming())[0]!.league === "NBA" ? "NFL" : "NBA", NOW);
     await markOddsGuideRead(db, "alice", NOW);
     await refreshProgress(db, "alice", NOW);
-    expect(await getXpTotal(db, "alice")).toBe(200); // pick teams 100 + learn odds 100
+    expect(await xpWithout(["streak", "mission"], "alice")).toBe(200); // pick teams 100 + learn odds 100
     await refreshProgress(db, "alice", NOW);
-    expect(await getXpTotal(db, "alice")).toBe(200); // idempotent
+    expect(await xpWithout(["streak", "mission"], "alice")).toBe(200); // idempotent
 
     const evs = await upcoming();
     const single = await placeBetForUser(db, "alice", { stake: 100, legs: [legOf(evs[0]!)] }, NOW);
     expect(single.ok).toBe(true);
     await refreshProgress(db, "alice", NOW);
     // first bet 150 + first bet of the day 25
-    expect(await getXpTotal(db, "alice")).toBe(200 + 150 + XP_FIRST_ACTION_DAILY);
+    expect(await xpWithout(["streak", "mission"], "alice")).toBe(200 + 150 + XP_FIRST_ACTION_DAILY);
 
     const parlay = await placeBetForUser(db, "alice", { stake: 100, legs: [legOf(evs[1]!), legOf(evs[2]!)] }, NOW);
     expect(parlay.ok).toBe(true);
@@ -110,7 +114,7 @@ describe("Rookie quests", () => {
     const quest = (await db.select().from(schema.xpEntries)).filter((r) => r.reason === "quest");
     expect(quest.reduce((n, r) => n + r.amount, 0)).toBe(QUEST_TOTAL_XP);
     expect(quest).toHaveLength(7);
-    expect(await getXpTotal(db, "alice")).toBe(QUEST_TOTAL_XP + 2 * XP_FIRST_ACTION_DAILY);
+    expect(await xpWithout(["streak", "mission"], "alice")).toBe(QUEST_TOTAL_XP + 2 * XP_FIRST_ACTION_DAILY);
     // 800 quest XP reaches level 5, and Rookie is granted from the completed line
     expect(await kinds("alice")).toContain("level_up");
     await grantAchievementsFor(db, "alice", NOW);
@@ -133,15 +137,15 @@ describe("settled-bet XP", () => {
   const info = (id: string, userId = "alice", over: Partial<SettledBetInfo> = {}): SettledBetInfo =>
     ({ bet: { id, userId, contestId: null, kind: "single", legs: [], stake: 100 }, status: "won", payout: 190, ...over }) as unknown as SettledBetInfo;
 
-  it("pays 5 XP per settled bet, capped at 10 a day, skipping voids and contest bets", async () => {
+  it("pays 5 XP per settled bet (10 when it won), capped at 10 a day, skipping voids and contest bets", async () => {
     const many = Array.from({ length: 14 }, (_, i) => info(`b${i}`));
     await awardSettledBets(db, many, NOW);
-    expect(await getXpTotal(db, "alice")).toBe(XP_SETTLED_BET * XP_SETTLED_BET_DAILY_CAP);
+    expect(await getXpTotal(db, "alice")).toBe((XP_SETTLED_BET + XP_SETTLED_BET_WON_BONUS) * XP_SETTLED_BET_DAILY_CAP);
     await awardSettledBets(db, many, NOW); // re-run is a no-op
-    expect(await getXpTotal(db, "alice")).toBe(XP_SETTLED_BET * XP_SETTLED_BET_DAILY_CAP);
+    expect(await getXpTotal(db, "alice")).toBe((XP_SETTLED_BET + XP_SETTLED_BET_WON_BONUS) * XP_SETTLED_BET_DAILY_CAP);
     // the next NY day has a fresh cap
     await awardSettledBets(db, [info("next1")], new Date(NOW.getTime() + 24 * 3600_000));
-    expect(await getXpTotal(db, "alice")).toBe(XP_SETTLED_BET * (XP_SETTLED_BET_DAILY_CAP + 1));
+    expect(await getXpTotal(db, "alice")).toBe((XP_SETTLED_BET + XP_SETTLED_BET_WON_BONUS) * (XP_SETTLED_BET_DAILY_CAP + 1));
     await awardSettledBets(db, [info("v", "bob", { status: "void" }), info("c", "bob", { bet: { id: "c", userId: "bob", contestId: "x", kind: "single", legs: [], stake: 1 } as never })], NOW);
     expect(await getXpTotal(db, "bob")).toBe(0);
   });

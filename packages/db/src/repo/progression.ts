@@ -19,9 +19,10 @@ import {
 } from "@alg/core";
 import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { bracketEntries, contestEntries, groupMembers, poolEntries, userCosmeticGrants, userFandom, userOnboarding, userProfileCosmetics, userShowcase, xpEntries } from "../schema";
+import { bracketEntries, contestEntries, groupMembers, poolEntries, userCosmeticGrants, userFandom, userMainSport, userOnboarding, userProfileCosmetics, userShowcase, xpEntries } from "../schema";
 import { playersFilter, type BoardPlayers } from "./leaderboard";
 import { notify } from "./notifications";
+import { getMainSports } from "./streaks-missions";
 
 const rowsOf = <T>(res: unknown): T[] => (Array.isArray(res) ? res : (res as { rows: T[] }).rows) as T[];
 
@@ -158,6 +159,7 @@ export async function getQuestFacts(db: Db, userId: string): Promise<QuestFacts 
   }
   const count = async (q: Promise<{ n: number }[]>) => (await q)[0]?.n ?? 0;
   facts.groups = await count(db.select({ n: sql<number>`count(*)::int` }).from(groupMembers).where(eq(groupMembers.userId, userId)));
+  facts.mainPicked = (await count(db.select({ n: sql<number>`count(*)::int` }).from(userMainSport).where(eq(userMainSport.userId, userId)))) > 0;
   facts.fandomPicks = await count(db.select({ n: sql<number>`count(*)::int` }).from(userFandom).where(eq(userFandom.userId, userId)));
   const c1 = await count(db.select({ n: sql<number>`count(*)::int` }).from(contestEntries).where(eq(contestEntries.userId, userId)));
   const c2 = await count(db.select({ n: sql<number>`count(*)::int` }).from(poolEntries).where(eq(poolEntries.userId, userId)));
@@ -292,16 +294,19 @@ export interface FlairRow {
   fandom: { league: League; teamId: string }[];
   /** Pinned diamond achievement id, if any */
   diamond: string | null;
+  /** Main sport, when picked */
+  main: League | null;
 }
 
 export async function getFlairMany(db: Db, userIds: string[]): Promise<Map<string, FlairRow>> {
   const out = new Map<string, FlairRow>();
   const ids = [...new Set(userIds)];
   if (ids.length === 0) return out;
-  const [totals, cos, fan, diamonds, grants] = await Promise.all([
+  const [totals, cos, fan, mains, diamonds, grants] = await Promise.all([
     getXpTotals(db, ids),
     db.select().from(userProfileCosmetics).where(inArray(userProfileCosmetics.userId, ids)),
     db.select().from(userFandom).where(inArray(userFandom.userId, ids)).orderBy(userFandom.pickedAt, userFandom.league),
+    getMainSports(db, ids),
     getPinnedDiamonds(db, ids),
     db
       .select({ userId: userCosmeticGrants.userId, kind: userCosmeticGrants.kind, id: userCosmeticGrants.cosmeticId })
@@ -322,7 +327,7 @@ export async function getFlairMany(db: Db, userIds: string[]): Promise<Map<strin
     const titleOk = (t: string) => TITLES.some((d) => d.id === t && (!d.award || held?.has(`title:${t}`)));
     const frame = c?.frame && frameOk(c.frame) ? c.frame : DEFAULT_COSMETICS.frame;
     const title = c?.title && titleOk(c.title) && c.title !== DEFAULT_COSMETICS.title ? c.title : null;
-    out.set(id, { level, avatar, frame, titleId: title, fandom: (fanBy.get(id) ?? []).slice(0, fandomSlots(level)), diamond: diamonds.get(id) ?? null });
+    out.set(id, { level, avatar, frame, titleId: title, fandom: (fanBy.get(id) ?? []).slice(0, fandomSlots(level)), diamond: diamonds.get(id) ?? null, main: mains.get(id) ?? null });
   }
   return out;
 }

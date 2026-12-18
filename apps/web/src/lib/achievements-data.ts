@@ -1,7 +1,7 @@
 // Achievement data for pages: rarity (cached per request), showcase views. Server-only.
 import "server-only";
 import { cache } from "react";
-import { ACHIEVEMENTS, achievementHint, achievementXp, rarityLabel, seasonIdFor, type AchievementCategory } from "@alg/core";
+import { ACHIEVEMENTS, type AchievementDef, achievementHint, achievementXp, rarityLabel, seasonIdFor, type AchievementCategory } from "@alg/core";
 import { getAchievementRarity, getShowcase, listUserAchievements, type Db } from "@alg/db";
 import { getReadyDb } from "@/server/db";
 import type { AchievementView } from "@/lib/types";
@@ -20,7 +20,7 @@ const view = (a: (typeof ACHIEVEMENTS)[number], earnedAt: Date | null, rarity: s
   tier: a.tier,
   category: a.category as AchievementCategory,
   hint: achievementHint(a),
-  pending: "pending" in a ? (a.pending as string) : null,
+  pending: (a as AchievementDef).pending ?? null,
   xp: achievementXp(a.tier),
   earned: earnedAt !== null,
   earnedAt,

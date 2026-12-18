@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ACHIEVEMENT_CATEGORIES, SHOWCASE_MAX, type AchievementCategory } from "@alg/core";
 import { toggleShowcaseAction } from "@/app/achievement-actions";
 import { AchievementIcon } from "@/components/icons";
-import { LinkTabs, PageHeader, TierBadge } from "@/components/ui";
+import { PageHeader, TierBadge } from "@/components/ui";
 import { getAchievementsPageData } from "@/lib/achievements-data";
 import { getViewer } from "@/lib/data";
 import type { AchievementView } from "@/lib/types";
@@ -85,7 +85,13 @@ export default async function AchievementsPage({ searchParams }: { searchParams:
         Rarity is the share of players with a bet this season who hold the badge.
       </p>
       {pinMsg && <p role="status" data-testid="pin-status" className="rounded-panel border-3 border-line bg-yellow/40 p-3 text-sm font-bold">{pinMsg}</p>}
-      <LinkTabs label="Categories" items={tabs} />
+      <nav aria-label="Categories" className="no-scrollbar -mx-0.5 flex gap-1.5 overflow-x-auto px-0.5 pb-1">
+        {tabs.map((t) => (
+          <Link key={t.label} href={t.href} aria-current={t.active ? "page" : undefined} className="pill">
+            {t.label}
+          </Link>
+        ))}
+      </nav>
       <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {list.map((a) => (
           <Row key={a.id} a={a} cat={cat} canPin={canPin} />

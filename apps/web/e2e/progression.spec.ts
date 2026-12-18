@@ -13,23 +13,24 @@ async function signUp(page: import("@playwright/test").Page, label: string) {
   return name;
 }
 
-test("a new player picks teams, earns XP, levels up and equips a cosmetic", async ({ page }) => {
+test("a new player picks a main and teams, earns XP, levels up and equips a cosmetic", async ({ page }) => {
   await signUp(page, "XpRook");
   await expect(page).toHaveURL(/\/welcome$/);
-  await expect(page.getByTestId("rookie-quests")).toContainText("Pick your teams");
+  await expect(page.getByTestId("rookie-quests")).toContainText("Pick your main and teams");
   const bar = page.getByTestId("xp-bar");
   await expect(page.getByTestId("xp-level")).toHaveText("1");
-  await expect(page.getByTestId("xp-text")).toHaveText("0 / 100 XP");
+  await expect(page.getByTestId("xp-text")).toHaveText("10 / 100 XP"); // the first visit is a streak day: 10 XP
 
   await page.goto("/me/teams");
+  await page.getByRole("radio", { name: "NBA", exact: true }).check({ force: true });
   await page.getByRole("radio", { name: /Stardust Comets/ }).check({ force: true });
   await page.getByRole("radio", { name: /Harbor City Riptide/ }).check({ force: true });
   await page.getByTestId("save-teams").click();
   await expect(page.getByTestId("teams-saved")).toBeVisible();
 
-  // Pick your teams pays 100 XP: level 2, with the level-up sheet offering Equip.
+  // Picking a main pays the 100 XP quest: level 2, with the level-up sheet offering Equip.
   await expect(page.getByTestId("xp-level")).toHaveText("2");
-  await expect(page.getByTestId("xp-text")).toHaveText("0 / 150 XP");
+  await expect(page.getByTestId("xp-text")).toHaveText("10 / 150 XP");
   await expect(page.getByTestId("level-up-sheet")).toContainText("You reached level 2");
   await expect(page.getByTestId("level-up-sheet").getByRole("link", { name: "Equip" })).toBeVisible();
   await expect(bar).toHaveAttribute("aria-label", /Level 2/);
@@ -57,4 +58,33 @@ test("the slip shows every bet type from day one", async ({ page }) => {
   await expect(slip.getByRole("radio", { name: "Same game" })).toBeVisible();
   await expect(slip.getByRole("radio", { name: "Teaser" })).toBeVisible();
   await expect(slip.getByRole("radio", { name: "Round robin" })).toBeVisible();
+});
+
+test("a new player picks a main, sees three daily missions and rerolls one", async ({ page }) => {
+  await signUp(page, "Missions");
+  await page.goto("/me/teams");
+  await page.getByRole("radio", { name: "NFL", exact: true }).check({ force: true });
+  await page.getByTestId("save-teams").click();
+  await expect(page.getByTestId("teams-saved")).toBeVisible();
+
+  await page.goto("/me");
+  await expect(page.getByTestId("main-chip")).toContainText("Your main: NFL");
+  const panel = page.getByTestId("today-panel");
+  await expect(panel).toBeVisible();
+  await expect(panel.getByTestId("streak-chip")).toContainText("1 day");
+  await expect(panel.getByTestId("mission-card")).toHaveCount(3);
+  await expect(panel.getByTestId("mission-empty")).toHaveCount(0);
+  const before = await panel.getByTestId("mission-card").evaluateAll((els) => els.map((e) => e.getAttribute("data-mission")));
+
+  await panel.getByTestId("reroll").first().click();
+  await expect(panel.getByTestId("reroll")).toHaveCount(0);
+  await expect(panel.getByTestId("reroll-note")).toContainText("No rerolls left today");
+  await expect(panel.getByTestId("mission-card")).toHaveCount(3);
+  const after = await panel.getByTestId("mission-card").evaluateAll((els) => els.map((e) => e.getAttribute("data-mission")));
+  expect(after[0]).not.toBe(before[0]); // the rerolled slot changed
+  expect(after.slice(1)).toEqual(before.slice(1)); // the others did not
+
+  // The Board carries a compact version.
+  await page.goto("/");
+  await expect(page.getByTestId("today-card").getByTestId("mission-card")).toHaveCount(3);
 });

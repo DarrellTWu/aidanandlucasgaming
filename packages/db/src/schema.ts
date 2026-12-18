@@ -925,6 +925,74 @@ export const userFandom = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Progression phase 2a: streaks, daily missions, main sport (progression.md sections 5, 6, 10)
+// ---------------------------------------------------------------------------
+
+/** Play streak state, one row per user. Streak XP goes through the XP ledger; this only holds the counters. */
+export const userStreaks = pgTable("user_streaks", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  current: integer("current").notNull().default(0),
+  longest: integer("longest").notNull().default(0),
+  freezes: integer("freezes").notNull().default(0),
+  /** Last New York day id with a recorded signed-in visit */
+  lastDay: text("last_day"),
+  /** New York day id on which the player's latest break began (ADR 0010); with break_until it bounds the days that pause the streak. */
+  breakFromDay: text("break_from_day"),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/** Per-user mission dealing state: when the last deal and reroll happened (New York day ids) and a counter that seeds draws. */
+export const userMissionState = pgTable("user_mission_state", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  lastDealDay: text("last_deal_day"),
+  lastRerollDay: text("last_reroll_day"),
+  dealCount: integer("deal_count").notNull().default(0),
+});
+
+/** A daily mission held in a slot (0..2). `active` rows are the player's hand; done and rerolled rows are history. */
+export const userMissions = pgTable(
+  "user_missions",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    slot: integer("slot").notNull(),
+    /** An id from core MISSION_TEMPLATES */
+    templateId: text("template_id").notNull(),
+    /** Sport missions: the league they ask for */
+    league: text("league").$type<League>(),
+    status: text("status").$type<"active" | "done" | "rerolled">().notNull().default("active"),
+    dealtAt: ts("dealt_at").notNull(),
+    dealtDay: text("dealt_day").notNull(),
+    completedAt: ts("completed_at"),
+  },
+  (t) => [
+    index("user_missions_user_status_idx").on(t.userId, t.status),
+    uniqueIndex("user_missions_active_slot_uq").on(t.userId, t.slot).where(sql`${t.status} = 'active'`),
+  ],
+);
+
+/** Main sport history: one row per pick, in any season. The current main is the latest row; see core mainsport.ts. */
+export const userMainSport = pgTable(
+  "user_main_sport",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    seasonId: text("season_id").notNull(),
+    league: text("league").$type<League>().notNull(),
+    setAt: ts("set_at").notNull().defaultNow(),
+  },
+  (t) => [index("user_main_sport_user_idx").on(t.userId, t.setAt)],
+);
+
+// ---------------------------------------------------------------------------
 // In-app notifications (docs/ARCHITECTURE.md)
 // ---------------------------------------------------------------------------
 

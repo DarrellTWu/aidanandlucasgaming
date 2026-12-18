@@ -53,7 +53,7 @@ export function levelProgress(xp: number): LevelProgress {
 // --- Rookie quests (NPE) ---------------------------------------------------------------------
 
 export const QUESTS = [
-  { id: "pick_teams", label: "Pick your teams", hint: "Choose a favourite in each league", href: "/me/teams", xp: 100 },
+  { id: "pick_teams", label: "Pick your main and teams", hint: "Your main sport, plus a favourite team in each league", href: "/me/teams", xp: 100 },
   { id: "learn_odds", label: "Learn how odds work", hint: "A 60-second explainer", href: "/learn/odds", xp: 100 },
   { id: "first_bet", label: "Place your first bet", hint: "One pick, one price", href: "/", xp: 150 },
   { id: "first_parlay", label: "Build a parlay", hint: "Two or more legs on one slip", href: "/", xp: 150 },
@@ -67,6 +67,8 @@ export const QUEST_TOTAL_XP: number = QUESTS.reduce((s, q) => s + q.xp, 0);
 
 export interface QuestFacts {
   fandomPicks: number;
+  /** The player has picked a main sport (what completes quest 1) */
+  mainPicked: boolean;
   readOddsGuide: boolean;
   bets: number;
   multiLegBets: number;
@@ -75,10 +77,10 @@ export interface QuestFacts {
   groups: number;
 }
 
-export const emptyQuestFacts = (): QuestFacts => ({ fandomPicks: 0, readOddsGuide: false, bets: 0, multiLegBets: 0, leaderboardVisited: false, competitionEntries: 0, groups: 0 });
+export const emptyQuestFacts = (): QuestFacts => ({ fandomPicks: 0, mainPicked: false, readOddsGuide: false, bets: 0, multiLegBets: 0, leaderboardVisited: false, competitionEntries: 0, groups: 0 });
 
 const QUEST_DONE: Record<QuestId, (f: QuestFacts) => boolean> = {
-  pick_teams: (f) => f.fandomPicks > 0,
+  pick_teams: (f) => f.mainPicked,
   learn_odds: (f) => f.readOddsGuide,
   first_bet: (f) => f.bets > 0,
   first_parlay: (f) => f.multiLegBets > 0,
@@ -273,6 +275,8 @@ export interface PlayerFlair {
   frame: string;
   title: string | null;
   fandom: { league: League; teamId: string; name: string }[];
+  /** Main sport ("Your main"), when picked */
+  main?: League | null;
 }
 
 export const titleName = (id: string): string => TITLES.find((t) => t.id === id)?.name ?? id;

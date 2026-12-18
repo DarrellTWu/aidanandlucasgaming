@@ -12,7 +12,7 @@ import {
   listUserAchievements,
   markLeaderboardVisited,
   markOddsGuideRead,
-  setFandomPick,
+  setMainSport,
   createContest,
   joinContest,
   migrate,
@@ -101,7 +101,7 @@ describe("Rookie achievement", () => {
     await place("a", [1]);
     await place("a", [1, 2]);
     await createGroup(db, { name: "Crew", ownerId: "a" });
-    await setFandomPick(db, "a", "NBA", "stardust-comets", new Date());
+    await setMainSport(db, "a", "NBA", new Date());
     await markLeaderboardVisited(db, "a", new Date());
     expect(evaluateAchievements(await getAchievementFacts(db, "a"))).not.toContain("rookie");
 

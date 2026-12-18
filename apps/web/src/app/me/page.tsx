@@ -12,8 +12,9 @@ import { isOnBreak } from "@alg/core";
 import { getNotificationPrefs } from "@alg/db";
 import { NotificationPrefsForm } from "@/components/notification-prefs";
 import { getReadyDb } from "@/server/db";
-import { FandomBadge, LevelChip, PlayerAvatar } from "@/components/player-flair";
-import { getFlair } from "@/lib/progress-data";
+import { FandomBadge, LevelChip, MainChip, PlayerAvatar } from "@/components/player-flair";
+import { TodayPanel } from "@/components/today-panel";
+import { getFlair, getTodayView } from "@/lib/progress-data";
 
 export const metadata = { title: "Me" };
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ export default async function MePage() {
   const earned = p.achievements.filter((a) => a.earned).length;
   const play = await getPlayPanel(viewer.id);
   const flair = (await getFlair([viewer.id])).get(viewer.id) ?? null;
+  const today = await getTodayView();
   const notificationPrefs = await getNotificationPrefs(await getReadyDb(), viewer.id);
   const now = new Date();
   const breakUntilLabel = isOnBreak(play.settings.breakUntil, now)
@@ -52,6 +54,7 @@ export default async function MePage() {
             <h1 className="break-words text-2xl leading-tight sm:text-3xl">{p.displayName}</h1>
             {flair && <LevelChip level={flair.level} />}
             {flair?.fandom.map((f) => <FandomBadge key={f.league} name={f.name} teamId={f.teamId} />)}
+            {flair?.main && <MainChip league={flair.main} own />}
           </div>
           {flair?.title && <p className="text-sm font-extrabold text-muted" data-testid="profile-title">{flair.title}</p>}
           <p className="text-sm font-bold text-muted tabular-nums">
@@ -63,6 +66,8 @@ export default async function MePage() {
           <ButtonLink href={profileHref} variant="secondary" className="btn-sm">View public profile</ButtonLink>
         </div>
       </header>
+
+      {today && <TodayPanel view={today} />}
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label={`${p.seasonLabel} profit`} value={p.profit === null ? "—" : `${profitText(p.profit)} coins`} />

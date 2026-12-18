@@ -193,11 +193,12 @@ describe("new evaluators", () => {
       [true, true, true],
     ]);
   });
-  it("streak milestones are defined but unearnable without streak data", () => {
+  it("streak milestones are earned from the longest streak", () => {
     expect(evaluateAchievements(facts())).not.toContain("streak_7");
-    expect(ACHIEVEMENTS.filter((a) => "pending" in a).map((a) => a.id)).toEqual(["streak_7", "streak_30"]);
+    expect(ACHIEVEMENTS.some((a) => "pending" in a)).toBe(false);
     expect(ACHIEVEMENT_CHECKS.streak_7(facts({ bestStreak: 7 }))).toBe(true);
     expect(ACHIEVEMENT_CHECKS.streak_30(facts({ bestStreak: 29 }))).toBe(false);
+    expect(ACHIEVEMENT_CHECKS.streak_30(facts({ bestStreak: 30 }))).toBe(true);
   });
 });
 

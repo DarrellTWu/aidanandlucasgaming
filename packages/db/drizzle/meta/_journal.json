@@ -89,8 +89,15 @@
     {
       "idx": 12,
       "version": "7",
-      "when": 1797595799740,
-      "tag": "0012_achievements_showcase",
+      "when": 1797595840779,
+      "tag": "0012_streaks_missions",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797596973173,
+      "tag": "0013_achievements_showcase",
       "breakpoints": true
     }
   ]

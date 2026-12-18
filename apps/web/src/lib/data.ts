@@ -7,6 +7,7 @@ import { getShowcaseViews } from "@/lib/achievements-data";
 import { headers } from "next/headers";
 import {
   ACHIEVEMENTS,
+  type AchievementDef,
   achievementHint,
   achievementXp,
   FEED_PAGE_SIZE,
@@ -532,7 +533,7 @@ const achievementViews = (earned: { achievementId: string; earnedAt: Date }[], i
     tier: a.tier,
     category: a.category,
     hint: achievementHint(a),
-    pending: "pending" in a ? a.pending : null,
+    pending: (a as AchievementDef).pending ?? null,
     xp: achievementXp(a.tier),
     earned: byId.has(a.id),
     earnedAt: byId.get(a.id) ?? null,

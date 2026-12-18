@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AVATARS, FRAMES, SKINS, TITLES, UNLOCKS, fandomSlots, levelProgress, type CosmeticDef, type CosmeticKind } from "@alg/core";
 import { getCosmetics, getFandom, getXpTotal } from "@alg/db";
 import { equipAction } from "@/app/progression-actions";
-import { FandomBadge, LevelChip, PlayerAvatar } from "@/components/player-flair";
+import { FandomBadge, LevelChip, MainChip, PlayerAvatar } from "@/components/player-flair";
 import { XpBar } from "@/components/xp-bar";
 import { PageHeader } from "@/components/ui";
 import { getViewer } from "@/lib/data";
@@ -60,6 +60,7 @@ export default async function LockerPage() {
             <h2 className="break-words text-2xl">{viewer.displayName}</h2>
             <LevelChip level={level} />
             {flair?.fandom.map((f) => <FandomBadge key={f.league} name={f.name} teamId={f.teamId} />)}
+            {flair?.main && <MainChip league={flair.main} own />}
           </div>
           {title && <p className="text-sm font-extrabold text-muted" data-testid="equipped-title">{title.name}</p>}
           <p className="text-sm font-bold text-muted tabular-nums" data-testid="locker-xp">
