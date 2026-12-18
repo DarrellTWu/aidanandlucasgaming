@@ -34,7 +34,7 @@ Source of truth: `packages/db/src/repo/{groups,social,achievements}.ts`, `packag
 | What counts | A **new sign-up** through a group invite link. The sign-up stores `signup_invite_code` and `referred_by_user_id` |
 | Who is credited | The **group owner** at that time, not the member who shared the link. No self-referral |
 | First sign-up wins | The referral is recorded only if the user has no recorded invite code yet |
-| Reward | **No coins, ever** (PRINCIPLES). Recognition ("Friends you've brought in") plus **100 XP to the referrer** once, when the referred player completes the Rookie quests (`XP_REFERRAL`; progression.md section 2). Applies to group-invite and share-link referrals alike |
+| Reward | **No coins, ever** (PRINCIPLES). Recognition ("Friends you've brought in") plus **100 XP to the referrer** once, when the referred player completes the Rookie quests (`XP_REFERRAL`; progression.md section 2). Applies to group-invite and share-link referrals alike. The referrer also gets an in-app **Social** notification (`referral_rookie`): "<name> finished their rookie quests: +100 XP" (once per referred player) |
 | Share-link referrals | Shared links carry `?ref=<displayName>` (see Share cards). A visitor's first valid `ref` is kept in the `alg_ref` cookie (30 days) and recorded at sign-up through the same `referred_by_user_id` column (no new table). **Group invite wins**: a sign-up that already has an invite code or referrer is not overwritten. Unknown names, malformed values and self-referrals are ignored; signed-in visitors are not captured |
 | Visibility | Only on your own profile |
 | Group join | The new user is also joined to the group; a full group still records the referral but does not join |

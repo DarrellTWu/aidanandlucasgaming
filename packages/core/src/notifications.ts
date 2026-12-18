@@ -22,6 +22,7 @@ export type NotificationKind =
   | "group_join"
   | "followed"
   | "tailed"
+  | "referral_rookie"
   | "achievement"
   | "level_up"
   | "mission_complete"
@@ -155,6 +156,10 @@ const KINDS: Record<NotificationKind, KindDef> = {
       title: p.mode === "fade" ? `${str(p.name, "Someone")} faded your pick` : `${str(p.name, "Someone")} tailed your pick`,
       body: p.mode === "fade" ? "They bet the other side of your shared bet." : "They placed the same bet as your shared bet.",
     }),
+  },
+  referral_rookie: {
+    category: "social",
+    format: (p) => ({ title: `${str(p.name, "A player you referred")} finished their rookie quests: +${Math.max(0, num(p.xp, 100))} XP`, body: "Thanks for bringing them in. Referral XP never touches coins." }),
   },
   achievement: {
     category: "achievements",

@@ -210,7 +210,7 @@ export function LeaderboardTable({
           empty={rows.length === 0}
           head={
             <>
-              <th scope="col" className={`${th} w-20`}>{ranked ? "Rank" : ""}</th>
+              <th scope="col" className={`${th} w-20`}>{ranked ? "Rank" : "Status"}</th>
               <th scope="col" className={th}>Player</th>
               <th scope="col" className={`${th} text-right`}>Profit (coins)</th>
               <th scope="col" className={`${th} text-right`}>Settled bets</th>
@@ -281,7 +281,7 @@ export function SkillTable({
           empty={rows.length === 0}
           head={
             <>
-              <th scope="col" className={`${th} w-20`}>{ranked ? "Rank" : ""}</th>
+              <th scope="col" className={`${th} w-20`}>{ranked ? "Rank" : "Status"}</th>
               <th scope="col" className={th}>Player</th>
               <th scope="col" className={`${th} text-right`}>Sharpness</th>
               <th scope="col" className={`${th} text-right`}>Hit rate vs market</th>

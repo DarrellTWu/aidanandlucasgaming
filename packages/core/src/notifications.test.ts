@@ -47,6 +47,8 @@ describe("notification registry", () => {
     expect(formatNotification("followed", { name: "Ann" }).title).toBe("Ann followed you");
     expect(formatNotification("tailed", { name: "Ann", mode: "fade" }).title).toBe("Ann faded your pick");
     expect(formatNotification("achievement", { name: "Rookie" }).title).toBe("Badge earned: Rookie");
+    expect(formatNotification("referral_rookie", { name: "Ann", xp: 100 }).title).toBe("Ann finished their rookie quests: +100 XP");
+    expect(notificationCategory("referral_rookie")).toBe("social");
     expect(formatNotification("level_up", { level: 5, unlocks: "New: Frame: Rookie." })).toEqual({ title: "Level 5 reached", body: "New: Frame: Rookie." });
     expect(notificationCategory("level_up")).toBe("achievements");
     expect(formatNotification("group_join", { name: "Ann", groupName: "Crew" }).title).toBe("Ann joined Crew");

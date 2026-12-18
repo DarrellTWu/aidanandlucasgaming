@@ -280,4 +280,6 @@ async function awardReferrerXp(db: Db, newUserId: string, now: Date): Promise<vo
   const [row] = await db.select({ ref: schema.user.referredByUserId }).from(schema.user).where(eq(schema.user.id, newUserId)).limit(1);
   if (!row?.ref || row.ref === newUserId) return;
   await awardXpSafe(db, { userId: row.ref, amount: XP_REFERRAL, reason: "referral", ref: newUserId, dedupeKey: `referral:${newUserId}`, now });
+  const [who] = await db.select({ name: schema.user.displayName }).from(schema.user).where(eq(schema.user.id, newUserId)).limit(1);
+  await notify(db, { userId: row.ref, kind: "referral_rookie", payload: { name: who?.name ?? "A player you referred", xp: XP_REFERRAL }, href: "/me", dedupeKey: `referral:${newUserId}`, createdAt: now }).catch(() => undefined);
 }

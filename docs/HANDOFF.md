@@ -74,14 +74,14 @@ After the first deploy, run the seed only against a **staging** DB, never produc
 
 ## 5. Next-loop backlog (suggested order)
 
-1. ~~**Committed e2e suite**~~ **Done (2026-12-18).** `apps/web/e2e`, `@playwright/test`, 16 tests, about 45 s once built.
+1. ~~**Committed e2e suite**~~ **Done (2026-12-18).** `apps/web/e2e`, `@playwright/test`, 33 tests, about 2 min including the build.
    - Run: `pnpm --filter web e2e` (add `E2E_REUSE_BUILD=1` to reuse an existing `.next` build; `E2E_PORT` changes the port, default 3100).
    - Setup is `e2e/serve.mjs` (Playwright's `webServer`): fresh temp PGlite dir, `scripts/seed.ts`, `next build` (unless reusing), `next start`. The temp dir is deleted on exit.
    - Browser: uses `/opt/pw-browsers/chromium` when that path exists (set `E2E_CHROMIUM_PATH` to override); otherwise Playwright's own browser (CI runs `playwright install`). Never run `playwright install` in the cloud sandbox.
-   - Covered: sign-up with 18+ attestation and sign-in; single, parlay, same-game parlay, teaser and round robin; Close bet; leaderboard metric/period/scope links; group create plus invite-link join (second browser context); duel challenge, accept and hidden picks; tournament join and contest bet; pick'em join and picks; tail; break refusing bets; mobile bottom bar at 390px.
+   - Covered: sign-up with 18+ attestation and sign-in; single, parlay, same-game parlay, teaser and round robin; Close bet; leaderboard metric/period/scope links; group create plus invite-link join (second browser context); duel challenge, accept and hidden picks; tournament join and contest bet; pick'em join and picks; tail; break refusing bets; mobile bottom bar at 390px; futures bet; live board (places a live single only when the simulator has an in-play game, else asserts the board renders); survivor join and pick (seed creates "NBA Survivor - fresh start", starting tomorrow); bracket create plus invite-link join; group league start and schedule.
    - Each test uses its own seeded demo player (so tests do not interfere) and a per-player `x-forwarded-for`, so the per-IP sign-in limits are not hit. Specs must not depend on seed randomness (the seed uses `randomInt`); pick games by position on the board, not by team name.
    - CI: `.github/workflows/ci.yml` runs install, test, typecheck, lint, build, then e2e (with `playwright install --with-deps chromium`).
-   - Not yet covered: futures, survivor pick (the seeded survivor pool is already under way, so it cannot be joined), group invite for brackets and leagues, live bets.
+   - Not yet covered: survivor used-team state on a later round, bracket start and play-through, league play-through.
 2. ~~**Full visual QA sweep**~~ Done 2026-12-18 (two passes; leftovers in STATUS.md).
 2b. **Progression (ADR 0011, `game-design/progression.md`):** phases 1, 2a and 2b are built: XP ledger, levels, Rookie quests, cosmetics, Locker, streaks, daily missions, main sport, 43 achievements, XP boards and board-finish XP. Next: sport-board prizes (owner decision), Pro cosmetics (`design/subscription-proposal.md`), web push for missions and streaks.
 3. **Deploy to staging** once the owner provides Neon + Vercel (section 3), then production-harden: Redis rate limits, email verification, error monitoring.

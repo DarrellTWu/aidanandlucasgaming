@@ -14,9 +14,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { createDb, createGroup, equipCosmetic, followUser, getShowcase, joinGroupByCode, listUpcomingEvents, listUserAchievements, migrate, pinAchievement, schema, setFandomPick, setLevelSeen, setMainSport, setShareOpenPicks, type Db } from "@alg/db";
+import { createDb, createGroup, createPool, equipCosmetic, followUser, getShowcase, joinGroupByCode, listUpcomingEvents, listUserAchievements, migrate, pinAchievement, schema, setFandomPick, setLevelSeen, setMainSport, setShareOpenPicks, type Db } from "@alg/db";
 import { SIM_TEAMS, SimulatedOddsProvider } from "@alg/odds";
-import { AVATARS, FRAMES, STREAK_FREEZE_EVERY, STREAK_FREEZE_MAX, TITLES, achievementById, addDaysToDayId, dayIdFor, levelForXp, seasonIdFor, tierRank } from "@alg/core";
+import { AVATARS, FRAMES, STREAK_FREEZE_EVERY, STREAK_FREEZE_MAX, TITLES, achievementById, addDaysToDayId, dayBounds, dayIdFor, levelForXp, seasonIdFor, tierRank } from "@alg/core";
 import { placeBetForUser, settleOpenBets, syncOdds, type SlipLegRequest } from "../src/server/services";
 import { grantAchievementsFor } from "../src/server/social-services";
 import { refreshMissions } from "../src/server/progression-services";
@@ -238,6 +238,25 @@ async function seedAchievements(db: Db, now: Date) {
   console.log(`[seed] achievements granted and showcases pinned for ${users.length} players`);
 }
 
+/**
+ * A public NBA survivor pool that starts tomorrow (NY), so it is still open to join and pick. The system
+ * "NFL Survivor" pool is always under way at seed time, so it cannot be joined; the e2e suite uses this one.
+ */
+async function seedOpenSurvivor(db: Db, now: Date): Promise<void> {
+  const tomorrow = addDaysToDayId(dayIdFor(now), 1);
+  await createPool(db, {
+    kind: "survivor",
+    name: "NBA Survivor - fresh start",
+    league: "NBA",
+    createdBy: null,
+    visibility: "public",
+    startsAt: dayBounds(tomorrow).start,
+    endsAt: dayBounds(addDaysToDayId(tomorrow, 7)).start,
+    now,
+    systemKey: "seed-open-nba-survivor",
+  });
+}
+
 async function main() {
   const db = openDatabase();
   const migrationsFolder = process.env.MIGRATIONS_DIR ?? path.resolve(process.cwd(), "../../packages/db/drizzle");
@@ -336,6 +355,7 @@ async function main() {
   console.log(`[seed] season ${seasonIdFor(realNow)} (today ${dayIdFor(realNow)}). Sign in as ${emailFor("SharpShooter22")} / ${PASSWORD}`);
 
   await seedSocial(db, realNow);
+  await seedOpenSurvivor(db, realNow);
   await seedProgression(db, realNow);
   await seedAchievements(db, realNow);
   const [xc] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.xpEntries).where(eq(schema.xpEntries.reason, "seed"));

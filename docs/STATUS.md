@@ -23,26 +23,24 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 | Design | **Arcade League** look, 5-destination nav (Board, Play, Leaderboards, Social, Me) | `design/DECISIONS.md` |
 
 ## Known gaps (in rough priority)
-1. **e2e coverage gaps.** The suite does not yet cover futures, survivor picks (the seeded survivor pool is under way, so it cannot be joined), brackets, leagues or live bets.
-2. **Production hardening:**
+1. **Production hardening:**
    - Rate limits are in-memory per process (`apps/web/src/server/rate-limit.ts`). They need a Redis/Upstash `RateLimiter` before running more than one instance.
    - There is no email verification and no CAPTCHA.
-3. **Background work runs lazily.**
+2. **Background work runs lazily.**
    - Odds sync, settlement and contest/pool ticks run on page loads (throttled).
    - Production needs `/api/cron/tick` hit every 1–2 minutes.
-4. **Deploy checks still to do:**
+3. **Deploy checks still to do:**
    - Migrations are found via `process.cwd()/../../packages/db/drizzle`. Set `MIGRATIONS_DIR` if the deploy's working directory differs. Verify on the first deploy.
    - Migrations run automatically on first DB use.
-5. **Skill board needs real odds.** With simulated odds, "Sharpness" scores cluster near 0, because the simulation has little exploitable edge (see `game-design/README.md` → design tensions).
-6. **Feature gaps:**
+4. **Skill board needs real odds.** With simulated odds, "Sharpness" scores cluster near 0, because the simulation has little exploitable edge (see `game-design/README.md` → design tensions).
+5. **Feature gaps:**
    - No group chat.
    - No achievements yet for pools, brackets, leagues or the new bet kinds.
    - Live bets are singles only.
    - No survivor second-chance.
-7. **Minor UI leftovers:**
-   - The used-team state on survivor picks has never been seen with real data (the seeded survivor pool is under way and cannot be joined).
-   - The skill board's unranked table has a blank rank column header.
-8. **Docs vs code:** open discrepancies are listed at the bottom of `game-design/tuning.md`.
+6. **Minor UI leftovers:**
+   - The used-team state on survivor picks has never been seen with real data (e2e covers pick and persistence only; rounds do not advance in a test).
+7. **Docs vs code:** open discrepancies are listed at the bottom of `game-design/tuning.md`.
 
 ## Open owner decisions
 - **Metagame:** owner chose Balanced with Coins/XP split (ADR 0011). Open questions in `game-design/progression.md` §12.

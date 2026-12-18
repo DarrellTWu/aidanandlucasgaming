@@ -164,6 +164,8 @@ describe("Rookie quests", () => {
     expect(await xpWithout(["streak", "mission", "daily_first"], "carol")).toBe(XP_REFERRAL);
     await refreshProgress(db, "alice", NOW, { force: true });
     expect(await xpWithout(["streak", "mission", "daily_first"], "carol")).toBe(XP_REFERRAL); // once
+    const notes = (await kinds("carol")).filter((k) => k === "referral_rookie");
+    expect(notes).toHaveLength(1);
   });
 
   it("pays the first-action bonus once per New York day", async () => {
