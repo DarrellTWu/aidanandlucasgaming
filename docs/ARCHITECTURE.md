@@ -71,6 +71,13 @@ All money amounts are **integer coins** (no fractions). Payouts round down.
 - **Emission:** `apps/web/src/server/notification-services.ts`, called after the action it reports (settlement, tick, duel and follow actions, group join, tail, achievement grant). Each emit is idempotent by dedupe key, skips muted categories, and swallows errors, so a notification never fails or undoes the main action. The tick also grades pool/bracket notifications, queues last season's recaps and prunes rows older than 60 days.
 - **UI:** the layout reads the unread count (`getUnreadNotificationCount`) for the bell in the header, so it refreshes on every navigation or action (no polling). `/notifications` is server-rendered; each row is a form that marks it read and redirects (same-site paths only).
 
+### Web push (opt-in)
+
+- **Opt-in:** a player has opted in iff they have a row in `push_subscriptions` (user, unique endpoint, p256dh/auth keys, user agent, `last_success_at`, `failure_count`). The browser permission prompt only appears from a button click (`PushOptIn` card on `/notifications` and, after the first settled bet, `/bets`; toggle plus per-category choices on `/me`). The service worker `apps/web/public/sw.js` is registered only then; it shows the notification and focuses or opens its href on click.
+- **Preferences:** `notification_prefs` gained `push_bets/competitions/social/achievements` (default on, but they only apply once the player has a subscription). The in-app prefs are unchanged; a push needs the in-app category on too (a muted category creates no notification).
+- **Delivery:** `createNotification` calls a registered hook (`setNotificationCreatedHook`, installed by `server/db.ts`) after inserting a row; `apps/web/src/server/push-services.ts` `deliverPush` checks subscriptions and push prefs, then `decidePush` (core): over the daily cap = drop, quiet hours = mark `push_pending` and wait, else send. The hook is bounded by a timeout and swallows errors. The tick flushes pending pushes once quiet hours end (dropping ones older than 12 h) and sends the evening "streak at risk" notification. `notifications.pushed_at` is the log the daily cap counts. The sender is injectable (`setPushSender`, `deliverPush({ sender })`) for tests; a 404/410 removes the subscription, other failures increment `failure_count` and drop it at the limit.
+- **Keys:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Outside production, missing keys are generated per process with a warning; in production, missing keys disable push (the opt-in UI is hidden, nothing crashes).
+
 ## Guardrails in code
 
 - No table, column or API represents real money, deposits, or withdrawals of coins.

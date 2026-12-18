@@ -29,3 +29,4 @@ export * from "./progression";
 export * from "./streaks";
 export * from "./missions";
 export * from "./mainsport";
+export * from "./push";

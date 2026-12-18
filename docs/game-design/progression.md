@@ -63,6 +63,7 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 - **Freezes:** earn 1 per 7 consecutive days, hold at most 2. One is used automatically on a missed day.
 - **Breaks pause the streak** (ADR 0010): a player on a self-chosen break never loses their streak for it.
 - Streaks pay XP only, never coins.
+- **Streak at risk (push, opt-in):** from 8 PM New York time, a player who opted in to push, has a live streak of 3 or more days (last visit was yesterday), has not visited today and is not on a break gets one "streak at risk" notification a day (deduped), delivered as a push subject to quiet hours (11 PM to 8 AM) and the daily push cap (4). It never sends during a break. Copy states there is only XP at stake.
 
 ## 6. Daily missions (replaces the weekly draft) ✅ (phase 2a)
 - A player **holds up to 3 missions**. Missions don't expire.

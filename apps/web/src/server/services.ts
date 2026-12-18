@@ -1,3 +1,4 @@
+import { flushPendingPushes, sendStreakAtRiskPushes } from "./push-services";
 import {
   MAX_PARLAY_LEGS,
   MIN_STAKE,
@@ -548,6 +549,8 @@ export function tick(db: Db, provider: OddsProvider, now: Date): Promise<void> {
     }
     await notifyRecapsReady(db, now);
     await pruneOldNotifications(db, now);
+    await sendStreakAtRiskPushes(db, now);
+    await flushPendingPushes(db, now);
   })().finally(() => inFlight.delete(db));
   inFlight.set(db, run);
   return run;

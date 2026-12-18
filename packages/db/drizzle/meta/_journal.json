@@ -106,6 +106,13 @@
       "when": 1797597477423,
       "tag": "0014_progress_refresh_throttle",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797598582450,
+      "tag": "0015_web_push",
+      "breakpoints": true
     }
   ]
 }

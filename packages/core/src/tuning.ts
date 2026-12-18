@@ -216,6 +216,24 @@ export const NOTIFICATION_LIST_LIMIT = 50;
 /** Notifications older than this are pruned by the tick (read or not). */
 export const NOTIFICATION_RETENTION_DAYS = 60;
 
+// --- Web push (docs/game-design/progression.md section 5, ARCHITECTURE "Web push") -------------
+/** No pushes from this New York hour (inclusive) ... */
+export const PUSH_QUIET_START_HOUR = 23;
+/** ... until this New York hour (exclusive). Pushes created in quiet hours wait and go out when it ends. */
+export const PUSH_QUIET_END_HOUR = 8;
+/** Most pushes one player gets per New York day (all kinds). In-app notifications are not capped. */
+export const PUSH_DAILY_CAP = 4;
+/** Evening hour (New York) from which the tick may send the "streak at risk" push. */
+export const STREAK_AT_RISK_HOUR = 20;
+/** The streak must be at least this long to be worth a nudge. */
+export const STREAK_AT_RISK_MIN_STREAK = 3;
+/** A push waiting out quiet hours is dropped if still unsent after this long. */
+export const PUSH_PENDING_MAX_AGE_HOURS = 12;
+/** A subscription is dropped after this many consecutive send failures (404/410 drop it at once). */
+export const PUSH_FAILURE_LIMIT = 5;
+/** Give up on the push service after this long; the in-app notification is unaffected. */
+export const PUSH_SEND_TIMEOUT_MS = 2500;
+
 // --- Season prize (competition foregrounding, progression.md section 8) ----------------------
 /** Placeholder season prize copy shown on the Board, Leaderboards, sign-up and join pages. UI only: no game rule. */
 export const SEASON_PRIZE = {

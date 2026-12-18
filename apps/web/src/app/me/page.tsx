@@ -11,6 +11,8 @@ import { PlaySummary } from "@/components/health-panels";
 import { isOnBreak } from "@alg/core";
 import { getNotificationPrefs } from "@alg/db";
 import { NotificationPrefsForm } from "@/components/notification-prefs";
+import { PushOptIn } from "@/components/push-opt-in";
+import { getPushOptInProps } from "@/server/push-state";
 import { getReadyDb } from "@/server/db";
 import { FandomBadge, LevelChip, MainChip, PlayerAvatar } from "@/components/player-flair";
 import { TodayPanel } from "@/components/today-panel";
@@ -41,6 +43,7 @@ export default async function MePage() {
   const flair = (await getFlair([viewer.id])).get(viewer.id) ?? null;
   const today = await getTodayView();
   const notificationPrefs = await getNotificationPrefs(await getReadyDb(), viewer.id);
+  const pushProps = await getPushOptInProps(viewer.id);
   const now = new Date();
   const breakUntilLabel = isOnBreak(play.settings.breakUntil, now)
     ? play.settings.breakUntil!.toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
@@ -130,6 +133,7 @@ export default async function MePage() {
         <h2 id="settings" className="text-xl">Settings</h2>
         {p.shareOpenPicks !== null && <SharePicksToggle initial={p.shareOpenPicks} />}
         <NotificationPrefsForm initial={notificationPrefs} />
+        <PushOptIn {...pushProps} variant="settings" />
         <form action={signOutAction}>
           <button type="submit" className="btn btn-secondary btn-sm">Sign out</button>
         </form>
