@@ -10,6 +10,7 @@ import "./globals.css";
 import { getSlipWallets, getUnreadNotificationCount, getViewer, getWallet } from "@/lib/data";
 import { SlipProvider } from "@/components/slip-context";
 import { MobileTabBar, NavBar } from "@/components/nav-bar";
+import { SlipDock } from "@/components/slip-dock";
 import { BetSlip, MobileSlipBar } from "@/components/bet-slip";
 import { ActivityPing } from "@/components/activity-ping";
 import { ReminderBanner } from "@/components/health-panels";
@@ -37,12 +38,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <ReminderBanner />
               {children}
             </main>
-            <aside className="hidden w-[380px] shrink-0 self-stretch lg:block" aria-label="Bet slip">
+            <SlipDock>
               {/* Sticky below the header. The max height leaves room for the footer, so the slip never rides up under the header at the end of the page. */}
               <div className="sticky top-24 flex max-h-[calc(100dvh-10.5rem)] flex-col pb-2">
                 <BetSlip signedIn={viewer !== null} seasonBalance={wallet?.balance ?? null} />
               </div>
-            </aside>
+            </SlipDock>
           </div>
           <MobileSlipBar signedIn={viewer !== null} seasonBalance={wallet?.balance ?? null} />
           <MobileTabBar viewer={viewer} />

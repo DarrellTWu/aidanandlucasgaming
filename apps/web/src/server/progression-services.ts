@@ -1,6 +1,7 @@
 // XP awards (ADR 0011). Every function is safe to call repeatedly (ledger dedupe keys) and never throws:
 // an XP award must not fail or undo the action behind it.
 import {
+  PROGRESS_REFRESH_THROTTLE_MS,
   QUESTS,
   XP_DUEL_WIN,
   XP_FINISH_MIN_ENTRANTS,
@@ -59,6 +60,7 @@ import {
   type Db,
   type MissionRow,
   type PoolTickDetail,
+  claimProgressRefresh,
 } from "@alg/db";
 import type { SettledBetInfo } from "./social-services";
 
@@ -76,8 +78,11 @@ async function safely(label: string, fn: () => Promise<void>): Promise<void> {
  * is a streak day) and daily missions (dealt lazily, completed from existing data). Cheap when there is
  * nothing new. Returns true when the Rookie quest line is complete (the caller may grant the Rookie achievement).
  */
-export async function refreshProgress(db: Db, userId: string, now: Date): Promise<{ questsComplete: boolean }> {
+export async function refreshProgress(db: Db, userId: string, now: Date, opts: { force?: boolean } = {}): Promise<{ questsComplete: boolean }> {
   let questsComplete = false;
+  // Throttle: renders skip the full refresh if one ran within the window (DB-backed, so it holds across instances). Actions pass force.
+  if (!opts.force && !(await claimProgressRefresh(db, userId, now, PROGRESS_REFRESH_THROTTLE_MS).catch(() => true))) return { questsComplete };
+  if (opts.force) await claimProgressRefresh(db, userId, now, 0).catch(() => false);
   await safely("refresh", async () => {
     if ((await countQuestAwards(db, userId)) < QUESTS.length) {
       const line = deriveQuests(await getQuestFacts(db, userId));

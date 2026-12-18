@@ -1,6 +1,7 @@
 import { AchievementIcon } from "./icons";
 import { TierBadge } from "./ui";
-import type { ProfileView } from "@/lib/types";
+import Link from "next/link";
+import type { ProfileView, TrophyView } from "@/lib/types";
 
 export function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -32,5 +33,56 @@ export function BadgeGrid({ achievements }: { achievements: ProfileView["achieve
         </li>
       ))}
     </ul>
+  );
+}
+
+const TROPHY_BG: Record<TrophyView["tone"], string> = { champion: "bg-gold", top10: "bg-teal", top100: "bg-pink", win: "bg-yellow" };
+
+function Cup({ tone }: { tone: TrophyView["tone"] }) {
+  return (
+    <span aria-hidden="true" className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[30%] border-3 border-line ${TROPHY_BG[tone]}`}>
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#1d1b3a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" fill="#fff" />
+        <path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" />
+        <path d="M12 14v4M8.5 20h7" />
+      </svg>
+    </span>
+  );
+}
+
+/** Trophy case: board finishes and competition wins. Arcade tiles; an empty state invites the first one. */
+export function TrophyCase({ trophies, isSelf }: { trophies: TrophyView[]; isSelf: boolean }) {
+  return (
+    <section aria-labelledby="trophies" className="space-y-3" data-testid="trophy-case">
+      <h2 id="trophies" className="text-xl">Trophy case{trophies.length > 0 ? ` (${trophies.length})` : ""}</h2>
+      {trophies.length === 0 ? (
+        <p className="text-sm text-muted" data-testid="trophies-empty">
+          {isSelf ? "Finish a season in the top 100, a week in the top 10 or win a tournament, bracket or league to fill this shelf." : "No trophies yet."}
+        </p>
+      ) : (
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {trophies.map((t) => {
+            const body = (
+              <>
+                <Cup tone={t.tone} />
+                <div className="min-w-0">
+                  <div className="font-display text-base font-semibold leading-tight">
+                    {t.title}
+                    {t.rank !== null && <span className="ml-1.5 text-sm font-bold text-muted">#{t.rank}</span>}
+                  </div>
+                  <div className="truncate text-xs font-bold text-muted">{t.detail}</div>
+                </div>
+              </>
+            );
+            const cls = "flex items-center gap-3 rounded-panel border-3 border-line bg-surface p-3 shadow-btn";
+            return (
+              <li key={t.key} data-testid="trophy" data-trophy-kind={t.kind}>
+                {t.href ? <Link href={t.href} className={`${cls} hover:bg-surface-2`}>{body}</Link> : <div className={cls}>{body}</div>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }

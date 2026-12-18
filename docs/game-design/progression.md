@@ -154,14 +154,16 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 - ✅ (Board, Leaderboards, sign-up, join, `/welcome`) **Season prize banner** on the Board, Leaderboards and `/welcome`: "Season champion wins tickets to a game." Placeholder; official rules to come, pending legal review.
 - ✅ **Your standing card** at the top of the Board: season rank, coins, gap to the next line (top 100 / top 10 / #1), and the days left in the season.
 - ✅ **Leaderboards hub hero:** prize, "Season ends in N days", podium (top 3, not repeated in the desktop table), prize lines at 10 and 100, your row pinned.
-- ✅ Season and weekly finishes pay XP (§2) and unlock the Weekly Top 10, Season Top 100, Top 10 and Champion achievements. A profile trophy case is not built: the achievements and showcase cover it for now.
+- ✅ Season and weekly finishes pay XP (§2) and unlock the Weekly Top 10, Season Top 100, Top 10 and Champion achievements. ✅ **Profile trophy case** on `/u/<name>`: season (champion / top 10 / top 100) and weekly (top 10) board finishes read from the XP ledger refs, plus tournament (4+ entrants), bracket and league wins.
 
-## 10. Main sport (working name for the "class") ✅ (phase 2a; sport-board UI marker and prizes not built)
+## 10. Main sport (working name for the "class") ✅ (phase 2a; sport-board UI marker built, sport prizes not decided)
 - During the NPE (quest 1) a player picks a **main sport**: NBA or NFL today, more as sports are added. Working name **"Main"** ("Your main: NBA"), gamer slang for the character you play most. Alternatives: Home league, Allegiance, Specialty.
 - **Double XP** on bet XP (first bet of the day, settled, won) when every leg is in your main sport.
 - **Sport board prizes:** each sport has its own season coin board (the existing league-scoped boards). You are **prize-eligible on your main sport's board**. The cross-sport season board stays open to everyone.
 - **Switching:** once per season. Prize eligibility for a sport board needs that sport to be your main by day 7 of the season and at the season's end, so nobody can switch onto a board they're already leading.
 - **Subscription idea, flagged ⚠:** the owner suggested subscribers get access to every sport's board. Showing on and competing for bragging rights on all boards is fine as a perk. **Prize eligibility bought with a subscription conflicts with the no-pay-to-win hard rule** ("free players are never disadvantaged on … leaderboard eligibility in a way that money can fix"). It also likely turns a free sweepstakes into paid entry (legal risk). **Default until the owner decides:** subscribers can appear on and earn cosmetic rewards from every sport board; prize eligibility stays with your free main sport.
+
+- ✅ **Sport board UI:** in the Leaderboards hub, the NBA/NFL scope of Profit / Month is the sport board: a "Your main" chip on the scope pill and note, a ticket mark on rows of players whose main makes them prize-eligible (`isSportPrizeEligible`; tooltip "Prize-eligible: NBA is their main"), and the note "Sport-board prizes: to be announced" (season champion only for now).
 
 ## 11. XP leaderboards ✅
 - A new **XP** metric in the Leaderboards hub, next to Profit and Skill: XP earned this week / month / all time. **Period mapping:** the hub's `year` slot becomes **all time** for XP (URL `period=all`; `year` on the XP metric and `all` on other metrics map to each other). Scopes: all, following, group. There is **no league scope** (XP is earned across sports; a sport scope using main-sport players waits for main sport). Everyone with XP in the window is ranked (no minimum).
@@ -187,6 +189,10 @@ A **Rookie quest line** of 7 steps, any order, shown as a card on the Board and 
 - **First action of the day** counts the latest bet, pool entry or competition entry. If a player skips the site for days, only the latest active day is credited.
 - **Level-up:** each award that crosses a level writes a `level_up` notification (Achievements category), and the next page shows a once-only sheet (Equip, See leaderboard). Seeded demo players get plausible XP and cosmetics.
 - **Rookie badge** now requires the seven quests. Players who finished the old five-item checklist keep the badge they earned.
+
+### Polish notes (2026-12-18)
+- **Refresh throttle:** `refreshProgress` takes `{ force }`. Renders (layout) skip the full refresh when one ran for that player within `PROGRESS_REFRESH_THROTTLE_MS` (60 s); the stamp is `user_streaks.refreshed_at`, claimed by one atomic upsert (`claimProgressRefresh`), so it holds across instances. The explicit actions (teams, odds guide, leaderboard visit, dismiss) pass `force: true`. Effect: progress made through other paths (a bet, a mission) can show up to 60 s later. Migration `0014_progress_refresh_throttle`.
+- **Board mobile:** the quest and Today cards sit in one collapsible "Your progress" strip below `sm` (`ProgressStrip`); the desktop slip column is not rendered on `/me`, `/u`, `/notifications`, `/learn`, `/welcome` (`SlipDock`).
 
 ### Phase 2b notes (2026-12-18)
 - **Board finishes** are paid by `awardBoardFinishes` in the tick, looking back 2 closed weeks and 2 closed seasons so a missed tick or fresh deploy catches up. Dedupe `board:week:<weekId>` and `board:season:<seasonId>` per player; the XP row's `ref` is `<period>:<rank>`, which is also how the board-finish achievements read the player's history. Ranks use the same ordering and minimum settled bets as the hub's global profit boards (weekly: realized profit, 5 bets; season: month profit, 10 bets). A week that straddles two months is ranked in the month of its last day, like the hub.

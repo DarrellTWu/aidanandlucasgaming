@@ -1,4 +1,4 @@
-import type { PlayerFlair } from "@alg/core";
+import type { League, PlayerFlair } from "@alg/core";
 import type { LbParams } from "./leaderboard-params";
 import type { AchievementCategory, AchievementTier, ActivityKind, Market, ReactionKind, SportEvent } from "@alg/core";
 
@@ -97,6 +97,8 @@ export interface ScoreRow {
   rank: number | null;
   /** Avatar, frame, level and fandom badges (ADR 0011); filled in by the hub query */
   flair?: PlayerFlair;
+  /** Set on a sport board (Profit / Month / NBA or NFL) when the player is prize-eligible there: that league is their main */
+  sportPrize?: League;
 }
 
 export interface LeaderboardRow extends ScoreRow {
@@ -151,6 +153,8 @@ export interface LeaderboardHubView {
   viewerId: string | null;
   groups: { id: string; name: string }[];
   board: LeaderboardView;
+  /** Set on the sport board (Profit / Month / NBA or NFL); null elsewhere */
+  sport: { league: League; viewerMain: League | null } | null;
 }
 
 export interface WalletView {
@@ -218,6 +222,21 @@ export interface ProfileView {
   sharedPicks: SharedPickView[];
   /** Seasons with a recap, newest first */
   recapSeasons: { id: string; label: string }[];
+  /** Board finishes and competition wins, newest first within kind (season, week, tournament, bracket, league) */
+  trophies: TrophyView[];
+}
+
+export interface TrophyView {
+  key: string;
+  kind: "season" | "week" | "tournament" | "bracket" | "league";
+  /** "Season champion", "Season top 10", "Weekly top 10", "Tournament champion"... */
+  title: string;
+  /** Which season / week / event */
+  detail: string;
+  /** Ordinal rank for board finishes ("#3") */
+  rank: number | null;
+  href: string | null;
+  tone: "champion" | "top10" | "top100" | "win";
 }
 
 export interface AchievementView {

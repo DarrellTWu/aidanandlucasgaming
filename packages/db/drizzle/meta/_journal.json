@@ -99,6 +99,13 @@
       "when": 1797596973173,
       "tag": "0013_achievements_showcase",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797597477423,
+      "tag": "0014_progress_refresh_throttle",
+      "breakpoints": true
     }
   ]
 }

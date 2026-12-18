@@ -30,7 +30,7 @@ export async function saveFandomAction(formData: FormData): Promise<void> {
     const r = await setMainSport(db, viewer.id, main, now);
     if (!r.ok && r.reason === "switch_used") mainResult = "&main=switch_used";
   }
-  await refreshProgress(db, viewer.id, now);
+  await refreshProgress(db, viewer.id, now, { force: true });
   revalidatePath("/", "layout");
   redirect(`/me/teams?saved=1${mainResult}`);
 }
@@ -52,7 +52,7 @@ export async function markLeaderboardVisitedAction(): Promise<void> {
   if (!viewer) return;
   const db = await getReadyDb();
   await markLeaderboardVisited(db, viewer.id, new Date());
-  await refreshProgress(db, viewer.id, new Date());
+  await refreshProgress(db, viewer.id, new Date(), { force: true });
 }
 
 /** The level-up sheet was shown: do not show it again for this level. */

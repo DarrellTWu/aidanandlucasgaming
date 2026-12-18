@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { BetCard } from "@/components/bet-card";
 import { SharedPicks } from "@/components/feed";
 import { FollowButton } from "@/components/follow-button";
-import { BadgeGrid, Stat } from "@/components/profile-parts";
+import { BadgeGrid, Stat, TrophyCase } from "@/components/profile-parts";
 import { SharePicksToggle } from "@/components/share-picks-toggle";
 import { profitText } from "@/components/leaderboard-table";
 import { getProfile } from "@/lib/data";
@@ -91,6 +91,8 @@ export default async function ProfilePage({ params }: Props) {
           </ul>
         )}
       </section>
+
+      <TrophyCase trophies={p.trophies} isSelf={p.isSelf} />
 
       <section aria-labelledby="badges" className="space-y-3">
         <h2 id="badges" className="text-xl">

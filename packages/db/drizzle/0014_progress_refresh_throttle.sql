@@ -1,0 +1,1 @@
+ALTER TABLE "user_streaks" ADD COLUMN "refreshed_at" timestamp with time zone;
