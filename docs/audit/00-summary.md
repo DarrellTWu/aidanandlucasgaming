@@ -36,6 +36,7 @@ The serious problems sit **above** the foundations, and they share a cause: feat
 | Tests | **B** | Large real-Postgres suite plus e2e; no coverage, no property tests, untested actions/auth | [06](06-data-tooling-tests.md), [04](04-domain-logic.md) |
 | Tooling & CI | **C+** | Lint only in web, no formatter, TS 6/7 split, one serial CI job | [06](06-data-tooling-tests.md) |
 | Docs | **B−** | Unusually thorough; drifting and sprawling | [06](06-data-tooling-tests.md) |
+| Behaviour on real Postgres | **B−** | Overspend, top-up and settle-once all hold on Postgres 16; but beta-code redemption crashes (PG-01) and the daily limit is bypassable (PG-02); CI never uses the prod driver (PG-03) | [08](08-real-postgres.md) |
 
 ## Ranked findings (fix in this order)
 Verified = the lead auditor re-checked it independently in code (or by measurement).
@@ -49,6 +50,8 @@ Verified = the lead auditor re-checked it independently in code (or by measureme
 | 4 | L-03 ≈ D-07, L-04 | High | Price caps (live ML clamp 0.98, 90% pregame cap) and pregame drift give riskless +3–8% edges, compounding with Close bet. | — |
 | 5 | S-02 | High | `/admin/beta` is granted to any session whose email is in `ADMIN_EMAILS`, but emails are never verified. If the owner has not registered that address yet (and the gate is off, the default), anyone can, and gets beta codes plus the waitlist. Fix: register the owner first; check against a user-ID allowlist or require verified email for admin. | Yes |
 | 6 | S-03 | High | `POST /api/auth/update-user` accepts `displayName` and `ageAttestedAt`; validation exists only in the `user.create` hook (`apps/web/src/server/auth.ts:91-100`). Users can impersonate (homoglyphs, RTL, case collisions) or clear their 18+ attestation. Fix: `input: false` on those fields or an `update.before` hook with the same rules. | Yes |
+| 6a | **PG-01** | High | **Beta-code sign-up throws on real Postgres** (`packages/db/src/repo/beta.ts:72`: a `Date` in a raw `sql` template fails in postgres-js; PGlite accepts it, so all tests and e2e pass). The owner's bootstrap works, but every invitee who enters a code gets a server error. One-line fix: `or(isNull(expiresAt), gt(expiresAt, now))`. | Yes (ran on Postgres 16) |
+| 6b | **PG-02 = L-07** | Medium | Daily bet limit 1: **10 of 10** parallel bets placed on real Postgres. | Yes (experiment) |
 | 7 | T-13 = W-12 = S-08 | Medium | The seed has no production guard and creates `password123` accounts plus a beta code `BETA-DEV1`. | Yes |
 | 8 | W-11 | Medium | Missing `DATABASE_URL` silently falls back to on-disk PGlite, even in production (`server/db.ts:18`). | Yes |
 
@@ -58,7 +61,6 @@ Verified = the lead auditor re-checked it independently in code (or by measureme
 | 9 | A-01 = W-01/W-02 = S-07 | Medium→High | Tick runs inside page renders and OG requests; measured 2 ticks per Board render and 40 ticks for 20 concurrent requests, each writing. Not a latency problem at seed scale; a write-load, cost and failure-isolation problem at scale. |
 | 10 | W-03, W-13 | High/Low | No `error.tsx` / `global-error.tsx` / `loading.tsx`; no error tracking or instrumentation. |
 | 11 | S-04, S-05 | Medium | Rate limits fail open to per-process memory; no per-account sign-in limit; push sends to any user-supplied https URL (blind SSRF) with no subscription cap. |
-| 12 | L-07 | Medium | Daily bet limit and break are checked outside the placement transaction (`server/services.ts:354`). | 
 | 13 | L-06 | Medium | Futures settle into an ended season's wallet, changing past standings. |
 | 14 | W-08 | Medium | Round robins are placed as several client-driven action calls (`components/bet-slip.tsx:161`) and can end up half-placed. |
 | 15 | D-05, D-08 | Medium | SGP priced at −25–55% EV for players; league standings ignore uneven bye weeks. |
@@ -70,7 +72,7 @@ Verified = the lead auditor re-checked it independently in code (or by measureme
 | 17 | T-01 | CI check that `schema.ts` and migrations agree (`drizzle-kit generate` produces no diff). |
 | 18 | L-10, T-07, T-08 | DB-level guarantees: unique payout per bet, ledger append-only (no cascade from wallets, trigger or revoke UPDATE/DELETE), sign/kind CHECKs, consistent ON DELETE. |
 | 19 | T-06, A-05, W-06 | Indexes for hot `bets` queries; N+1s; full-leaderboard-for-one-rank. |
-| 20 | L-12, T-05, D-14 | Tests: run concurrency tests on real Postgres in CI; add property tests and simulated-EV checks for every bet type (would have caught #2–#4). |
+| 20 | PG-03, L-12, T-05, D-14 | Tests: run concurrency tests on real Postgres in CI; add property tests and simulated-EV checks for every bet type (would have caught #2–#4). |
 | 21 | T-02, T-03, T-17, T-18 | Lint all packages, add a formatter, align TypeScript versions, pin Node, split CI jobs, validate env at startup. |
 | 22 | A-03, A-06, W-07 | Layering rule (`no-restricted-imports`), split `lib/data.ts`, move raw Drizzle out of read models and actions. |
 | 23 | T-19 | Doc drift (ARCHITECTURE says "not deployed"; migration ranges stale). |
