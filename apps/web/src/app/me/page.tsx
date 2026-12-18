@@ -87,6 +87,9 @@ export default async function MePage() {
       <section aria-labelledby="your-play" className="space-y-3">
         <h2 id="your-play" className="text-xl">Your play</h2>
         <PlaySummary summary={play.summary} />
+        <p className="text-sm font-bold text-muted">
+          New to odds? <Link href="/learn/odds" className="text-accent underline">How odds work (60 sec)</Link>
+        </p>
       </section>
 
       <section aria-labelledby="badges" className="space-y-3">

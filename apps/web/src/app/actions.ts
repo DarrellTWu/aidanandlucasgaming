@@ -139,7 +139,7 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
     console.error("[sign-up]", e);
     return err("Could not create your account. Please try again.");
   }
-  redirect(joinedGroupId ? `/groups/${joinedGroupId}` : "/");
+  redirect(joinedGroupId ? `/groups/${joinedGroupId}?welcome=1` : "/welcome");
 }
 
 export async function signInAction(_prev: AuthFormState, fd: FormData): Promise<AuthFormState> {

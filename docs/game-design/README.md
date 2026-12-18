@@ -12,7 +12,7 @@ Binding guardrails live in [`../PRINCIPLES.md`](../PRINCIPLES.md): no real money
 | [brackets-and-leagues.md](brackets-and-leagues.md) | Knockout brackets and group leagues built from duels. |
 | [contests.md](contests.md) | Duels (Elo, tiers, matchmaking) and tournaments (flagship and group). |
 | [pools.md](pools.md) | Survivor, pick'em, prop pick'em: rules, windows, scoring, finalization. |
-| [social-and-progression.md](social-and-progression.md) | Groups, referrals, profiles, shareable bets, follows, tail/fade, reactions, activity feed, the 12 achievements, season recap. |
+| [social-and-progression.md](social-and-progression.md) | Groups, referrals, profiles, shareable bets, follows, tail/fade, reactions, activity feed, the 13 achievements, season recap. |
 | [healthy-play.md](healthy-play.md) | Optional self-set limits, breaks, time reminder, reality check, time-on-site summary. |
 | [tuning.md](tuning.md) | **Knob registry**: every tunable value, where it lives, what to watch. Metrics to watch. Discrepancies found. |
 | [CHANGELOG.md](CHANGELOG.md) | Dated log of game-rule decisions. |
@@ -34,7 +34,7 @@ Each layer reuses the one below it. Only the first two touch the **season wallet
 | 3 | **Leaderboards** | Nothing extra; computed from layer 2 | None | Season board monthly; weekly board Mon-Sun | Season: profit (needs 10 settled bets). Week: realized profit (5 settled). League: profit on single-league bets (10). Group: season board restricted to members. Year: sum of monthly profits (50). Skill (Sharpness): z of beating the odds per graded leg (30 legs; 15 weekly) |
 | 4 | **Contests** | Duels (1v1) and tournaments (many) with an identical 1,000-coin contest bankroll in a fixed window | Separate contest wallet; never touches season | Per contest | Final balance. Duels also move an Elo rating and Bronze..Diamond tier. Tournaments give a finish on the profile |
 | 5 | **Pools** | Make picks (survivor, pick'em, prop pick'em); nothing staked | None | Per pool (a week, a month or the season-month) | Survival; correct picks (or confidence points); prop-entry points. Rank only, no coins |
-| 6 | **Social / progression** | Groups with private boards, invite links, public profiles, follows, tail/fade of shared picks, reactions, a settled-only activity feed, 12 badges, shareable season recap, duel ratings | None | Groups, follows, badges and ratings persist; recaps are per month | Recognition only (referral count, rating, finishes, badges). No coin rewards |
+| 6 | **Social / progression** | Groups with private boards, invite links, public profiles, follows, tail/fade of shared picks, reactions, a settled-only activity feed, 13 badges, shareable season recap, duel ratings | None | Groups, follows, badges and ratings persist; recaps are per month | Recognition only (referral count, rating, finishes, badges). No coin rewards |
 
 Planned but not built: cosmetics, notifications, missions, squares, brackets (see [social-and-progression.md](social-and-progression.md)).
 

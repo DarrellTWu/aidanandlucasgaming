@@ -6,6 +6,8 @@ import { LiveBoard } from "@/components/live-board";
 import { getViewer } from "@/lib/data";
 import { getProvider } from "@/server/provider";
 import { listLiveBoard } from "@/server/bet-services";
+import { StarterChecklistCard } from "@/components/starter-checklist";
+import { getStarterCard } from "@/lib/onboarding-data";
 import { RealityCheckCard } from "@/components/health-panels";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function BoardPage() {
   const [board, feed, viewer] = await Promise.all([getUpcomingBoard(), getFeedPreview(), getViewer()]);
   const live = await listLiveBoard(getProvider(), new Date());
+  const starter = await getStarterCard();
   return (
     <div className="space-y-10">
       <header>
@@ -20,6 +23,7 @@ export default async function BoardPage() {
         <p className="mt-1 text-[15px] font-bold text-muted">Tap an odds button to build your parlay: one pick per game, or switch the slip to Same game to stack picks from one game.</p>
       </header>
       <RealityCheckCard />
+      {starter && <StarterChecklistCard checklist={starter} />}
       <BoardTabs active="games" />
       <LiveBoard initial={live} signedIn={viewer !== null} />
       {feed && <FeedPanel items={feed} />}

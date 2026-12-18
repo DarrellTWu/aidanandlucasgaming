@@ -6,6 +6,12 @@ Source: ADRs and `git log`. The whole project to date was built on 2026-12-16 (U
 
 Entry format: **date** - what changed - old -> new - why - reference.
 
+## 2026-12-18
+
+| Time | Decision | Old -> new | Why | Ref |
+|---|---|---|---|---|
+| (this change) | **Onboarding v1: Starter checklist and Rookie badge (no change to odds, bankroll or ranking)** | 12 badges -> 13: **Rookie** (bronze) is earned by finishing a five-item Starter checklist (read the odds explainer, place a single, build a parlay, join or start a group, react or follow). Cosmetic recognition only: no coins, no timers, no streaks, no urgency. Checklist card on the Board, dismissible per user. New signups land on `/welcome` | Owner-approved low-regret parts of the onboarding proposal; teaches odds honestly and nudges social play without volume or reward loops | `docs/design/onboarding-and-metagame.md`, migration 0009 |
+
 ## 2026-12-16
 
 | Time | Decision | Old -> new | Why | Ref |

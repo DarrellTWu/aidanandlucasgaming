@@ -7,8 +7,8 @@ const facts = (o: Partial<ReturnType<typeof emptyFacts>> = {}) => ({ ...emptyFac
 
 describe("definitions", () => {
   it("has ~12 unique definitions, each with a check and a tier", () => {
-    expect(ACHIEVEMENTS.length).toBe(12);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(12);
+    expect(ACHIEVEMENTS.length).toBe(13);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(13);
     for (const a of ACHIEVEMENTS) {
       expect(ACHIEVEMENT_CHECKS[a.id]).toBeTypeOf("function");
       expect(["bronze", "silver", "gold"]).toContain(a.tier);
@@ -88,5 +88,9 @@ describe("evaluators", () => {
   it("recruiter needs a referral", () => {
     expect(ACHIEVEMENT_CHECKS.recruiter(facts({ referrals: 0 }))).toBe(false);
     expect(ACHIEVEMENT_CHECKS.recruiter(facts({ referrals: 1 }))).toBe(true);
+  });
+  it("rookie needs the completed Starter checklist", () => {
+    expect(ACHIEVEMENT_CHECKS.rookie(facts())).toBe(false);
+    expect(ACHIEVEMENT_CHECKS.rookie(facts({ starterComplete: true }))).toBe(true);
   });
 });

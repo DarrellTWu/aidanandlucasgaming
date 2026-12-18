@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { CONTEST_BANKROLL, GROUP_BOARD_PREVIEW_SIZE } from "@alg/core";
+import { CONTEST_BANKROLL, GROUP_BOARD_PREVIEW_SIZE, SEASON_START_BANKROLL } from "@alg/core";
+import { ButtonLink } from "@/components/ui";
 import { formatCoins } from "@/lib/coins";
 import { notFound } from "next/navigation";
 import { InviteLink } from "@/components/invite-link";
@@ -20,8 +21,9 @@ import { getGroupPage, getGroupSharedPicks } from "@/lib/data";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Group" };
 
-export default async function GroupPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function GroupPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ welcome?: string | string[] }> }) {
   const { id } = await params;
+  const { welcome } = await searchParams;
   const group = await getGroupPage(id);
   if (!group) notFound();
   const lb = group.leaderboard;
@@ -39,6 +41,15 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
         </div>
         <LeaveGroupButton groupId={group.id} />
       </header>
+
+      {welcome === "1" && (
+        <aside aria-label="Welcome" data-testid="group-welcome" className="panel flex flex-wrap items-center gap-3 !bg-surface-2 p-3 shadow-btn">
+          <p className="min-w-0 flex-1 text-[15px] font-bold">
+            Welcome! You&apos;re in {group.name} with {formatCoins(SEASON_START_BANKROLL)} coins for the season. New to odds?
+          </p>
+          <ButtonLink href="/learn/odds" variant="yellow" className="btn-sm">How odds work (60 sec)</ButtonLink>
+        </aside>
+      )}
 
       <section aria-labelledby="invite" className="card !bg-surface-2 p-4">
         <h2 id="invite" className="mb-3 text-xl">Invite friends</h2>
