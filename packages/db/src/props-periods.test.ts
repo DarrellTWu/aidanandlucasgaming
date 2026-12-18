@@ -1,15 +1,14 @@
+import { createTestDb } from "./testing";
 import type { League, Market, SportEvent } from "@alg/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  createDb,
   getEventsByIds,
   getPeriodLeaderboardRows,
   getSelectionsWithContext,
   getWalletForDay,
   listBetsForUser,
   listUpcomingEvents,
-  migrate,
   placeBet,
   schema,
   settleBet,
@@ -46,8 +45,7 @@ async function addUser(id: string) {
 }
 
 beforeEach(async () => {
-  db = createDb("pglite:memory");
-  await migrate(db);
+  db = await createTestDb();
 });
 
 describe("player prop markets", () => {

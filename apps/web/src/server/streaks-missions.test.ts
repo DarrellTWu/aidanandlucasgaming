@@ -1,13 +1,12 @@
+import { createTestDb } from "@alg/db/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  createDb,
   getMainSport,
   getStreak,
   getXpTotal,
   listActiveMissions,
   listNotifications,
   listUpcomingEvents,
-  migrate,
   rerollMission,
   schema,
   setMainSport,
@@ -42,8 +41,7 @@ async function setHand(u: string, templates: string[]) {
 }
 
 beforeEach(async () => {
-  db = createDb();
-  await migrate(db);
+  db = await createTestDb();
   for (const u of ["alice", "bob"]) await addUser(u);
   await syncOdds(db, provider, NOW);
 });
@@ -156,8 +154,7 @@ describe("daily missions", () => {
 
   it("deals the same hand for the same seed (user and deal counter)", async () => {
     await refreshProgress(db, "alice", NOW, { force: true });
-    const db2 = createDb();
-    await migrate(db2);
+    const db2 = await createTestDb();
     await db2.insert(schema.user).values({ id: "alice", name: "alice", email: "a2@example.com", displayName: "alice2", ageAttestedAt: NOW });
     await refreshMissions(db2, "alice", NOW);
     const key = (rows: { slot: number; templateId: string; league: string | null }[]) => rows.map((m) => `${m.slot}:${m.templateId}:${m.league}`);

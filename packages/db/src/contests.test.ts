@@ -1,3 +1,4 @@
+import { createTestDb } from "./testing";
 import { ELO_START } from "@alg/core";
 import type { Market, SportEvent } from "@alg/core";
 import { eq } from "drizzle-orm";
@@ -7,7 +8,6 @@ import {
   acceptDuel,
   checkLedgerIntegrity,
   createContest,
-  createDb,
   createDuel,
   createGroup,
   declineDuel,
@@ -31,7 +31,6 @@ import {
   listOpenChallenges,
   listSettledBetsForUser,
   listTournamentFinishes,
-  migrate,
   placeBet,
   schema,
   settleBet,
@@ -93,8 +92,7 @@ async function duel(opts: { opponent?: string | null; startsIn?: number; leagues
 }
 
 beforeEach(async () => {
-  db = createDb();
-  await migrate(db);
+  db = await createTestDb();
   for (const id of ["a", "b", "c", "d"]) await addUser(id);
   await upsertEventsWithMarkets(db, [mkEvent("e1", "NBA", EV_START), mkEvent("e2", "NFL", new Date(EV_START.getTime() + H))]);
 });

@@ -36,7 +36,7 @@ The serious problems sit **above** the foundations, and they share a cause: feat
 | Tests | **B** | Large real-Postgres suite plus e2e; no coverage, no property tests, untested actions/auth | [06](06-data-tooling-tests.md), [04](04-domain-logic.md) |
 | Tooling & CI | **C+** | Lint only in web, no formatter, TS 6/7 split, one serial CI job | [06](06-data-tooling-tests.md) |
 | Docs | **B−** | Unusually thorough; drifting and sprawling | [06](06-data-tooling-tests.md) |
-| Behaviour on real Postgres | **B−** | Overspend, top-up and settle-once all hold on Postgres 16; but beta-code redemption crashes (PG-01) and the daily limit is bypassable (PG-02); CI never uses the prod driver (PG-03) | [08](08-real-postgres.md) |
+| Behaviour on real Postgres | **B−** | Overspend, top-up and settle-once all hold on Postgres 16; but beta-code redemption crashes (PG-01) and the daily limit is bypassable (PG-02); CI never used the prod driver (PG-03). PG-01 and PG-03 fixed 2026-12-18 | [08](08-real-postgres.md) |
 | Pricing calibration (EV per market) | see above | Per-market EV table with CIs, target holds and a proposed CI test | [07](07-pricing-calibration.md) |
 
 ## Ranked findings (fix in this order)

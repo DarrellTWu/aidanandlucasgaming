@@ -1,10 +1,9 @@
+import { createTestDb } from "@alg/db/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  createDb,
   getPushPrefs,
   listNotifications,
   listPushSubscriptions,
-  migrate,
   notify,
   savePushSubscription,
   schema,
@@ -34,8 +33,7 @@ const note = (userId: string, createdAt = NOON, kind: "bet_settled" | "followed"
   notify(db, { userId, kind, payload: kind === "followed" ? { name: "x" } : { status: "won", stake: 100, payout: 200 }, href: "/bets", dedupeKey: `t${++seq}`, createdAt });
 
 beforeEach(async () => {
-  db = createDb();
-  await migrate(db);
+  db = await createTestDb();
   await addUser("alice");
   await addUser("bob");
   sent = [];

@@ -1,5 +1,6 @@
+import { createTestDb } from "@alg/db/testing";
 import { betaGateConfig } from "@alg/core";
-import { createBetaCode, createDb, createGroup, migrate, recordInviteSignup, schema, type Db } from "@alg/db";
+import { createBetaCode, createGroup, recordInviteSignup, schema, type Db } from "@alg/db";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { abortBetaAccess, claimBetaAccess, finishBetaAccess, BETA_REQUIRED_MESSAGE, BETA_TOO_MANY } from "./beta-access";
@@ -17,8 +18,7 @@ async function addUser(id: string, name = id) {
 const usesOf = async (id: string) => (await db.select().from(schema.betaCodes).where(eq(schema.betaCodes.id, id)))[0]!.uses;
 
 beforeEach(async () => {
-  db = createDb("pglite:memory");
-  await migrate(db);
+  db = await createTestDb();
   await addUser("owner", "Owner");
 });
 

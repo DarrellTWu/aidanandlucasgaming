@@ -10,7 +10,7 @@ Method: Postgres 16.15 locally (port 54329). I wrote a scratch race test (`race.
 
 ### PG-01 — Beta-code redemption throws on real Postgres; the beta gate cannot admit anyone by code in production
 - **Severity:** High (blocks the planned private-beta launch; nothing is broken today because `BETA_GATE` is off)
-- **Fixed 2026-12-18** (`claude/awesome-heisenberg-x3ikxd`): the condition now uses `or(isNull(betaCodes.expiresAt), gt(betaCodes.expiresAt, now))`. Verified on Postgres 16 through postgres-js with `DB_PREPARE=1` and `0`: 20 parallel `reserveBetaUse` calls on a 1-use code give exactly 1 `ok: true` and 19 `exhausted`; expired codes report `expired`. `beta.test.ts` and `beta-access.test.ts` pass on Postgres 16 (13/13 each). No other raw `sql` template in `packages/db/src` or `apps/web/src` interpolates a `Date` (the rest already use `.toISOString()::timestamptz`). PG-03 (CI on real Postgres) is still open.
+- **Fixed 2026-12-18** (`claude/awesome-heisenberg-x3ikxd`): the condition now uses `or(isNull(betaCodes.expiresAt), gt(betaCodes.expiresAt, now))`. Verified on Postgres 16 through postgres-js with `DB_PREPARE=1` and `0`: 20 parallel `reserveBetaUse` calls on a 1-use code give exactly 1 `ok: true` and 19 `exhausted`; expired codes report `expired`. `beta.test.ts` and `beta-access.test.ts` pass on Postgres 16 (13/13 each). No other raw `sql` template in `packages/db/src` or `apps/web/src` interpolates a `Date` (the rest already use `.toISOString()::timestamptz`). PG-03 is fixed too (below).
 - **Status:** Confirmed by running the code on Postgres 16 through postgres-js. It fails **on every call**: single or parallel, cold or warm connection, with prepared statements on (`DB_PREPARE=1`, the default for direct URLs) and off (`DB_PREPARE=0`, the default for Neon's pooled URL).
 - **Evidence:** `packages/db/src/repo/beta.ts:72`:
   ```ts
@@ -30,7 +30,7 @@ Method: Postgres 16.15 locally (port 54329). I wrote a scratch race test (`race.
 
 ### PG-03 — CI never runs against the production driver
 - **Severity:** Medium
-- **Status:** Confirmed (PG-01 is the proof)
+- **Status:** Confirmed (PG-01 is the proof). **Fixed 2026-12-18** (`claude/awesome-heisenberg-x3ikxd`): CI job `postgres` runs the db and web suites on a `postgres:16` service with `TEST_DATABASE_URL`. Tests get databases from `createTestDb()` (`packages/db/src/testing.ts`): PGlite by default, or on real Postgres a fresh database per test cloned from a migrated template (named by a hash of the migrations, built once under an advisory lock), dropped after the test. `jobs.test.ts` now reads both result shapes. Checked: with the PG-01 bug put back, the Postgres run fails 9 beta tests with the production error while PGlite passes all 13. The e2e suites still use PGlite.
 - **Evidence:** `.github/workflows/ci.yml` has no Postgres service; `createDb()` with no URL means PGlite in every test; e2e also uses PGlite (`apps/web/e2e/serve.mjs`).
 - **Suggested fix:** Add a `services: postgres:16` job that runs the db and web suites with a `TEST_DATABASE_URL`, creating a fresh database per test file (template database for speed). Keep PGlite for fast local runs.
 
@@ -47,6 +47,7 @@ All 16 failures were triaged:
 Everything else (ledger, settlement, contests, pools, brackets, leagues, social, progression, notifications, push, health, leaderboards) behaves identically on real Postgres. That is a strong result for a codebase only ever tested on PGlite.
 
 ### PG-04 — The db suite is 5× faster on real Postgres than on PGlite
+- **Addressed with PG-03:** locally on Postgres 16 the db suite takes ~12 s and the web suite ~34 s with template cloning. PGlite remains the local default.
 - **Severity:** Low (developer experience)
 - **Evidence:** 17 s vs 93 s for the same 140 tests. T-14 attributes the PGlite time to re-migrating an in-process database per test.
 - **Suggested fix:** Combine with PG-03: run CI on a Postgres service using a migrated template database (`CREATE DATABASE … TEMPLATE`), which is faster and catches PG-01-class bugs. Keep PGlite as the zero-setup default for local runs.

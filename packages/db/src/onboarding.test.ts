@@ -1,8 +1,8 @@
+import { createTestDb } from "./testing";
 import { evaluateAchievements } from "@alg/core";
 import type { Market, SportEvent } from "@alg/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  createDb,
   createGroup,
   dismissStarterChecklist,
   followUser,
@@ -15,7 +15,6 @@ import {
   setMainSport,
   createContest,
   joinContest,
-  migrate,
   placeBet,
   recordActivity,
   schema,
@@ -37,8 +36,7 @@ const place = (userId: string, legs: number[]) =>
   placeBet(db, { userId, seasonId: SEASON, dayId: DAY, stake: 100, potentialPayout: 190 * legs.length, legs: legs.map(leg) });
 
 beforeEach(async () => {
-  db = createDb("pglite:memory");
-  await migrate(db);
+  db = await createTestDb();
   for (const id of ["a", "b"]) await db.insert(schema.user).values({ id, name: id, email: `${id}@x.test`, displayName: `P_${id}` });
   await upsertEventsWithMarkets(db, [mkEvent(1), mkEvent(2)]);
 });

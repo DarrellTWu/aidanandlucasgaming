@@ -10,7 +10,7 @@ Status: Phase 1 (MVP) and Phase 2b (contests, pools, social loops) working local
 | Monorepo | pnpm workspaces | Light, fast, no build orchestrator needed yet |
 | Web app | Next.js (App Router) + React + Tailwind | Server components + server actions keep the API surface small; easy Vercel deploy |
 | Database | PostgreSQL via Drizzle ORM | Relational ledger needs transactions + constraints; Drizzle is typed and SQL-shaped |
-| Local/test DB | PGlite (in-process Postgres) | Tests and local dev run with zero infrastructure; real Postgres in prod |
+| Local/test DB | PGlite (in-process Postgres) | Tests and local dev run with zero infrastructure; real Postgres in prod. CI also runs the db and web suites on Postgres 16 (`TEST_DATABASE_URL`, `createTestDb`) |
 | Auth | Better Auth (email + password first, OAuth later) | Self-hosted, stores users in our Postgres via Drizzle, no vendor needed for MVP |
 | Tests | Vitest | Fast, TS-native |
 | Odds | `OddsProvider` interface; a deterministic **simulated** provider for now | Fully playable without a paid data licence (see ADR 0003) |

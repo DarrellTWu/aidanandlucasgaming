@@ -1,10 +1,10 @@
+import { createTestDb } from "@alg/db/testing";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   PlayLimitError,
   acceptDuel,
   createContest,
-  createDb,
   createDuel,
   createPool,
   getActivitySeconds,
@@ -15,7 +15,6 @@ import {
   joinPool,
   listFuturesMarkets,
   listUpcomingEvents,
-  migrate,
   recordActivityPing,
   saveSurvivorPick,
   schema,
@@ -47,8 +46,7 @@ function pick(ev: Ev, type: MarketType, side: string) {
 const upcoming = async (league: "NBA" | "NFL" = "NBA") => (await listUpcomingEvents(db, { now: NOW, limit: 200 })).filter((e) => e.league === league);
 
 beforeEach(async () => {
-  db = createDb();
-  await migrate(db);
+  db = await createTestDb();
   await addUser("alice");
   await addUser("bob");
   await syncOdds(db, provider, NOW);

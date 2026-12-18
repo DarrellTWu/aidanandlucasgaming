@@ -1,3 +1,4 @@
+import { createTestDb } from "./testing";
 import { MAX_GROUPS_PER_USER, MAX_MEMBERS_PER_GROUP } from "@alg/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -5,7 +6,6 @@ import {
   GroupLimitError,
   NotFoundError,
   countReferrals,
-  createDb,
   createGroup,
   getBetRecord,
   getGroup,
@@ -17,7 +17,6 @@ import {
   leaveGroup,
   listCommonGroups,
   listGroupsForUser,
-  migrate,
   recordInviteSignup,
   schema,
   type Db,
@@ -31,8 +30,7 @@ async function addUser(id: string) {
 }
 
 beforeEach(async () => {
-  db = createDb("pglite:memory");
-  await migrate(db);
+  db = await createTestDb();
   for (const id of ["a", "b", "c"]) await addUser(id);
 });
 

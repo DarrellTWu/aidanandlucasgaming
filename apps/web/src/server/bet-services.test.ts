@@ -1,9 +1,9 @@
+import { createTestDb } from "@alg/db/testing";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   checkLedgerIntegrity,
   createContest,
-  createDb,
   getBetGroup,
   getBetWithLegs,
   getPeriodLeaderboardRows,
@@ -12,7 +12,6 @@ import {
   joinContest,
   listFuturesMarkets,
   listUpcomingEvents,
-  migrate,
   schema,
   type Db,
 } from "@alg/db";
@@ -81,8 +80,7 @@ function twoOnDifferentDays(evs: Ev[]): [Ev, Ev] {
 }
 
 beforeEach(async () => {
-  db = createDb();
-  await migrate(db);
+  db = await createTestDb();
   await addUser("alice");
   await addUser("bob");
   await syncOdds(db, provider, NOW);

@@ -44,3 +44,36 @@ jobs:
             apps/web/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The db and web suites again, on real Postgres 16 through postgres-js (the production driver).
+  # PGlite (the `verify` job and local runs) accepts things postgres-js rejects; audit PG-01/PG-03.
+  # Each test gets its own database cloned from a migrated template (packages/db/src/testing.ts).
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: db suite on Postgres 16
+        run: pnpm --filter @alg/db test
+      - name: web suite on Postgres 16
+        run: pnpm --filter web test

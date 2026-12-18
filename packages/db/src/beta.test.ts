@@ -1,16 +1,15 @@
+import { createTestDb } from "./testing";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   addToWaitlist,
   createBetaCode,
-  createDb,
   createGroup,
   generateBetaCode,
   getGroupByInviteCode,
   issueWaitlistCode,
   listBetaCodes,
   listWaitlist,
-  migrate,
   recordBetaRedemption,
   releaseBetaUse,
   reserveBetaUse,
@@ -23,8 +22,7 @@ const NOW = new Date("2026-12-18T12:00:00Z");
 let db: Db;
 
 beforeEach(async () => {
-  db = createDb("pglite:memory");
-  await migrate(db);
+  db = await createTestDb();
 });
 
 const usesOf = async (id: string) => (await db.select().from(schema.betaCodes).where(eq(schema.betaCodes.id, id)))[0]!.uses;

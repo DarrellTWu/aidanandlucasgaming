@@ -13,6 +13,7 @@ Cloud sessions each get their own `claude/*` branch, and parallel sessions start
 ## Commands (pnpm workspaces, Node 22)
 - `pnpm install`
 - `pnpm test` — Vitest in every package
+- `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres pnpm --filter @alg/db --filter web test` — the db and web suites on a real Postgres server through postgres-js (the production driver), one database per test cloned from a migrated template. CI's `postgres` job runs this on `postgres:16`
 - `pnpm typecheck` — tsc in every package
 - `pnpm dev` — Next.js web app (apps/web); copy `.env.example` to `apps/web/.env.local` if you need to override defaults. Defaults to on-disk PGlite in `apps/web/.data/` (delete it to reset).
 - `pnpm --filter web build` — production build
@@ -24,7 +25,7 @@ Cloud sessions each get their own `claude/*` branch, and parallel sessions start
 ## Conventions
 - `packages/core` is pure (no I/O, no deps). Domain contract lives in `packages/core/src/types.ts`.
 - Coins are integers; payouts round down. Wallet balance changes only via ledger entries, inside a DB transaction.
-- Tests use PGlite (in-process Postgres); no external services needed.
+- Tests use PGlite (in-process Postgres) by default; no external services needed. Get a test database with `createTestDb()` (`@alg/db/testing`), never `createDb()` directly, so the same test also runs on real Postgres when `TEST_DATABASE_URL` is set. PGlite accepts some things postgres-js rejects (audit PG-01: a JS `Date` inside a raw `sql` template; use typed operators or `.toISOString()::timestamptz`).
 
 ## Game design docs
 Any change to game rules, the economy, scoring/ranking, or a tunable value (constants, thresholds, limits, rate limits, simulated-odds parameters) must update `docs/game-design/` in the same change: the relevant topic doc, the knob registry `docs/game-design/tuning.md` (add or edit the row, including its code location), and a dated entry in `docs/game-design/CHANGELOG.md`. If code and an ADR disagree, record it under "Discrepancies found" in `tuning.md`.

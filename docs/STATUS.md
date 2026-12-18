@@ -5,7 +5,7 @@ _Latest work: `claude/awesome-heisenberg-x3ikxd` (audit branch `claude/modest-fr
 _Last updated: 2026-12-18 (evening) by the project-lead agent. For how to continue the work, read [HANDOFF.md](HANDOFF.md)._
 
 ## Where we are
-**Beta gate fix (2026-12-18):** audit finding PG-01 is fixed. Beta-code sign-up used to throw on real Postgres (postgres-js) because of a `Date` in a raw `sql` template; it now uses typed operators and was verified on Postgres 16. CI still runs only on PGlite (audit PG-03 is open).
+**Beta gate fix (2026-12-18):** audit finding PG-01 is fixed. Beta-code sign-up used to throw on real Postgres (postgres-js) because of a `Date` in a raw `sql` template; it now uses typed operators and was verified on Postgres 16. CI now also runs the db and web suites on real Postgres 16 (job `postgres`, audit PG-03 fixed); tests get databases via `createTestDb()` from `@alg/db/testing`.
 
 **Staging is live on Vercel preview deploys; production is not launched** (owner's decision on 2026-12-18: stay on preview for now). About 630 unit and PGlite integration tests plus the Playwright e2e suite (full seeded suite and a staging-safe smoke suite, see HANDOFF.md section 5) run in GitHub Actions CI on every push. The progression, notification, push and share-card work (kind-curie-upyntl) was merged with the deploy work (jolly-hopper-5i8m5k) on 2026-12-18; previews of that merged branch are the first staging builds with it.
 

@@ -1,4 +1,5 @@
 // Multi-instance safety: migration locking, the job lease, and idempotent settlement under concurrency.
+import { createTestDb } from "./testing";
 import { SEASON_START_BANKROLL, type FuturesMarketSnapshot, type Market, type SportEvent } from "@alg/core";
 import { eq } from "drizzle-orm";
 import { readMigrationFiles } from "drizzle-orm/migrator";
@@ -6,7 +7,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   MIGRATIONS_FOLDER,
   checkLedgerIntegrity,
-  createDb,
   getJobLastSync,
   getWalletWithOpenStakes,
   looksPooled,
@@ -30,23 +30,24 @@ const DAY1 = "2026-12-01";
 let db: Db;
 
 beforeEach(async () => {
-  db = createDb("pglite:memory");
-  await migrate(db);
+  db = await createTestDb();
   await db.insert(schema.user).values({ id: "u1", name: "u1", email: "u1@x.test", displayName: "Player u1" });
 });
 
 describe("migrate", () => {
   it("applies every migration once and is a no-op afterwards", async () => {
-    const fresh = createDb("pglite:memory");
+    const fresh = await createTestDb({ empty: true });
     const total = readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER }).length;
     expect(await migrate(fresh)).toBe(total);
     expect(await migrate(fresh)).toBe(0);
     const rows = await fresh.execute(`select count(*)::int as n from "drizzle"."__drizzle_migrations"`);
-    expect((rows as unknown as { rows: { n: number }[] }).rows[0]!.n).toBe(total);
+    // postgres-js returns an array of rows; PGlite returns { rows }.
+    const list = Array.isArray(rows) ? (rows as { n: number }[]) : (rows as unknown as { rows: { n: number }[] }).rows;
+    expect(list[0]!.n).toBe(total);
   });
 
   it("concurrent callers apply each migration exactly once", async () => {
-    const fresh = createDb("pglite:memory");
+    const fresh = await createTestDb({ empty: true });
     const total = readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER }).length;
     const applied = await Promise.all([migrate(fresh), migrate(fresh), migrate(fresh)]);
     expect(applied.reduce((a, b) => a + b, 0)).toBe(total);

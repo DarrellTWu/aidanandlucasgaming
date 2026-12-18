@@ -1,3 +1,4 @@
+import { createTestDb } from "@alg/db/testing";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -5,7 +6,6 @@ import {
   checkLedgerIntegrity,
   countReferrals,
   createContest,
-  createDb,
   createDuel,
   createGroup,
   getContest,
@@ -19,7 +19,6 @@ import {
   getWalletForDay,
   listBetsForUser,
   listUpcomingEvents,
-  migrate,
   releaseJobLease,
   schema,
   tryAcquireJobLease,
@@ -67,8 +66,7 @@ async function finals(ids: string[]): Promise<Map<string, SportEvent>> {
 }
 
 beforeEach(async () => {
-  db = createDb();
-  await migrate(db);
+  db = await createTestDb();
   await addUser("alice");
   await syncOdds(db, provider, NOW);
 });
@@ -461,8 +459,7 @@ describe("pools", () => {
 
 describe("tick across instances", () => {
   it("skips while another instance holds the tick lease, runs once it is released", async () => {
-    const fresh = createDb();
-    await migrate(fresh);
+    const fresh = await createTestDb();
     expect(await tryAcquireJobLease(fresh, "tick", "other-instance", TICK_LEASE_MS)).toBe(true);
     expect(await tick(fresh, provider, NOW)).toEqual({ ran: false });
     expect(await fresh.select().from(schema.events)).toHaveLength(0); // nothing synced
@@ -474,8 +471,7 @@ describe("tick across instances", () => {
   });
 
   it("shares the odds-sync throttle through the database, not per process", async () => {
-    const fresh = createDb();
-    await migrate(fresh);
+    const fresh = await createTestDb();
     const lastSync = async () => (await fresh.select({ s: schema.jobLeases.lastSyncAt }).from(schema.jobLeases))[0]?.s?.getTime();
     await tick(fresh, provider, NOW);
     expect(await lastSync()).toBe(NOW.getTime());

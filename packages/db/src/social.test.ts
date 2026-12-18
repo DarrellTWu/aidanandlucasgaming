@@ -1,9 +1,9 @@
+import { createTestDb } from "./testing";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Market, SportEvent } from "@alg/core";
 import {
   canViewBet,
-  createDb,
   createGroup,
   followUser,
   getAchievementFacts,
@@ -18,7 +18,6 @@ import {
   joinGroupByCode,
   listSharedOpenBets,
   listUserAchievements,
-  migrate,
   placeBet,
   recordActivity,
   schema,
@@ -81,8 +80,7 @@ const place = (userId: string, extra: { tailedFromBetId?: string; tailMode?: "ta
   });
 
 beforeEach(async () => {
-  db = createDb("pglite:memory");
-  await migrate(db);
+  db = await createTestDb();
   for (const id of ["a", "b", "c", "d"]) await addUser(id);
   await upsertEventsWithMarkets(db, [{ event, markets }]);
 });
