@@ -11,7 +11,8 @@
   "scripts": {
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc -p tsconfig.json",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {
     "@alg/core": "workspace:*",
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "drizzle-kit": "^0.31.11",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "tsx": "^4.23.16"
   }
 }

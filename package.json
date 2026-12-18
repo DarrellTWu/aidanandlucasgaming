@@ -6,7 +6,8 @@
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
     "dev": "pnpm --filter web dev",
-    "build": "pnpm -r --if-present build"
+    "build": "pnpm -r --if-present build",
+    "db:migrate": "pnpm --filter @alg/db db:migrate"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
