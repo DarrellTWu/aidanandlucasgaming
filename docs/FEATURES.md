@@ -50,7 +50,7 @@ Owner direction (2026-12-16): include every compelling structure these platforms
 
 | Feature | Verdict | Notes |
 |---|---|---|
-| **Achievements / badges** | **Adopt (done: 12 badges)** | Skill and variety-based ("Hit a 5-leg parlay", "Won 3 duels in a row", "Top 10% calibration"). |
+| **Achievements / badges** | **Adopt (done: 13 badges)** | Skill and variety-based ("Hit a 5-leg parlay", "Won 3 duels in a row", "Top 10% calibration"). |
 | **Seasons & season recap** ("Wrapped") | **Adopt (done)** | Shareable monthly recap card. |
 | **Ranks / tiers / divisions** (Bronze→Diamond by duel rating) | **Adopt (tiers done)** | Tiers and rating-proximity matchmaking done; promotion/relegation per season not built. |
 | **Daily/weekly missions** | **Adapt** | Optional, variety-based ("bet a game you've never bet"), never "place N bets" volume grinds, no punishment for skipping. |

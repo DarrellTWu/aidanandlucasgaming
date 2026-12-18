@@ -819,3 +819,18 @@ export const userActivityDays = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.dayId] })],
 );
+
+// ---------------------------------------------------------------------------
+// Onboarding v1 (docs/design/onboarding-and-metagame.md)
+// ---------------------------------------------------------------------------
+
+/** Per-user onboarding flags, one row created on first write. Everything else on the Starter checklist is derived from existing data. */
+export const userOnboarding = pgTable("user_onboarding", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** First time the signed-in player opened the odds explainer. */
+  oddsGuideReadAt: ts("odds_guide_read_at"),
+  /** The player hid the Starter checklist card. */
+  checklistDismissedAt: ts("checklist_dismissed_at"),
+});

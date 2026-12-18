@@ -60,6 +60,7 @@ const glyph: Record<string, React.ReactNode> = {
   tastemaker: <path d="M12 8.5l1.2 2.5 2.8.4-2 2 .5 2.8-2.5-1.3-2.5 1.3.5-2.8-2-2 2.8-.4z" />,
   prop_star: <path d="M12 8l1 3h3l-2.5 2 1 3L12 14l-2.5 2 1-3L8 11h3z" />,
   recruiter: <path d="M9 12h6M12 9v6" />,
+  rookie: <path d="M8 15.5V9l4 2.5L16 9v6.5" />,
 };
 
 /** A round medal with a per-badge glyph; tier sets the fill. Locked badges are dashed lavender. */

@@ -42,6 +42,7 @@ export const ACHIEVEMENTS = [
   { id: "tastemaker", name: "Tastemaker", description: `Get ${TASTEMAKER_TAILERS} different people to tail one of your bets.`, tier: "gold" },
   { id: "prop_star", name: "Prop Star", description: `Hit a parlay of ${PROP_STAR_LEGS} or more player props.`, tier: "gold" },
   { id: "recruiter", name: "Recruiter", description: "Bring a friend in through your group invite. Recognition only.", tier: "bronze" },
+  { id: "rookie", name: "Rookie", description: "Finish the Starter checklist: read the odds guide, place a single, build a parlay, join a group, react or follow. Recognition only.", tier: "bronze" },
 ] as const satisfies readonly AchievementDef[];
 
 export type AchievementId = (typeof ACHIEVEMENTS)[number]["id"];
@@ -86,9 +87,11 @@ export interface AchievementFacts {
   maxTailers: number;
   /** Friends brought in through this player's group invites */
   referrals: number;
+  /** All Starter checklist items done (see onboarding.ts) */
+  starterComplete: boolean;
 }
 
-export const emptyFacts = (): AchievementFacts => ({ bets: [], duels: [], tournaments: [], maxTailers: 0, referrals: 0 });
+export const emptyFacts = (): AchievementFacts => ({ bets: [], duels: [], tournaments: [], maxTailers: 0, referrals: 0, starterComplete: false });
 
 const won = (b: BetFact) => b.status === "won";
 
@@ -130,6 +133,7 @@ export const ACHIEVEMENT_CHECKS: Record<AchievementId, Check> = {
   tastemaker: (f) => f.maxTailers >= TASTEMAKER_TAILERS,
   prop_star: (f) => f.bets.some((b) => won(b) && b.legs.length >= PROP_STAR_LEGS && b.legs.every((l) => l.marketType === "player_prop")),
   recruiter: (f) => f.referrals >= 1,
+  rookie: (f) => f.starterComplete,
 };
 
 /** Every achievement the facts currently satisfy (the caller grants the ones not yet held). */

@@ -11,6 +11,7 @@ Entry format: **date** - what changed - old -> new - why - reference.
 | Time | Decision | Old -> new | Why | Ref |
 |---|---|---|---|---|
 | (this change) | **Principles: wellbeing no longer overrides engagement by default** | "wellbeing wins any conflict" + screen guardrails (no streaks, countdowns, bet-again nudges, dark patterns) -> owner decides the engagement/wellbeing balance case by case; hard rules (no real money, no cash-out, no pay-to-win) unchanged. Previously rejected tactics are reopened for review, not adopted. No code or tunable changed | Owner direction | PRINCIPLES.md, CLAUDE.md |
+| (this change) | **Onboarding v1: Starter checklist and Rookie badge (no change to odds, bankroll or ranking)** | 12 badges -> 13: **Rookie** (bronze) is earned by finishing a five-item Starter checklist (read the odds explainer, place a single, build a parlay, join or start a group, react or follow). Cosmetic recognition only: no coins, no timers, no streaks, no urgency. Checklist card on the Board, dismissible per user. New signups land on `/welcome` | Owner-approved low-regret parts of the onboarding proposal; teaches odds honestly and nudges social play without volume or reward loops | `docs/design/onboarding-and-metagame.md`, migration 0009 |
 
 ## 2026-12-16
 

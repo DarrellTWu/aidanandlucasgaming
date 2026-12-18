@@ -1,6 +1,6 @@
 # Onboarding and metagame: proposal
 
-_Status: **proposal for owner review** (2026-12-18). Mockups are on the design canvas: pages "Onboarding" and "Metagame". Research basis: [../research/engagement-tactics.md](../research/engagement-tactics.md)._
+_Status: **proposal for owner review** (2026-12-18). **Built so far (2026-12-18, onboarding v1):** O2 redirect to a welcome screen, O4 as the `/learn/odds` page (single page, not swipe cards; no implied-probability display toggle yet), O6 Starter checklist card (item 1 "Pick a team" replaced by "Read how odds work") with the **Rookie badge** instead of an avatar frame. **Not built:** O1 richer invite landing, O3 team picking, O5 pre-filled first slip, Rookie Cup, missions, Season Track, Locker. Mockups are on the design canvas: pages "Onboarding" and "Metagame". Research basis: [../research/engagement-tactics.md](../research/engagement-tactics.md)._
 
 ## Problem
 Today a new player signs up and lands on the Board with 10,000 coins and no guidance. They have no team, no friends, no idea what +150 means, and nothing that tells them what to do first. Real-money apps solve this with welcome bonuses, deposit matches and boosted first bets. We can't use those (PRINCIPLES), so we need to give people **identity, competence and company** instead.

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata, Viewport } from "next";
 import "@fontsource/fredoka/latin-500.css";
 import "@fontsource/fredoka/latin-600.css";
@@ -44,7 +45,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <MobileTabBar viewer={viewer} />
           {viewer && <ActivityPing />}
           <footer className="border-t-3 border-line bg-surface-2 px-4 py-4 pb-24 text-center text-xs font-bold text-muted lg:pb-4">
-            Play money only. Coins have no cash value and can&apos;t be bought or withdrawn.
+            Play money only. Coins have no cash value and can&apos;t be bought or withdrawn.{" "}
+            <Link href="/learn/odds" className="underline">How odds work</Link>
           </footer>
         </SlipProvider>
       </body>

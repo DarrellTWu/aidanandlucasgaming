@@ -181,7 +181,7 @@ Mid-season risk for all rate limits: Low.
 | Tastemaker | 5 tailers | `TASTEMAKER_TAILERS` in `tuning.ts` | Badge | | | Low |
 | Podium | 4+ entrants | `PODIUM_MIN_ENTRANTS` in `tuning.ts` | Badge | | | Low |
 | Prop Star | 3 prop legs | `PROP_STAR_LEGS` in `tuning.ts` | Badge | | | Low |
-| Badge definitions (ids, names, tiers) | 12 badges | `ACHIEVEMENTS` in `achievements.ts` | Recognition | | | Low |
+| Badge definitions (ids, names, tiers) | 13 badges (Rookie added 2026-12-18; criterion is the 5-item Starter checklist in `STARTER_ITEMS`, `onboarding.ts`) | `ACHIEVEMENTS` in `achievements.ts` | Recognition | | | Low |
 | Share open picks | Default off, opt-in | `user.share_open_picks` default in `schema.ts` | Privacy | PRINCIPLES | | n/a |
 
 ## 12. Advanced bet types (ADR 0008; see [betting.md](betting.md))

@@ -125,6 +125,21 @@ Skill and variety based; no volume grinds and no streaks. Evaluated from the pla
 | `tastemaker` | Tastemaker | gold | 5 different people tailed (not faded) one of your bets |
 | `prop_star` | Prop Star | gold | A won parlay of 3 or more legs, every leg a player prop |
 | `recruiter` | Recruiter | bronze | At least one friend signed up through your group invite (see Referrals) |
+| `rookie` | Rookie | bronze | All five Starter checklist items done (below). Cosmetic recognition only, no coins |
+
+### Starter checklist and Rookie (onboarding v1)
+
+A card on the Board for signed-in players until all five are done or the player hides it (stored per user in `user_onboarding`; hiding never affects progress or the badge). Any order, no timers, no countdown or urgency styling, no streaks. Every item except the first is derived from existing data:
+
+| Item | Done when |
+|---|---|
+| Read how odds work | The player opened `/learn/odds` while signed in (`user_onboarding.odds_guide_read_at`) |
+| Place a single | Any bet of theirs with exactly one leg |
+| Build a parlay | Any bet of theirs with two or more legs (parlay, same-game parlay, teaser, round robin child) |
+| Join or start a group | Member of at least one group |
+| React to a bet or follow a player | At least one reaction given or one follow |
+
+Rookie is evaluated with the other badges (`starterComplete` in the achievement facts) and granted when the odds explainer is opened or the Board is viewed with the list complete; it writes the usual feed item. After sign-up without an invite the player lands on `/welcome` (starting coins read from `SEASON_START_BANKROLL` and `DAILY_ALLOWANCE`); with an invite they land on the group page with a small welcome banner.
 
 ### Season recap (`/u/<name>/recap/<season>`)
 
@@ -141,7 +156,7 @@ Public, shareable page (with social preview text) for one player and calendar-mo
 
 ## Planned (not built)
 
-From FEATURES.md. Verdicts are the catalog's. Squares (the one pool-adjacent format not built) is still planned; "Won 3 duels in a row" and "Top 10% calibration" style badges are not among the 12 above.
+From FEATURES.md. Verdicts are the catalog's. Squares (the one pool-adjacent format not built) is still planned; "Won 3 duels in a row" and "Top 10% calibration" style badges are not among the 13 above.
 
 | Feature | Verdict | Note |
 |---|---|---|

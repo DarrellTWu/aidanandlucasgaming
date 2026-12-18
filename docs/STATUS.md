@@ -13,8 +13,9 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 | Bet types | Moneyline, spread, total, player props, parlays, same-game parlays, teasers, round robins, futures, live (singles), Close bet | ADR 0004, 0008 |
 | Leaderboards | One hub: Profit / Skill ("Sharpness") × Week / Month / Year × All / NBA / NFL / Following / Group | ADR 0007 |
 | Competitions | Duels (Elo, tiers, open challenges), tournaments (system + group), knockout brackets, group leagues, pools (survivor, pick'em, prop pick'em) | ADR 0005, 0006, 0009 |
-| Social | Groups + invites + referral counts, profiles, shareable bets, feed, reactions, follows, tail/fade (opt-in sharing), 12 achievements, monthly recap | `game-design/social-and-progression.md` |
+| Social | Groups + invites + referral counts, profiles, shareable bets, feed, reactions, follows, tail/fade (opt-in sharing), 13 achievements (incl. Rookie), monthly recap | `game-design/social-and-progression.md` |
 | Healthy play | "Your play" summary, daily bet limit, time reminder, extend-only breaks (enforced on every entry path), "tougher day" card | ADR 0010 |
+| Onboarding | `/welcome` after sign-up, `/learn/odds` explainer, dismissible Starter checklist on the Board, Rookie badge (v1 subset; rest is a proposal) | `design/onboarding-and-metagame.md` |
 | Design | **Arcade League** look, 5-destination nav (Board, Play, Leaderboards, Social, Me) | `design/DECISIONS.md` |
 
 ## Known gaps (in rough priority)
