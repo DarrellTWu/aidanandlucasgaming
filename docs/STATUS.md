@@ -1,3 +1,5 @@
+_Latest work: `claude/kind-curie-upyntl` @ 2026-12-18 (merging `claude/jolly-hopper-5i8m5k` in progress)._
+
 # Status
 
 _Last updated: 2026-12-18 by the project-lead agent. For how to continue the work, read [HANDOFF.md](HANDOFF.md)._

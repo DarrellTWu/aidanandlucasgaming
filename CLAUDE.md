@@ -4,6 +4,12 @@ Play-money sportsbook; the mission is to maximize engagement. Read `README.md` a
 
 Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/adr/`. Status: `docs/STATUS.md`. Picking up the work / deploying / next backlog: `docs/HANDOFF.md`. Game design (rules, economy, scoring, knobs): `docs/game-design/README.md`.
 
+## Session handoff (do this first and last)
+Cloud sessions each get their own `claude/*` branch, and parallel sessions start from the same commit. Without these steps, work splits across branches (this happened on 2026-12-18).
+- **Start:** `git fetch origin`, then list branches with work you don't have: `for b in $(git branch -r | grep -v HEAD); do n=$(git rev-list --count HEAD..$b); [ "$n" -gt 0 ] && echo "$n $b"; done`. Merge each one into your branch before new work (`main` is production; it should never be ahead). Resolve migration-number collisions per `docs/HANDOFF.md` §4: keep whichever migration has reached a shared database (staging/production) and regenerate the others after it. Then read `docs/STATUS.md` **after** merging.
+- **During:** commit and push often. A session can end at any time (usage limits).
+- **End:** make sure `docs/STATUS.md` is current, and that its first line names your branch as the latest (`Latest work: <branch> @ <date>`). Push. Never merge to `main` (that deploys production) unless the owner asks.
+
 ## Commands (pnpm workspaces, Node 22)
 - `pnpm install`
 - `pnpm test` — Vitest in every package
