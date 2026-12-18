@@ -3,7 +3,7 @@
 _Last updated: 2026-12-18 by the project-lead agent. For how to continue the work, read [HANDOFF.md](HANDOFF.md)._
 
 ## Where we are
-Everything runs **locally only; nothing is deployed.** All of it is covered by unit and PGlite integration tests (~480 tests). Flows were checked in a browser by the agent that built them, but there is **no committed end-to-end suite** yet.
+Everything runs **locally only; nothing is deployed.** All of it is covered by unit and PGlite integration tests (~480 tests). Flows were checked in a browser by the agent that built them, but the committed end-to-end suite is only a smoke test so far.
 
 | Area | State | Spec |
 |---|---|---|
@@ -18,7 +18,7 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 | Design | **Arcade League** look, 5-destination nav (Board, Play, Leaderboards, Social, Me) | `design/DECISIONS.md` |
 
 ## Known gaps (in rough priority)
-1. **No committed e2e suite.** First task for the next loop (see HANDOFF.md).
+1. **Only a smoke e2e suite.** `apps/web/e2e` covers 8 core flows (sign-up, sign-in/out, single bet, parlay, leaderboards, break refusal, mobile nav, cron tick) and runs in CI; the broader flows (same-game parlay, teaser, round robin, futures, duels, pools, groups, tail) are still untested end to end (see HANDOFF.md section 5).
 2. **Production hardening:**
    - Rate limits are in-memory per process (`apps/web/src/server/rate-limit.ts`). Set `UPSTASH_REDIS_REST_URL`/`_TOKEN` (or Vercel `KV_REST_API_*`) to use the shared Upstash limiter (`lib/rate-limit-redis.ts`); required before running more than one instance.
    - There is no email verification and no CAPTCHA.
