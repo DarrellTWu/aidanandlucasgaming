@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Play-money sportsbook; the mission is to maximize engagement. Read `README.md` and `docs/PRINCIPLES.md` first. The hard rules there are binding (no real money, no cash-out, no pay-to-win). The owner sets the balance between engagement tactics and player wellbeing case by case; don't pre-reject tactics on wellbeing grounds — present the trade-off and let the owner decide.
+Play-money sportsbook; the mission is to maximize engagement. Read `README.md` and `docs/PRINCIPLES.md` first. The three hard rules there are the core ethic and are binding: no real money, no cash-out, no pay-to-win. The owner sets the balance between engagement tactics and player wellbeing case by case; don't pre-reject tactics on wellbeing grounds — present the trade-off and let the owner decide.
 
 Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/adr/`. Status: `docs/STATUS.md`. Picking up the work / deploying / next backlog: `docs/HANDOFF.md`. Game design (rules, economy, scoring, knobs): `docs/game-design/README.md`.
 

@@ -5,7 +5,8 @@ Decisions should be checked against these. The owner steers the balance between 
 ## North star
 The mission is to **maximize engagement** (users, time on platform, referrals into the circle), not subscriptions. Engagement displaces real-money gambling.
 
-## Hard rules
+## Hard rules (the core ethic)
+These three are binding and not up for case-by-case trade-offs (owner, 2026-12-18).
 - No real-money wagering, ever. No cash-out of play money or of any in-game currency.
 - No pay-to-win: money buys the subscription, never bankroll, odds, or ranking advantage. (Subscription is flat; no loot boxes, no "top-up" packs.) This applies to the free tier too: free players are never disadvantaged on odds, bankroll fairness, or leaderboard eligibility in a way that money can fix.
 - Prizes are experiences and recognition, not cash or cash equivalents (also keeps the product clear of gambling regulation — verify with counsel before launch).
