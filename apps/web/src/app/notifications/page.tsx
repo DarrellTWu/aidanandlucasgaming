@@ -4,7 +4,9 @@ import { listNotifications, type NotificationRow } from "@alg/db";
 import { markAllReadAction, openNotificationAction } from "@/app/notification-actions";
 import { Button, PageHeader } from "@/components/ui";
 import { getViewer } from "@/lib/data";
+import { PushOptIn } from "@/components/push-opt-in";
 import { getReadyDb } from "@/server/db";
+import { getPushOptInProps } from "@/server/push-state";
 
 export const metadata = { title: "Notifications" };
 export const dynamic = "force-dynamic";
@@ -58,6 +60,7 @@ export default async function NotificationsPage() {
   const now = new Date();
   const { today, earlier } = groupNotificationsByDay(items, now, dayIdFor);
   const unread = items.filter((i) => i.readAt === null).length;
+  const push = await getPushOptInProps(viewer.id);
 
   return (
     <div className="space-y-6">
@@ -68,6 +71,8 @@ export default async function NotificationsPage() {
           </form>
         )}
       </PageHeader>
+
+      <PushOptIn {...push} variant="card" />
 
       {items.length === 0 ? (
         <div className="card p-6 text-center">

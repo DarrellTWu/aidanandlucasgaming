@@ -9,6 +9,7 @@ Design canvas (private to owner): https://claude.ai/artifact/V7fDTU4415q4xrTZai3
 | 2026-12-16 | **One Leaderboards tab** with metric sub-tabs (Profit, Skill, future), period (week/month/year) and scope (all/league/following/group). See ADR 0007. | Owner |
 | 2026-12-16 | **Brand:** "Arcade League" is the name of the design direction, not the product. The user-facing brand is the placeholder **Aidan & Lucas Gaming** (short mark "A&L") until the owner picks a name. | Owner |
 | 2026-12-16 | **Competition variety:** weekly, monthly, annual boards + one-shots (duels, tournaments, pools). | Owner |
+| 2026-12-18 | **Push opt-in is a calm, dismissible card** (never a prompt on load): shown on Notifications, on My Bets once a bet has settled, and as a toggle with per-category choices in Me settings. | Built |
 
 Applies to every screen: no "$" (coins only). Earlier screen-level restrictions (no countdown/urgency styling, no streaks, no "bet again" nudges) were lifted on 2026-12-18; the owner decides these case by case, so mockups may now explore them.
 

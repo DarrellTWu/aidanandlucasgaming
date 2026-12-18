@@ -2,6 +2,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { createDb, migrate, type Db } from "@alg/db";
+import { installPushHook } from "./push-services";
 
 interface DbHolder {
   db: Db;
@@ -18,6 +19,7 @@ function holder(): DbHolder {
     const dir = url.startsWith("pglite:") ? url.slice("pglite:".length) : "";
     if (dir && dir !== "memory") fs.mkdirSync(path.dirname(path.resolve(/*turbopackIgnore: true*/ dir)), { recursive: true });
     const db = createDb(url);
+    installPushHook();
     // Bundled code can't rely on import.meta.url, so locate the SQL relative to the app dir (cwd = apps/web).
     const migrationsFolder =
       process.env.MIGRATIONS_DIR ?? path.resolve(/*turbopackIgnore: true*/ process.cwd(), "../../packages/db/drizzle");

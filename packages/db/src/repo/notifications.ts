@@ -3,6 +3,16 @@ import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { notificationPrefs, notifications } from "../schema";
 
+/**
+ * Called after a notification row is created (web push delivery registers here). Must not throw or hang;
+ * the callee bounds its own work. Kept on globalThis so every server bundle sees the one registration.
+ */
+export type NotificationCreatedHook = (db: Db, n: { id: string; userId: string; kind: NotificationKind; createdAt: Date }) => Promise<void>;
+const hookHolder = globalThis as unknown as { __algNotifyHook?: NotificationCreatedHook };
+export function setNotificationCreatedHook(hook: NotificationCreatedHook | null): void {
+  hookHolder.__algNotifyHook = hook ?? undefined;
+}
+
 export type NotificationRow = typeof notifications.$inferSelect;
 
 export interface NotificationInput {
@@ -45,8 +55,18 @@ export async function createNotification(db: Db, input: NotificationInput): Prom
       ...(input.createdAt ? { createdAt: input.createdAt } : {}),
     })
     .onConflictDoNothing()
-    .returning({ id: notifications.id });
-  return rows.length > 0;
+    .returning({ id: notifications.id, createdAt: notifications.createdAt });
+  const row = rows[0];
+  if (!row) return false;
+  const hook = hookHolder.__algNotifyHook;
+  if (hook) {
+    try {
+      await hook(db, { id: row.id, userId: input.userId, kind: input.kind, createdAt: row.createdAt });
+    } catch (e) {
+      console.error("[notify] push hook failed", e); // a push problem never fails the notification
+    }
+  }
+  return true;
 }
 
 /** Fire-and-forget form for event paths: a notification must never fail the action that caused it. */

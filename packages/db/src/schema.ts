@@ -1012,6 +1012,10 @@ export const notifications = pgTable(
     dedupeKey: text("dedupe_key").notNull(),
     createdAt: ts("created_at").notNull().defaultNow(),
     readAt: ts("read_at"),
+    /** When a web push for this notification was sent; counts toward the daily push cap. */
+    pushedAt: ts("pushed_at"),
+    /** True while a push is held back by quiet hours; the tick sends it (or drops it) later. */
+    pushPending: boolean("push_pending").notNull().default(false),
   },
   (t) => [
     uniqueIndex("notifications_user_dedupe_uq").on(t.userId, t.dedupeKey),
@@ -1028,4 +1032,28 @@ export const notificationPrefs = pgTable("notification_prefs", {
   competitions: boolean("competitions").notNull().default(true),
   social: boolean("social").notNull().default(true),
   achievements: boolean("achievements").notNull().default(true),
+  /** Push channel, per category. Only applies to players with a push subscription (opt-in); then default on. */
+  pushBets: boolean("push_bets").notNull().default(true),
+  pushCompetitions: boolean("push_competitions").notNull().default(true),
+  pushSocial: boolean("push_social").notNull().default(true),
+  pushAchievements: boolean("push_achievements").notNull().default(true),
 });
+
+/** One browser/device push subscription. A player with no rows has not opted in to push. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    lastSuccessAt: ts("last_success_at"),
+    failureCount: integer("failure_count").notNull().default(0),
+  },
+  (t) => [uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint), index("push_subscriptions_user_idx").on(t.userId)],
+);

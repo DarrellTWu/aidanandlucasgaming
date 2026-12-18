@@ -16,6 +16,10 @@ const env = {
   BETTER_AUTH_URL: `http://localhost:${port}`,
   ODDS_SEED: "e2e",
   CRON_SECRET: "",
+  // Throwaway VAPID pair for tests only (never used to deliver anything real).
+  VAPID_PUBLIC_KEY: "BBz4KzC5NdVCcDzTKOroe4xtCHJ-1BvLx0X0RoRcnT9FntWww5p7ne_1CIN1oUC2-bj63Km7IpgD2iKmPrmuf6o",
+  VAPID_PRIVATE_KEY: "PA7CSdCutmghuI4OMKyihxWCr1A4oinXmig6mK0wWwI",
+  VAPID_SUBJECT: "mailto:e2e@example.com",
 };
 delete env.NODE_ENV;
 
