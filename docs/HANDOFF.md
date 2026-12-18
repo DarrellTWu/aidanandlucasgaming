@@ -45,7 +45,7 @@ To reset the local DB, delete `apps/web/.data/`.
 3. **Vercel:**
    - Import the repo, with root directory `apps/web` (pnpm workspace; build `next build`).
    - Set the env vars from `.env.example`: `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `BETTER_AUTH_URL` (the public URL; required in production), `CRON_SECRET`, `ODDS_SEED`, plus the database vars above.
-   - Running several instances is supported for the database work: one instance ticks at a time (lease in `job_leases`) and settlement is idempotent. The rate limiter is still per process (item 5).
+   - Running several instances is supported for the database work: one instance ticks at a time (lease in `job_leases`) and settlement is idempotent. Rate limits are shared once the Upstash env vars are set (item 5).
 4. **Cron:**
    - Call `GET /api/cron/tick` with `Authorization: Bearer $CRON_SECRET` every 1–2 minutes.
    - The cron route refuses to run in production if `CRON_SECRET` is unset.

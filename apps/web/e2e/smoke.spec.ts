@@ -107,7 +107,8 @@ test.describe("mobile", () => {
 test("cron tick requires the bearer secret", async ({ request }) => {
   const res = await request.get("/api/cron/tick", { headers: { Authorization: `Bearer ${CRON_SECRET}` } });
   expect(res.status()).toBe(200);
-  expect(await res.json()).toEqual({ ok: true });
+  // `ran` is false when another instance holds the tick lease, which is fine.
+  expect(await res.json()).toMatchObject({ ok: true, ran: expect.any(Boolean) });
   const bad = await request.get("/api/cron/tick", { headers: { Authorization: "Bearer wrong" } });
   expect(bad.status()).toBe(401);
 });

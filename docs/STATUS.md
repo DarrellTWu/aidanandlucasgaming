@@ -20,7 +20,7 @@ Everything runs **locally only; nothing is deployed.** All of it is covered by u
 ## Known gaps (in rough priority)
 1. **Only a smoke e2e suite.** `apps/web/e2e` covers 8 core flows (sign-up, sign-in/out, single bet, parlay, leaderboards, break refusal, mobile nav, cron tick) and runs in CI; the broader flows (same-game parlay, teaser, round robin, futures, duels, pools, groups, tail) are still untested end to end (see HANDOFF.md section 5).
 2. **Production hardening:**
-   - Rate limits are in-memory per process (`apps/web/src/server/rate-limit.ts`). Set `UPSTASH_REDIS_REST_URL`/`_TOKEN` (or Vercel `KV_REST_API_*`) to use the shared Upstash limiter (`lib/rate-limit-redis.ts`); required before running more than one instance.
+   - Rate limits fall back to in-memory per process (`apps/web/src/server/rate-limit.ts`) unless you set `UPSTASH_REDIS_REST_URL`/`_TOKEN` (or Vercel `KV_REST_API_*`) to use the shared Upstash limiter (`lib/rate-limit-redis.ts`); required before running more than one instance.
    - There is no email verification and no CAPTCHA.
 3. **Background work runs lazily.**
    - Odds sync, settlement and contest/pool ticks run on page loads (throttled).
