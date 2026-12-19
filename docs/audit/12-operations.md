@@ -7,13 +7,13 @@ Severity scale as in `README.md`.
 ## Findings
 
 ### O-01 — Migration runner silently skips out-of-order migrations
-- **Severity:** High. **Status:** Open.
+- **Severity:** High. **Status:** Fixed 2026-12-19: hash-based, journal-order runner that refuses a diverged history (tests in `packages/db/src/migrate.test.ts`).
 - **Evidence:** `packages/db/src/client.ts:116-121` takes only the newest `created_at` in `drizzle.__drizzle_migrations` and skips every migration with `folderMillis <= lastMillis`. It never compares hashes or checks that each journal entry is recorded.
 - **Why it matters:** Branches are merged in parallel (CLAUDE.md "collisions", HANDOFF §4), and Neon preview branches fork from a parent at creation time. If a database already holds migration B (later timestamp) and a merge later adds migration A (earlier timestamp), A is never applied and nothing fails; the app then crashes at runtime on a missing column. Same for a preview branch that diverged from `main`. Silent skip is worse than a loud failure.
 - **Suggested fix:** Apply every journal entry whose hash is not in the table (not "newer than last"); fail the deploy if the table holds a hash the code does not know (diverged branch). Add a test with out-of-order timestamps.
 
 ### O-02 — No rollback story, and the deploy ordering makes old instances unsafe
-- **Severity:** High. **Status:** Open (no process documented).
+- **Severity:** High. **Status:** Partly fixed 2026-12-19: expand/contract rule, rollback and Neon restore notes in HANDOFF §4. CI lint and the old-build compatibility check are still open.
 - **Evidence:** Forward-only SQL in `packages/db/drizzle/0000..0012`; no down files. Build command `pnpm --filter @alg/db db:migrate && next build` (HANDOFF §3) migrates the database before the new build is promoted. `.github/workflows/ci.yml` does not run migrations or check them for compatibility.
 - **Why it matters:** For the minutes between "migration applied" and "new deployment live" (and for any warm old instance afterwards), the previous code runs against the new schema. A `DROP`/`RENAME`/`NOT NULL` migration breaks production on every deploy. Vercel "instant rollback" restores old code but not the schema, so a rollback after a destructive migration breaks too. Every preview build also migrates its Neon branch from the same branch's code, so previews never exercise the "old code, new schema" state.
 - **Suggested fix:** Adopt expand/contract: additive migrations only in the release that needs them, destructive ones one release later. Add a CI lint that rejects `DROP`, `RENAME`, `SET NOT NULL` without default in new migration files unless annotated. Write the rollback runbook: "roll code back, leave schema; if schema must change, forward-fix with a new migration". Take a Neon restore point (branch) before any migration that is not purely additive.
