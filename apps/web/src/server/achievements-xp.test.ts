@@ -1,8 +1,8 @@
+import { createTestDb } from "@alg/db/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   awardXp,
   backfillAchievementXp,
-  createDb,
   createGroup,
   equipCosmetic,
   getAchievementRarity,
@@ -15,7 +15,6 @@ import {
   getXpTotal,
   grantAchievements,
   listUserAchievements,
-  migrate,
   pinAchievement,
   schema,
   unpinAchievement,
@@ -33,8 +32,7 @@ const xpReasons = async (userId: string) =>
   (await db.select().from(schema.xpEntries).where((await import("drizzle-orm")).eq(schema.xpEntries.userId, userId))).map((x) => `${x.reason}:${x.amount}`).sort();
 
 beforeEach(async () => {
-  db = createDb();
-  await migrate(db);
+  db = await createTestDb();
   for (const u of ["alice", "bob", "carol", "dave"]) await addUser(u);
 });
 

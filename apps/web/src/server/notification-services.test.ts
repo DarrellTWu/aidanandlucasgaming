@@ -1,7 +1,7 @@
+import { createTestDb } from "@alg/db/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   countUnreadNotifications,
-  createDb,
   createDuel,
   createGroup,
   followUser,
@@ -10,7 +10,6 @@ import {
   listUserAchievements,
   markAllNotificationsRead,
   markNotificationRead,
-  migrate,
   notify,
   pruneNotifications,
   schema,
@@ -50,8 +49,7 @@ function leg(ev: Ev, market: "moneyline" | "spread" | "total", side: "home" | "a
 const kinds = async (userId: string) => (await listNotifications(db, userId)).map((n) => n.kind);
 
 beforeEach(async () => {
-  db = createDb();
-  await migrate(db);
+  db = await createTestDb();
   for (const u of ["alice", "bob", "carol"]) await addUser(u);
   await syncOdds(db, provider, NOW);
 });

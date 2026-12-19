@@ -1,8 +1,8 @@
+import { createTestDb } from "@alg/db/testing";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   acceptDuel,
-  createDb,
   createDuel,
   createGroup,
   followUser,
@@ -12,7 +12,6 @@ import {
   joinGroupByCode,
   listUpcomingEvents,
   listUserAchievements,
-  migrate,
   schema,
   setShareOpenPicks,
   type Db,
@@ -65,8 +64,7 @@ async function decidedEvents(n: number) {
 }
 
 beforeEach(async () => {
-  db = createDb();
-  await migrate(db);
+  db = await createTestDb();
   for (const u of ["alice", "bob", "carol"]) await addUser(u);
   await syncOdds(db, provider, NOW);
   // alice and bob share a group; carol is a stranger

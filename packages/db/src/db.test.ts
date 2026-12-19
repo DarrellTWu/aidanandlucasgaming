@@ -1,3 +1,4 @@
+import { createTestDb } from "./testing";
 import { DAILY_ALLOWANCE, SEASON_START_BANKROLL as SEASON_GRANT } from "@alg/core";
 import type { Market, SportEvent } from "@alg/core";
 import { eq } from "drizzle-orm";
@@ -5,7 +6,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   InsufficientBalanceError,
   checkLedgerIntegrity,
-  createDb,
   getLeaderboardRows,
   getWalletForDay,
   getSelectionsWithContext,
@@ -14,7 +14,6 @@ import {
   listOpenBetsForEvents,
   listOpenBetsWithLegs,
   listUpcomingEvents,
-  migrate,
   placeBet,
   schema,
   settleBet,
@@ -80,8 +79,7 @@ const place = (userId: string, stake: number) =>
   placeBet(db, { userId, seasonId: SEASON, dayId: DAY1, stake, potentialPayout: stake * 2, legs: [leg()] });
 
 beforeEach(async () => {
-  db = createDb("pglite:memory");
-  await migrate(db);
+  db = await createTestDb();
   await addUser("u1");
   await upsertEventsWithMarkets(db, [{ event, markets }]);
 });

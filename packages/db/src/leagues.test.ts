@@ -1,7 +1,7 @@
+import { createTestDb } from "./testing";
 import type { Market, SportEvent } from "@alg/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  createDb,
   createGroup,
   createLeague,
   getContest,
@@ -13,7 +13,6 @@ import {
   listContestBets,
   listGroupLeagues,
   listLeaguesForUser,
-  migrate,
   placeBet,
   schema,
   settleBet,
@@ -34,8 +33,7 @@ let groupId: string;
 const users = ["a", "b", "c", "d", "e"];
 
 beforeEach(async () => {
-  db = createDb();
-  await migrate(db);
+  db = await createTestDb();
   for (const id of users) await db.insert(schema.user).values({ id, name: id, email: `${id}@x.test`, displayName: `P_${id}` });
   const g = await createGroup(db, { name: "Crew", ownerId: "a" });
   groupId = g.id;

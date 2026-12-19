@@ -1,16 +1,15 @@
+import { createTestDb } from "./testing";
 import { eq } from "drizzle-orm";
 import type { Market, SportEvent } from "@alg/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   PoolError,
-  createDb,
   createGroup,
   createPool,
   getPoolDetail,
   joinGroupByCode,
   joinPool,
   listPoolLobby,
-  migrate,
   saveSurvivorPick,
   savePickemPicks,
   savePropPicks,
@@ -74,8 +73,7 @@ async function survivorPool(extra: { startsAt?: Date; endsAt?: Date } = {}) {
 }
 
 beforeEach(async () => {
-  db = createDb();
-  await migrate(db);
+  db = await createTestDb();
   for (const id of ["a", "b", "c"]) await addUser(id);
   await upsertEventsWithMarkets(db, [game("g1", "NFL", T1), game("g2", "NFL", T2), game("g3", "NFL", T3), game("g4", "NFL", W2)]);
 });

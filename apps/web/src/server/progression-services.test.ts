@@ -1,7 +1,7 @@
+import { createTestDb } from "@alg/db/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   awardXp,
-  createDb,
   equipCosmetic,
   getCosmetics,
   getFlairMany,
@@ -11,7 +11,6 @@ import {
   listUserAchievements,
   markLeaderboardVisited,
   markOddsGuideRead,
-  migrate,
   schema,
   setFandomPick,
   setMainSport,
@@ -46,8 +45,7 @@ const xpWithout = async (reasons: string[], u: string) => (await db.select().fro
 const kinds = async (u: string) => (await listNotifications(db, u)).map((n) => n.kind);
 
 beforeEach(async () => {
-  db = createDb();
-  await migrate(db);
+  db = await createTestDb();
   for (const u of ["alice", "bob"]) await addUser(u);
   await syncOdds(db, provider, NOW);
 });

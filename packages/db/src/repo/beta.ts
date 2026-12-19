@@ -6,7 +6,7 @@ import {
   normalizeBetaCode,
   type BetaCodeProblem,
 } from "@alg/core";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { betaCodes, betaRedemptions, betaWaitlist } from "../schema";
 
@@ -69,7 +69,8 @@ export async function reserveBetaUse(db: Db, rawCode: unknown, now: Date): Promi
       and(
         eq(betaCodes.code, code),
         isNull(betaCodes.revokedAt),
-        sql`(${betaCodes.expiresAt} is null or ${betaCodes.expiresAt} > ${now})`,
+        // Typed operator, not raw sql: a bare Date in a sql template has no column type and postgres-js throws on it.
+        or(isNull(betaCodes.expiresAt), gt(betaCodes.expiresAt, now)),
         sql`(${betaCodes.maxUses} is null or ${betaCodes.uses} < ${betaCodes.maxUses})`,
       ),
     )

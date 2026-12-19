@@ -1,15 +1,14 @@
+import { createTestDb } from "./testing";
 import { rankSkill, sharpnessFromSums, yearBounds, type League, type Market, type SportEvent } from "@alg/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  createDb,
   followUser,
   getLeaderboardRows,
   getSkillRows,
   getWalletForDay,
   getYearProfitRows,
   listBetsForUser,
-  migrate,
   placeBet,
   schema,
   settleBet,
@@ -58,8 +57,7 @@ async function leg(userId: string, eventId: string, p: number, result: "won" | "
 const byUser = <T extends { userId: string }>(rows: T[]) => Object.fromEntries(rows.map((r) => [r.userId, r]));
 
 beforeEach(async () => {
-  db = createDb("pglite:memory");
-  await migrate(db);
+  db = await createTestDb();
   await upsertEventsWithMarkets(
     db,
     ["e1", "e2", "e3", "e4"].map((id, i) => ({ event: ev(id, i % 2 ? "NFL" : "NBA"), markets: [market(id)] })),
