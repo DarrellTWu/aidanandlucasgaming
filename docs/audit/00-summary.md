@@ -35,6 +35,9 @@ The serious problems sit **above** the foundations, and they share a cause: feat
 | Schema & migrations | **B** | Clean migrations; missing indexes, append-only by convention, no drift check | [06](06-data-tooling-tests.md) |
 | Tests | **B** | Large real-Postgres suite plus e2e; no coverage, no property tests, untested actions/auth | [06](06-data-tooling-tests.md), [04](04-domain-logic.md) |
 | Tooling & CI | **C+** | Lint only in web, no formatter, TS 6/7 split, one serial CI job | [06](06-data-tooling-tests.md) |
+| Accessibility | **B−** | Clean automated scans and good basics; keyboard betting flow and zoom/reflow are the gaps | [09](09-accessibility.md) |
+| Competitive integrity (multi-account) | **C** | No coin transfers between accounts and profit is net of grants; but duel forfeits feed rating, cross-alt hedging in tournaments and pools, and a luck-dominated prize board | [10](10-abuse-and-farming.md) |
+| Operations readiness | **C−** | Good build-time migrations and tick lease; but migrations skip out-of-order files, no rollback, undocumented backups, no health check or alerting, and seed rotation corrupts open bets | [12](12-operations.md) |
 | Docs | **B−** | Unusually thorough; drifting and sprawling | [06](06-data-tooling-tests.md) |
 | Behaviour on real Postgres | **B−** | Overspend, top-up and settle-once all hold on Postgres 16; but beta-code redemption crashes (PG-01) and the daily limit is bypassable (PG-02); CI never used the prod driver (PG-03). PG-01 and PG-03 fixed 2026-12-18 | [08](08-real-postgres.md) |
 | Pricing calibration (EV per market) | see above | Per-market EV table with CIs, target holds and a proposed CI test | [07](07-pricing-calibration.md) |
@@ -77,6 +80,24 @@ Policy: several accounts are fine; colluding accounts must not raise any single 
 | C3 | F-04 | Medium | Alts can deliberately lose in group brackets and leagues; four accounts are enough to earn finish XP. Violates the policy where finishes carry ranking or XP-board weight. | — |
 | C4 | F-01, F-06 | Critical as game design | The prize board ranks raw profit with no cap on how much one bet can count. 400 ten-leg 100-coin parlays give a skill-free account a 32% chance to beat the honest #1 (about 11,300 profit). **Strictly, this is level per account**, so it doesn't break the policy as written. But the prize then rewards luck over skill, and a person's chance rises with the number of accounts (2 for 50%, 6 for 90%). Fix: cap how much one bet can count toward the board (e.g. 5,000), rank by a consistency-weighted metric, and make prize eligibility one account per person with an identity check at prize time. | — (model) |
 | C5 | F-05, F-07, F-08 | Low | XP uncapped via alts (affects the XP board); no per-recipient challenge cap and no block or mute; the daily bet limit can be removed instantly. | — |
+
+### Accessibility (third pass, [09](09-accessibility.md))
+68 axe scans (17 routes × signed out/in × desktop/mobile) are nearly clean: yellow-on-purple text at 4.16:1 (needs 4.5:1) and broken list markup in shared picks. Reduced motion, focus outlines, touch targets and token contrast are mostly solid. The problems are in flows axe can't see:
+| # | ID | Sev | Finding | Verified |
+|---|---|---|---|---|
+| X1 | **X-01** | High | Keyboard betting is impractical on desktop: after picking odds the stake field is ~245 Tab presses away, past all 204 odds buttons, and there is no skip link (the root layout has a bare `<main>` and no skip target, `apps/web/src/app/layout.tsx:41`). Fix: a skip link plus a "Go to bet slip" shortcut announced after each pick, and roving tabindex on each game's odds grid. | Yes (code) |
+| X2 | X-07 | High | At 200% zoom the sticky header plus the slip bar cover 57% of the screen, and focused odds buttons hide under the slip bar (WCAG 2.4.11). | — |
+| X3 | X-02 (+ W-15) | Medium | Focus jumps to the top after placing a bet. On mobile the slip sheet drops focus, ignores Escape and lets Tab escape. | — |
+| X4 | X-03, X-09, X-13 | Medium | Stake errors aren't tied to the field, and an over-balance stake is only rejected after submit. `/feed` scrolls sideways at 320 px. Live odds refresh every 10 s with no pause control, and some status messages may not be announced. | — |
+
+### Operations (fourth pass, [12](12-operations.md))
+| # | ID | Sev | Finding | Verified |
+|---|---|---|---|---|
+| O1 | **O-09** | High | Rotating `ODDS_SEED` changes every fixture, but event IDs (`sim-{league}-{day}-{index}`, `packages/odds/src/simulated.ts:230`) don't encode the seed, so open bets, futures and picks get graded against different matchups. Constrains how the D-02 fix is rolled out. | Yes (code) |
+| O2 | **O-01** | High | The migration runner skips any migration with a timestamp at or below the newest one applied (`packages/db/src/client.ts:119`). An out-of-order merge or a diverged Neon preview branch silently misses a migration. Fix: compare by hash or tag, not "newer than last". | Yes (code) |
+| O3 | O-02, O-10 | High | No down migrations or expand/contract rule (the build migrates before promotion, so old instances meet the new schema); backups, point-in-time restore and a restore drill are undocumented. | — |
+| O4 | O-04, O-05, O-07, O-11 | High/Medium | No cron (settlement, finalizing and pushes wait for traffic); the cron route returns 200 even when steps fail; no health endpoint, error tracking or alerting; 46 unstructured `console.*` calls that can include emails or SQL parameters; `checkLedgerIntegrity` runs only in tests. | — |
+| O5 | O-13 | Medium | One Upstash database serves all environments, and preview branches copy production data. | — |
 
 ### Engineering hygiene (schedule)
 | # | ID(s) | Finding |

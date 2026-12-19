@@ -13,6 +13,7 @@ Severity scale:
 | File | Area |
 |---|---|
 | [00-summary.md](00-summary.md) | Scorecard and top findings across all areas (updated as the audit progresses) |
+| [FIX-PLAN.md](FIX-PLAN.md) | Ordered fix tasks with dependencies and owner actions |
 | [01-architecture.md](01-architecture.md) | High-level architecture, layering, boundaries, module size |
 | [02-ledger-and-concurrency.md](02-ledger-and-concurrency.md) | Coins, ledger, settlement, transactions, races, idempotency |
 | [03-security.md](03-security.md) | Auth, authorization, server actions, beta gate, admin, cron, rate limits, push, input validation |
