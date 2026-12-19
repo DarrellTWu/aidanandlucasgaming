@@ -90,8 +90,11 @@ describe("notification repo", () => {
 
 describe("emission", () => {
   it("settlement: one bet_settled per single bet, with a href to the bet, plus the achievement it earns", async () => {
-    const evs = await upcoming();
-    const res = await placeBetForUser(db, "alice", { stake: 100, legs: [leg(evs[0]!, "moneyline", "home")] }, NOW);
+    // Back the side that wins (NBA: never a tie), so the bet earns First Win whatever the seed's results are.
+    const ev = (await upcoming()).find((e) => e.league === "NBA")!;
+    const [fin] = await provider.getEvents([ev.id], LATER);
+    const winner = fin!.homeScore! > fin!.awayScore! ? "home" : "away";
+    const res = await placeBetForUser(db, "alice", { stake: 100, legs: [leg(ev, "moneyline", winner)] }, NOW);
     if (!res.ok) throw new Error(res.message);
     expect(await settleOpenBets(db, provider, LATER)).toBe(1);
     const list = await listNotifications(db, "alice");

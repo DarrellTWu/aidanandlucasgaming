@@ -1,5 +1,5 @@
 import type { Market, SportEvent } from "@alg/core";
-import { asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { events, markets, selections } from "../schema";
 
@@ -16,7 +16,7 @@ export async function upsertEventsWithMarkets(
   const now = new Date();
   await db.transaction(async (tx) => {
     for (const { event, markets: ms } of items) {
-      await tx
+      const written = await tx
         .insert(events)
         .values({ ...event, playerStats: event.playerStats ?? null, updatedAt: now })
         .onConflictDoUpdate({
@@ -33,7 +33,16 @@ export async function upsertEventsWithMarkets(
             playerStats: event.playerStats ?? sql`${events.playerStats}`,
             updatedAt: now,
           },
-        });
+          // A stored result is final: once an event is final or cancelled, later snapshots never change it (bets
+          // and pools are graded from it, and a provider change such as a seed rotation must not rewrite history).
+          // The one exception fills in player stats for a final event stored without them, at the same score.
+          setWhere: sql`${events.status} not in ('final', 'cancelled')
+            or (${events.status} = 'final' and ${events.playerStats} is null and excluded.status = 'final'
+                and excluded.home_score is not distinct from ${events.homeScore}
+                and excluded.away_score is not distinct from ${events.awayScore})`,
+        })
+        .returning({ id: events.id });
+      if (written.length === 0) continue; // stored as final/cancelled: leave its markets alone too
       for (const m of ms) {
         await tx
           .insert(markets)
@@ -123,4 +132,26 @@ export async function getSelectionsWithContext(db: Db, selectionIds: string[]): 
 export async function getEventsByIds(db: Db, ids: string[]): Promise<EventRow[]> {
   if (ids.length === 0) return [];
   return db.select().from(events).where(inArray(events.id, ids));
+}
+
+/**
+ * Cancels events that can no longer be resolved (for example, issued under a retired odds seed): status
+ * 'cancelled' with no score and markets suspended, so settlement voids their legs (refunds) and pools skip them.
+ * Only scheduled/live events change; a stored final result is kept and settles as it is. Returns the ids changed.
+ */
+export async function cancelUnresolvableEvents(db: Db, ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  return db.transaction(async (tx) => {
+    const done = await tx
+      .update(events)
+      .set({ status: "cancelled", homeScore: null, awayScore: null, updatedAt: new Date() })
+      .where(and(inArray(events.id, ids), inArray(events.status, ["scheduled", "live"])))
+      .returning({ id: events.id });
+    if (done.length > 0)
+      await tx
+        .update(markets)
+        .set({ status: "suspended", live: false })
+        .where(inArray(markets.eventId, done.map((d) => d.id)));
+    return done.map((d) => d.id);
+  });
 }

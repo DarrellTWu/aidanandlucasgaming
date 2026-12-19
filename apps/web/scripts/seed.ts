@@ -20,6 +20,7 @@ import { AVATARS, FRAMES, STREAK_FREEZE_EVERY, STREAK_FREEZE_MAX, TITLES, achiev
 import { placeBetForUser, settleOpenBets, syncOdds, type SlipLegRequest } from "../src/server/services";
 import { grantAchievementsFor } from "../src/server/social-services";
 import { refreshMissions } from "../src/server/progression-services";
+import { resolveOddsSeed } from "../src/server/odds-seed";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -262,7 +263,7 @@ async function main() {
   const db = openDatabase();
   const migrationsFolder = process.env.MIGRATIONS_DIR ?? path.resolve(process.cwd(), "../../packages/db/drizzle");
   await migrate(db, { migrationsFolder });
-  const provider = new SimulatedOddsProvider({ seed: process.env.ODDS_SEED ?? "alpha" });
+  const provider = new SimulatedOddsProvider({ seed: resolveOddsSeed() });
 
   const realNow = new Date();
   const { created, skipped } = await createDemoUsers(db, realNow);

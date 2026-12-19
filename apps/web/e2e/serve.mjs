@@ -1,6 +1,7 @@
 // Starts the e2e server: fresh temp PGlite dir, dev seed, `next build` (unless E2E_REUSE_BUILD=1 and a
 // build exists), then `next start` on E2E_PORT. Playwright's webServer runs this and waits for the port.
 import { spawn, spawnSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -14,7 +15,8 @@ const env = {
   DATABASE_URL: `pglite:${path.join(dataDir, "pglite")}`,
   BETTER_AUTH_SECRET: "e2e-secret-e2e-secret-e2e-secret-0123456789",
   BETTER_AUTH_URL: `http://localhost:${port}`,
-  ODDS_SEED: "e2e",
+  // `next start` runs as production, which refuses a short or public seed: use a fresh random one per run.
+  ODDS_SEED: crypto.randomBytes(32).toString("hex"),
   CRON_SECRET: process.env.E2E_CRON_SECRET ?? "e2e-cron-secret",
   // Throwaway VAPID pair for tests only (never used to deliver anything real).
   VAPID_PUBLIC_KEY: "BBz4KzC5NdVCcDzTKOroe4xtCHJ-1BvLx0X0RoRcnT9FntWww5p7ne_1CIN1oUC2-bj63Km7IpgD2iKmPrmuf6o",

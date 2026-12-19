@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gradeLeg, type Market, type PlayerStatLine, type Selection, type SportEvent } from "@alg/core";
-import { SimulatedOddsProvider } from "./simulated";
+import { SimulatedOddsProvider, seedFingerprint } from "./simulated";
 import type { ProviderSnapshot } from "./provider";
 
 const HOUR = 3_600_000;
@@ -10,6 +10,7 @@ const TO = new Date("2026-12-28T00:00:00Z");
 const NOW = new Date("2026-12-16T12:00:00Z");
 
 const provider = new SimulatedOddsProvider({ seed: "test-seed" });
+const FP = seedFingerprint("test-seed");
 
 async function window(p = provider, now = NOW): Promise<ProviderSnapshot[]> {
   return p.listEvents({ from: FROM, to: TO, now });
@@ -42,7 +43,7 @@ describe("determinism", () => {
   it("does not depend on call order", async () => {
     const p = new SimulatedOddsProvider({ seed: "order" });
     const first = await window(p);
-    await p.getEvents(["sim-nba-2026-12-30-0"], NOW);
+    await p.getEvents([`sim-nba-${p.fingerprint}-2026-12-30-0`], NOW);
     await p.listEvents({ from: new Date("2027-01-01T00:00:00Z"), to: new Date("2027-01-05T00:00:00Z"), now: NOW });
     const second = await window(p);
     expect(second).toEqual(first);
@@ -103,12 +104,13 @@ describe("schedule", () => {
     expect(byDay("2026-12-16")).toEqual([]);
   });
 
-  it("event ids follow the sim-<league>-<date>-<index> format", async () => {
+  it("event ids follow the sim-<league>-<seed fingerprint>-<date>-<index> format", async () => {
     const snaps = await window();
+    expect(FP).toMatch(/^[0-9a-f]{6}$/);
     for (const s of snaps) {
-      expect(s.event.id).toMatch(/^sim-(nba|nfl)-\d{4}-\d{2}-\d{2}-\d+$/);
+      expect(s.event.id).toMatch(new RegExp(`^sim-(nba|nfl)-${FP}-\\d{4}-\\d{2}-\\d{2}-\\d+$`));
     }
-    expect(snaps.some((s) => s.event.id === "sim-nba-2026-12-16-0")).toBe(true);
+    expect(snaps.some((s) => s.event.id === `sim-nba-${FP}-2026-12-16-0`)).toBe(true);
   });
 
   it("home and away teams are always different and matchups are unique per slot", async () => {
@@ -118,7 +120,7 @@ describe("schedule", () => {
 
   it("getEvents ignores unknown or malformed ids", async () => {
     const events = await provider.getEvents(
-      ["nonsense", "sim-nba-2026-13-40-0", "sim-mlb-2026-12-16-0", "sim-nba-2026-12-16-9"],
+      ["nonsense", `sim-nba-${FP}-2026-13-40-0`, `sim-mlb-${FP}-2026-12-16-0`, `sim-nba-${FP}-2026-12-16-9`, `sim-nba-${FP.toUpperCase()}-2026-12-16-0`],
       NOW,
     );
     expect(events).toEqual([]);
@@ -138,9 +140,9 @@ describe("listEvents window", () => {
   it("includes an event starting exactly at from and excludes one starting exactly at to", async () => {
     const at = new Date("2026-12-16T00:00:00Z"); // NBA 00:00 game
     const inclusive = await provider.listEvents({ from: at, to: new Date(at.getTime() + 1), now: NOW });
-    expect(inclusive.map((s) => s.event.id)).toContain("sim-nba-2026-12-16-0");
+    expect(inclusive.map((s) => s.event.id)).toContain(`sim-nba-${FP}-2026-12-16-0`);
     const exclusive = await provider.listEvents({ from: new Date(at.getTime() - 1), to: at, now: NOW });
-    expect(exclusive.map((s) => s.event.id)).not.toContain("sim-nba-2026-12-16-0");
+    expect(exclusive.map((s) => s.event.id)).not.toContain(`sim-nba-${FP}-2026-12-16-0`);
   });
 
   it("adjacent windows partition the events with no duplicates or gaps", async () => {
@@ -523,5 +525,121 @@ describe("player props", () => {
     }
     expect(won / total).toBeGreaterThan(0.3);
     expect(won / total).toBeLessThan(0.7);
+  });
+});
+
+describe("in-play scoring (forward simulation)", () => {
+  const late = new Date("2028-01-01T00:00:00Z");
+  const finals = async (p = provider) =>
+    (await p.listEvents({ from: new Date("2027-01-01T00:00:00Z"), to: new Date("2027-07-01T00:00:00Z"), now: late })).filter(
+      (s) => s.event.status === "final",
+    );
+
+  it("the live score never goes down and never passes the final score", async () => {
+    for (const { event: fin } of (await finals()).slice(0, 60)) {
+      const dur = (fin.league === "NBA" ? 2.5 : 3.25) * HOUR;
+      let prev = { h: 0, a: 0 };
+      for (let j = 0; j < 97; j++) {
+        const x = j / 97;
+        const [ev] = await provider.getEvents([fin.id], new Date(fin.startsAt.getTime() + x * dur));
+        const live = ev!.live!;
+        expect(live.homeScore).toBeGreaterThanOrEqual(prev.h);
+        expect(live.awayScore).toBeGreaterThanOrEqual(prev.a);
+        expect(live.homeScore).toBeLessThanOrEqual(fin.homeScore!);
+        expect(live.awayScore).toBeLessThanOrEqual(fin.awayScore!);
+        prev = { h: live.homeScore, a: live.awayScore };
+      }
+    }
+  });
+
+  it("score and live prices share one clock: both are constant inside a scoring step and move together at its end", async () => {
+    const fin = (await finals()).find((s) => s.event.league === "NBA")!.event;
+    const start = fin.startsAt.getTime();
+    const step = (2.5 * HOUR) / 48; // NBA: one scoring step per game minute
+    let changes = 0;
+    for (let k = 1; k < 44; k++) {
+      const at = async (t: number) => {
+        const [s] = await provider.getSnapshots([fin.id], new Date(t));
+        return { score: [s!.event.live!.homeScore, s!.event.live!.awayScore], prices: s!.markets.filter((m) => m.live) };
+      };
+      const first = await at(start + k * step + 1);
+      const last = await at(start + (k + 1) * step - 2);
+      expect(last).toEqual(first); // nothing moves inside a step, not even the price
+      const next = await at(start + (k + 1) * step + 1);
+      if (JSON.stringify(next.score) !== JSON.stringify(first.score)) {
+        changes++;
+        expect(next.prices).not.toEqual(first.prices); // a new score is priced at once
+      }
+    }
+    expect(changes).toBeGreaterThan(20);
+  });
+
+  it("final margin and total have the mean and spread the pregame markets assume", async () => {
+    const all = await provider.listEvents({ from: new Date("2027-01-01T00:00:00Z"), to: new Date("2029-01-01T00:00:00Z"), now: new Date("2029-02-01T00:00:00Z") });
+    for (const [league, marginSd, totalSd] of [
+      ["NBA", 12, 17],
+      ["NFL", 13.5, 10],
+    ] as const) {
+      const games = all.filter((s) => s.event.league === league && s.event.status === "final");
+      const res = games.map(({ event: e, markets }) => {
+        // the pregame lines encode the expectations: spread line ~ -expectedMargin, total line ~ expectedTotal
+        const spread = markets.find((m) => m.type === "spread")!.selections.find((s) => s.side === "home")!.line!;
+        const total = markets.find((m) => m.type === "total")!.selections[0]!.line!;
+        return { margin: e.homeScore! - e.awayScore! + spread, total: e.homeScore! + e.awayScore! - total };
+      });
+      const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+      const sd = (xs: number[]) => Math.sqrt(mean(xs.map((x) => (x - mean(xs)) ** 2)));
+      const m = res.map((r) => r.margin);
+      const t = res.map((r) => r.total);
+      expect(games.length, league).toBeGreaterThan(400);
+      expect(Math.abs(mean(m)), `${league} margin bias`).toBeLessThan(1.2);
+      expect(Math.abs(mean(t)), `${league} total bias`).toBeLessThan(1.2);
+      // line rounding adds up to ~0.3 pts of sd; overtime a little more
+      expect(sd(m) / marginSd, `${league} margin sd`).toBeGreaterThan(0.93);
+      expect(sd(m) / marginSd, `${league} margin sd`).toBeLessThan(1.07);
+      expect(sd(t) / totalSd, `${league} total sd`).toBeGreaterThan(0.93);
+      expect(sd(t) / totalSd, `${league} total sd`).toBeLessThan(1.07);
+    }
+  });
+});
+
+describe("seed rotation", () => {
+  const OLD = new SimulatedOddsProvider({ seed: "rotation-old-seed" });
+  const NEW = new SimulatedOddsProvider({ seed: "rotation-new-seed" });
+  const at = new Date("2026-12-16T00:00:00Z");
+
+  it("ids carry the seed fingerprint, so an old id is never resolved against the new seed's matchup", async () => {
+    expect(OLD.fingerprint).not.toEqual(NEW.fingerprint);
+    const [oldSnap] = await OLD.listEvents({ from: at, to: new Date(at.getTime() + 1), now: NOW });
+    const [newSnap] = await NEW.listEvents({ from: at, to: new Date(at.getTime() + 1), now: NOW });
+    const oldId = oldSnap!.event.id;
+    expect(oldId).toBe(`sim-nba-${OLD.fingerprint}-2026-12-16-0`);
+    expect(newSnap!.event.id).toBe(`sim-nba-${NEW.fingerprint}-2026-12-16-0`); // same slot, different id
+    const late = new Date("2027-01-01T00:00:00Z");
+    expect(await NEW.getEvents([oldId], late)).toEqual([]);
+    expect(await NEW.getSnapshots([oldId], NOW)).toEqual([]);
+    const sel = oldSnap!.markets[0]!.selections[0]!;
+    expect(await NEW.legFairProbability({ eventId: oldId, selectionId: sel.id, marketType: "moneyline", side: sel.side, line: null }, NOW)).toBeNull();
+    // the old provider still resolves its own id
+    expect((await OLD.getEvents([oldId], late))[0]?.id).toBe(oldId);
+  });
+
+  it("reports old-seed and legacy ids as retired, its own and foreign formats as not", () => {
+    const oldId = `sim-nba-${OLD.fingerprint}-2026-12-16-0`;
+    expect(NEW.isRetiredEventId(oldId)).toBe(true);
+    expect(OLD.isRetiredEventId(oldId)).toBe(false);
+    expect(NEW.isRetiredEventId("sim-nba-2026-12-16-0")).toBe(true); // legacy id without a fingerprint
+    expect(NEW.isRetiredEventId("evt-1")).toBe(false);
+    expect(NEW.isRetiredFuturesMarketId(`fut-nba-wins-${OLD.fingerprint}-2026-12`)).toBe(true);
+    expect(NEW.isRetiredFuturesMarketId("fut-nba-wins-2026-12")).toBe(true);
+    expect(NEW.isRetiredFuturesMarketId(`fut-nba-wins-${NEW.fingerprint}-2026-12`)).toBe(false);
+    expect(NEW.isRetiredFuturesMarketId("fut-nfl-2026-12")).toBe(false);
+  });
+
+  it("futures results are only given for the provider's own markets", async () => {
+    const end = new Date("2027-01-10T00:00:00Z");
+    expect(await NEW.getFuturesResults([`fut-nba-wins-${OLD.fingerprint}-2026-12`, "fut-nba-wins-2026-12"], end)).toEqual([]);
+    const [own] = await NEW.getFuturesResults([`fut-nba-wins-${NEW.fingerprint}-2026-12`], end);
+    expect(own?.complete).toBe(true);
   });
 });

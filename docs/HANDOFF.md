@@ -46,7 +46,8 @@ To reset the local DB, delete `apps/web/.data/`.
 - **Env vars on Vercel** (Production + Preview unless noted):
   - `BETTER_AUTH_SECRET` and `CRON_SECRET`: different values per environment. The owner keeps the CRON_SECRETs in a password manager; BETTER_AUTH_SECRET can be regenerated (it only signs sessions).
   - `BETTER_AUTH_URL`: Production only, `https://aidanandlucasgaming-web.vercel.app`. Previews derive it from `VERCEL_BRANCH_URL`/`VERCEL_URL` (`apps/web/src/server/auth.ts`).
-  - Also: `ODDS_SEED=alpha`, `SKIP_RUNTIME_MIGRATIONS=1`, `UPSTASH_REDIS_REST_URL/_TOKEN`, and `DATABASE_URL` + `DATABASE_URL_UNPOOLED` (set by Neon).
+  - `ODDS_SEED`: **must be replaced before the next deploy.** It was `alpha` on both environments, which is public, and the app now refuses to start in production or on previews with a missing, public or short seed. Set a different secret per environment (`openssl rand -hex 32`), Production and Preview each, as a Sensitive variable. See "Odds seed" below.
+  - Also: `SKIP_RUNTIME_MIGRATIONS=1`, `UPSTASH_REDIS_REST_URL/_TOKEN`, and `DATABASE_URL` + `DATABASE_URL_UNPOOLED` (set by Neon).
   - **Private beta (set before merging to `main`):** `BETA_GATE=on`, `ADMIN_EMAILS=<owner email(s), comma-separated>` and `BETA_BOOTSTRAP_CODE=<secret>` (owner bootstrap: admin email + this code), then after the owner signs up `ADMIN_USER_IDS=<owner's Account ID from /me>` (the only thing that grants `/admin/beta`) for Production (leave Preview unset/off unless you want to test the gate there). Optional `BETA_ALLOW_GROUP_INVITES=off` to stop friend group invites granting access. Codes are created at `/admin/beta` (sign in with an account whose ID is in `ADMIN_USER_IDS`); there is no seeded code in production.
   - **Not yet set (owner):** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` for Production + Preview (web push; generate once with `npx web-push generate-vapid-keys`). Without them push is off on Vercel; nothing else breaks.
 - **Vercel gotchas learned:**
@@ -54,6 +55,12 @@ To reset the local DB, delete `apps/web/.data/`.
   - Write-only "Secret" vars and the Development environment don't mix; leave Development unticked.
   - A **Redeploy** of a production deployment rebuilds the same old commit. To get a preview of new code, push to the branch.
 - **Agents can't reach Neon/Upstash/Vercel from the cloud sandbox** (network allowlist). To see deploy state without the owner, check `gh api repos/DarrellTWu/aidanandlucasgaming/commits/<sha>/statuses` (Vercel posts a status with the deployment link). Ask the owner for build/runtime log excerpts, never secrets.
+
+### Odds seed
+- `ODDS_SEED` decides every simulated fixture, price and result. **Anyone who knows it can compute future results**, so treat it like a password: never in the repo, chat, logs or screenshots; Production and Preview get different values. ADR 0003 (addendum 2026-12-19) records why this is accepted for now and when to move to randomness stored at kickoff.
+- The server refuses to start (`apps/web/src/server/odds-seed.ts`, checked at boot by `src/instrumentation.ts` and on first use) when `NODE_ENV=production` or `VERCEL_ENV=production` and the seed is unset, a known public value (`alpha`, `test`, ...) or shorter than 32 characters. The error says which rule failed and never prints a non-public seed.
+- **Rotating the seed** (after a leak, or the first switch away from `alpha`): event and futures ids carry the seed's fingerprint, so nothing is ever graded against a different game. On the next tick, events stored under the old seed that are still scheduled or live are cancelled: their bet legs are void and stakes refunded, and pools treat them as cancelled games. Open futures markets of the old seed are voided with refunds and the new seed's markets replace them. Events already final keep their stored score and settle from it. Expect one `[tick] retired N unresolvable events ...` warning. To keep the refund wave small, rotate between game windows (NBA games run 00:00-06:00 UTC daily), ideally at a month boundary for futures.
+- **Deploying the 2026-12-19 change counts as a rotation** for any database with data: ids before it had no fingerprint, so open bets on unplayed games are voided and refunded once. Staging has no demo data and production is not launched, so this costs nothing today.
 
 ### Launching production (not done; owner's call)
 1. Open a PR from the work branch into `main`. CI runs on it; the owner merges.
@@ -77,7 +84,7 @@ To reset the local DB, delete `apps/web/.data/`.
    - The migration SQL is traced into every server bundle (`outputFileTracingIncludes` in `apps/web/next.config.ts`), so `MIGRATIONS_DIR` should not be needed. Set it to the absolute path of `packages/db/drizzle` only if the app logs that it cannot find migrations.
 3. **Vercel:**
    - Import the repo, with root directory `apps/web` (pnpm workspace; build `next build`).
-   - Set the env vars from `.env.example`: `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `BETTER_AUTH_URL` (the public URL; required in production), `CRON_SECRET`, `ODDS_SEED`, plus the database vars above.
+   - Set the env vars from `.env.example`: `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `BETTER_AUTH_URL` (the public URL; required in production), `CRON_SECRET`, `ODDS_SEED` (`openssl rand -hex 32`; a secret, required, see "Odds seed"), plus the database vars above.
    - Running several instances is supported for the database work: one instance ticks at a time (lease in `job_leases`) and settlement is idempotent. Rate limits are shared once the Upstash env vars are set (item 5).
 4. **Cron:**
    - Call `GET /api/cron/tick` with `Authorization: Bearer $CRON_SECRET` every 1–2 minutes.
