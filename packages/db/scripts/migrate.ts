@@ -17,7 +17,10 @@ if (url.startsWith("pglite:") && url !== "pglite:memory") {
 // One connection is enough for a single transaction, and keeps the deploy step light on the pooler.
 const db = createDb(url, { ...process.env, DB_POOL_MAX: "1" });
 try {
-  const applied = await migrate(db);
+  const applied = await migrate(db, {
+    onApplied: (tag, { outOfOrder }) =>
+      console.log(`db:migrate: applied ${tag}${outOfOrder ? " (out of order: older than a migration already applied)" : ""}`),
+  });
   console.log(applied === 0 ? "db:migrate: up to date." : `db:migrate: applied ${applied} migration(s).`);
 } catch (e) {
   console.error("db:migrate failed:", e);
