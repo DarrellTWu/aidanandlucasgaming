@@ -11,8 +11,7 @@ Each item was queued as a standalone task with its own prompt, which names the f
 | 4 | Close auth holes: update-user and admin email | S-03, S-02 | — | **Owner action now:** register the `ADMIN_EMAILS` address yourself before anyone else can |
 | 5 | Guard seed script and production DB config | T-13/W-12/S-08, W-11, T-18 | — | |
 | 6 | Enforce daily bet limit inside the transaction | PG-02/L-07 | 7 helps (real-Postgres test) | |
-
-| 2b | Make migrations safe: ordering and rollback | O-01, O-02 | — | The runner silently skips migrations older than the newest recorded (`packages/db/src/client.ts:119`); no down-migrations or expand/contract rule. Not yet queued as a card. |
+| 2b | Make migrations safe: ordering and rollback | O-01, O-02 | — | The runner silently skips migrations older than the newest recorded (`packages/db/src/client.ts:119`); no down-migrations or expand/contract rule. |
 
 ## Wave 2: competitive integrity and safety net
 | # | Task | Findings | Depends on | Notes |
