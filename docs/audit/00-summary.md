@@ -37,6 +37,7 @@ The serious problems sit **above** the foundations, and they share a cause: feat
 | Tooling & CI | **C+** | Lint only in web, no formatter, TS 6/7 split, one serial CI job | [06](06-data-tooling-tests.md) |
 | Accessibility | **B−** | Clean automated scans and good basics; keyboard betting flow and zoom/reflow are the gaps | [09](09-accessibility.md) |
 | Competitive integrity (multi-account) | **C** | No coin transfers between accounts and profit is net of grants; but duel forfeits feed rating, cross-alt hedging in tournaments and pools, and a luck-dominated prize board | [10](10-abuse-and-farming.md) |
+| Guardrails & privacy | **B−** | Hard rules hold (no coin/XP path to real value, no payments); but an advertised real prize has no official rules, there are no privacy/terms pages, no account deletion, and a break isn't honoured in brackets/leagues | [11](11-guardrails-and-privacy.md) |
 | Operations readiness | **C−** | Good build-time migrations and tick lease; but migrations skip out-of-order files, no rollback, undocumented backups, no health check or alerting, and seed rotation corrupts open bets | [12](12-operations.md) |
 | Docs | **B−** | Unusually thorough; drifting and sprawling | [06](06-data-tooling-tests.md) |
 | Behaviour on real Postgres | **B−** | Overspend, top-up and settle-once all hold on Postgres 16; but beta-code redemption crashes (PG-01) and the daily limit is bypassable (PG-02); CI never uses the prod driver (PG-03) | [08](08-real-postgres.md) |
@@ -90,7 +91,17 @@ Policy: several accounts are fine; colluding accounts must not raise any single 
 | X3 | X-02 (+ W-15) | Medium | Focus jumps to the top after placing a bet. On mobile the slip sheet drops focus, ignores Escape and lets Tab escape. | — |
 | X4 | X-03, X-09, X-13 | Medium | Stake errors aren't tied to the field, and an over-balance stake is only rejected after submit. `/feed` scrolls sideways at 320 px. Live odds refresh every 10 s with no pause control, and some status messages may not be announced. | — |
 
-### Operations (fourth pass, [12](12-operations.md))
+### Guardrails, player protection and privacy (fourth pass, [11](11-guardrails-and-privacy.md))
+The three binding rules hold in code: nothing converts coins or XP into real value, there is no payment code and no deposit or withdrawal ledger kind, and referrals give recognition and XP only.
+| # | ID | Sev | Finding | Verified |
+|---|---|---|---|---|
+| G1 | **G-01**, G-11 | High | The season prize ("tickets to a game") is advertised with no official rules, and there are no privacy policy or terms pages. Questions for counsel, not answered here: whether a future subscription counts as payment for entry, whether F-01 makes the prize mostly chance, whether resellable tickets are a cash equivalent, and who is eligible. | — |
+| G2 | **G-05** | Medium (bug) | A self-set break isn't honoured in brackets or leagues: contest actions check `PlayLimitError` (`apps/web/src/app/contest-actions.ts:32`) but bracket actions don't, and auto-created match duels during a break become forfeits that cost rating. The F-02 fix (rating-neutral forfeits) removes the rating loss; matches should also be skipped or paused during a break. | Yes (code) |
+| G3 | G-06, G-08, G-07 | Medium/Low | The daily push cap can be exceeded by concurrent sends; streak-at-risk pushes fire even when a freeze protects the streak; quiet hours are fixed to New York time. | — |
+| G4 | G-12, G-13, G-14, G-15 | Medium | No account deletion or export (the schema blocks deleting anyone with bets, T-08); only notifications are pruned; profiles are public and indexable; raw IPs go to Upstash and emails can reach error logs. | — |
+| G5 | G-02, G-03, G-04, G-09 | Low | "Top 10/100" prize lines imply prizes that don't exist; the entitlements table ARCHITECTURE describes doesn't exist; the Pro proposal makes your own data export a paid perk; ADR 0010 still says wellbeing always wins, contradicting the current PRINCIPLES. | — |
+| G6 | G-10 | Info | Inventory of engagement mechanics, each presented as a trade-off for the owner (per CLAUDE.md, none pre-rejected). | — |
+, [12](12-operations.md))
 | # | ID | Sev | Finding | Verified |
 |---|---|---|---|---|
 | O1 | **O-09** | High | Rotating `ODDS_SEED` changes every fixture, but event IDs (`sim-{league}-{day}-{index}`, `packages/odds/src/simulated.ts:230`) don't encode the seed, so open bets, futures and picks get graded against different matchups. Constrains how the D-02 fix is rolled out. | Yes (code) |

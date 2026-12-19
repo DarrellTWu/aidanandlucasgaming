@@ -17,7 +17,7 @@ Each item was queued as a standalone task with its own prompt, which names the f
 | # | Task | Findings | Depends on | Notes |
 |---|---|---|---|---|
 | 7 | Add Postgres CI job and schema-drift check | PG-03, PG-04, T-01, T-17 | 1 | Catches PG-01-class bugs going forward |
-| 8 | Stop duel forfeits from feeding rating | F-02 (F-03/F-04 noted) | — | Needs owner decision: forfeit counts in record? |
+| 8 | Stop duel forfeits from feeding rating | F-02, G-05 (F-03/F-04 noted) | — | Needs owner decision: forfeit counts in record? Also fixes the rating loss for players on a break (G-05); bracket/league matches during a break should still be skipped or paused. |
 | 9 | Add error boundaries and error tracking | W-03, W-13, W-14 | — | Vendor choice (e.g. Sentry) is the owner's |
 | 10 | Calibrate market holds and add EV tests | P-02..P-12, D-03/L-05, D-05..D-07 | 2, 3 | Owner approves target holds first |
 
@@ -36,4 +36,4 @@ Each item was queued as a standalone task with its own prompt, which names the f
 - Rate-limit fail-open, push SSRF and subscription cap (S-04, S-05). Round robins placed as one atomic request (W-08).
 - Doc drift (T-19).
 - Operations (12-operations.md): health endpoint and alerting (O-07); a cron route that reports failure instead of always 200 (O-05); scheduled `checkLedgerIntegrity` (O-11); documented Neon backups and a restore drill (O-10); separate Upstash databases per environment (O-13). See that file's launch checklist.
-- Findings from 11-guardrails-and-privacy will be added when it lands.
+- Guardrails and privacy (11-guardrails-and-privacy.md): official prize rules, privacy policy and terms pages (G-01, G-11; needs counsel); account deletion and export (G-12); retention (G-13); profile indexing (G-14); IPs and emails in third-party and logs (G-15); push cap race and streak-at-risk with a freeze (G-06, G-08); doc fixes (G-02, G-03, G-09).
