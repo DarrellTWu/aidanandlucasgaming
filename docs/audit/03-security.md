@@ -29,6 +29,7 @@ Even with a non-default seed, fixtures (`fixturesForDay`, `simulated.ts:217-223`
 
 ## S-02 Admin role = "session email is in ADMIN_EMAILS", but emails are never verified
 
+- **Fixed 2026-12-19:** admin is now by user ID (`ADMIN_USER_IDS`, `isAdminUser`); `ADMIN_EMAILS` only enables the bootstrap sign-up. See ARCHITECTURE "Private beta gate".
 - **Severity:** High
 - **Status:** Confirmed (code path); exploitability depends on whether the owner has already registered each admin address on each database
 
@@ -46,6 +47,7 @@ Even with a non-default seed, fixtures (`fixturesForDay`, `simulated.ts:217-223`
 ---
 ## S-03 Display-name rules (and the age attestation) are bypassable through Better Auth's `/update-user`
 
+- **Fixed 2026-12-19:** `/api/auth/*` serves only get-session, sign-in and sign-out (`auth-routes.ts`; raw sign-up 403); a `user.update.before` hook applies the name regex and case-insensitive uniqueness; `ageAttestedAt` is `input: false` and server-stamped at sign-up. Tests: `apps/web/src/server/auth-config.test.ts`. Not done: a `lower(display_name)` unique index and a deterministic `getUserByDisplayName`.
 - **Severity:** High (impersonation in a social product; trivially exploitable by any signed-in user)
 - **Status:** Confirmed (scratch script against the installed `better-auth@1.7.30`)
 

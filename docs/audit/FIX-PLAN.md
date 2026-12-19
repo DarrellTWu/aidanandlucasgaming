@@ -8,7 +8,7 @@ Each item was queued as a standalone task with its own prompt, which names the f
 | 1 | Fix beta-code redemption crash on Postgres | PG-01 | — | One-line query fix; blocks every invitee with a code |
 | 2 | Stop simulated odds from leaking results | D-01, D-02/S-01, L-01, P-01, O-09 | — | **Owner action, with care:** do NOT rotate `ODDS_SEED` on a database with open bets. Event IDs don't encode the seed (O-09, `simulated.ts:230`), so a rotation regrades open bets against different matchups. Set a long random seed on **production before launch** (empty DB). On staging, rotate only together with a preview-DB reset, or after this task lands. |
 | 3 | Fix Close bet pricing exploits | D-04/L-02, L-04, P-09 | best after 2 | |
-| 4 | Close auth holes: update-user and admin email | S-03, S-02 | — | **Owner action now:** register the `ADMIN_EMAILS` address yourself before anyone else can |
+| 4 | Close auth holes: update-user and admin email (**done 2026-12-19**) | S-03, S-02 | — | **Owner action:** set `ADMIN_USER_IDS` to your Account ID from `/me` |
 | 5 | Guard seed script and production DB config | T-13/W-12/S-08, W-11, T-18 | — | |
 | 6 | Enforce daily bet limit inside the transaction | PG-02/L-07 | 7 helps (real-Postgres test) | |
 | 2b | Make migrations safe: ordering and rollback | O-01, O-02 | — | The runner silently skips migrations older than the newest recorded (`packages/db/src/client.ts:119`); no down-migrations or expand/contract rule. |

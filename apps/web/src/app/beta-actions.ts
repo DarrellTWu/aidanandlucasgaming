@@ -5,7 +5,7 @@ import { BETA_LABEL_MAX, BETA_MAX_USES_CAP, BETA_WAITLIST_NOTE_MAX } from "@alg/
 import { addToWaitlist, createBetaCode, issueWaitlistCode, revokeBetaCode } from "@alg/db";
 import { z } from "zod";
 import { firstIssue, formString, idSchema } from "@/lib/schemas";
-import { getBetaAdminEmail } from "@/server/beta";
+import { getBetaAdmin } from "@/server/beta";
 import { getReadyDb } from "@/server/db";
 import { POLICIES, limitByIp } from "@/server/rate-limit";
 
@@ -38,7 +38,7 @@ const createCodeSchema = z.object({
 });
 
 export async function createBetaCodeAction(_prev: BetaFormState, fd: FormData): Promise<BetaFormState> {
-  const admin = await getBetaAdminEmail();
+  const admin = await getBetaAdmin();
   if (!admin) return { error: "Not allowed." };
   const parsed = createCodeSchema.safeParse({
     label: formString(fd, "label") || undefined,
@@ -46,13 +46,13 @@ export async function createBetaCodeAction(_prev: BetaFormState, fd: FormData): 
     expiresAt: formString(fd, "expiresAt"),
   });
   if (!parsed.success) return { error: firstIssue(parsed.error) };
-  const code = await createBetaCode(await getReadyDb(), { ...parsed.data, createdBy: admin });
+  const code = await createBetaCode(await getReadyDb(), { ...parsed.data, createdBy: admin.email });
   revalidatePath("/admin/beta");
   return { ok: `Created ${code.code}.` };
 }
 
 export async function revokeBetaCodeAction(fd: FormData): Promise<void> {
-  if (!(await getBetaAdminEmail())) return;
+  if (!(await getBetaAdmin())) return;
   const id = idSchema.safeParse(formString(fd, "id"));
   if (!id.success) return;
   await revokeBetaCode(await getReadyDb(), id.data, new Date());
@@ -60,10 +60,10 @@ export async function revokeBetaCodeAction(fd: FormData): Promise<void> {
 }
 
 export async function issueWaitlistCodeAction(fd: FormData): Promise<void> {
-  const admin = await getBetaAdminEmail();
+  const admin = await getBetaAdmin();
   if (!admin) return;
   const id = idSchema.safeParse(formString(fd, "id"));
   if (!id.success) return;
-  await issueWaitlistCode(await getReadyDb(), id.data, admin);
+  await issueWaitlistCode(await getReadyDb(), id.data, admin.email);
   revalidatePath("/admin/beta");
 }

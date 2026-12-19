@@ -24,7 +24,7 @@ const env = {
 // E2E_BETA_GATE=1 runs the invite-only gate spec: gate on, SharpShooter22 (a seeded demo player) is the admin.
 if (process.env.E2E_BETA_GATE === "1") {
   env.BETA_GATE = "on";
-  env.ADMIN_EMAILS = "sharpshooter22@seed.test";
+  env.ADMIN_USER_IDS = "demo_sharpshooter22";
 }
 delete env.NODE_ENV;
 

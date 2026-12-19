@@ -6,6 +6,13 @@ Source: ADRs and `git log`. The whole project to date was built on 2026-12-16 (U
 
 Entry format: **date** - what changed - old -> new - why - reference.
 
+## 2026-12-19
+
+| Time | Decision | Old -> new | Why | Ref |
+|---|---|---|---|---|
+| (this change) | **Beta admin by user ID, not email (audit S-02; no coin, odds, XP or ranking effect)** | `/admin/beta` opened for any session whose email was in `ADMIN_EMAILS` -> only for user IDs in `ADMIN_USER_IDS`. `ADMIN_EMAILS` now only enables the owner-bootstrap sign-up | Emails are never verified, so anyone could register an unclaimed admin address and get beta codes and the waitlist | tuning.md section 16, `packages/core/src/beta.ts`, `apps/web/src/server/beta.ts` |
+| (this change) | **Display name and 18+ attestation locked after sign-up (audit S-03; no coin, odds, XP or ranking effect)** | Better Auth's `POST /api/auth/update-user` accepted any `displayName` (no regex, no uniqueness) and could clear `ageAttestedAt` -> the public auth route serves only session, sign-in and sign-out; an update hook applies the sign-up name rules (regex + case-insensitive uniqueness) to any update; `ageAttestedAt` is server-stamped at sign-up and not accepted as input. Raw `sign-up/*` is closed even with the gate off, so every account goes through `signUpAction` | Impersonation (homoglyphs, RTL override, case collisions, 300+ characters) and removable age attestation | social-and-progression.md (Accounts), tuning.md (Display name), `apps/web/src/server/auth-config.ts`, `auth-routes.ts` |
+
 ## 2026-12-18
 
 | Time | Decision | Old -> new | Why | Ref |
