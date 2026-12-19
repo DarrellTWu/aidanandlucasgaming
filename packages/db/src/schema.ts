@@ -338,7 +338,9 @@ export const futuresMarkets = pgTable(
     settledAt: ts("settled_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("futures_markets_league_period_uq").on(t.league, t.periodKey)],
+  // One live market per league and month. Settled markets are exempt so a market voided after an odds-seed rotation
+  // (ids carry the seed fingerprint) can sit beside its replacement.
+  (t) => [uniqueIndex("futures_markets_league_period_uq").on(t.league, t.periodKey).where(sql`${t.status} <> 'settled'`)],
 );
 
 export const futuresSelections = pgTable(

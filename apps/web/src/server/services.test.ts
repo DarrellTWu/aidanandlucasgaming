@@ -18,6 +18,7 @@ import {
   getLeaderboardRows,
   getWalletForDay,
   listBetsForUser,
+  listFuturesMarkets,
   listUpcomingEvents,
   migrate,
   releaseJobLease,
@@ -26,7 +27,9 @@ import {
   type Db,
 } from "@alg/db";
 import { SimulatedOddsProvider } from "@alg/odds";
-import { dayIdFor, rankStandings, seasonIdFor, type SportEvent } from "@alg/core";
+import { dayIdFor, gradeLeg, rankStandings, seasonIdFor, type SportEvent } from "@alg/core";
+import { placeFutureForUser } from "./bet-services";
+import { syncFutures } from "./futures-services";
 import { ensureSystemPools, ensureSystemTournaments, placeBetForUser, registerSignup, settleOpenBets, syncOdds, tick, TICK_LEASE_MS, type SlipRequest } from "./services";
 
 const NOW = new Date("2026-12-16T12:00:00Z");
@@ -484,5 +487,67 @@ describe("tick across instances", () => {
     const later = new Date(NOW.getTime() + 3 * 60_000);
     await tick(fresh, provider, later);
     expect(await lastSync()).toBe(later.getTime());
+  });
+});
+
+describe("odds seed rotation (audit O-09)", () => {
+  it("rotating ODDS_SEED with open bets never grades a bet against a different matchup: final events settle from stored state, the rest are voided with refunds", async () => {
+    await syncFutures(db, provider, NOW);
+    const evs = await upcoming(100);
+    const e1 = evs.find((e) => e.league === "NBA")!; // final before the rotation
+    const e2 = evs.find((e) => e.startsAt.getTime() > e1.startsAt.getTime() + 2 * DAY)!; // not started at the rotation
+    const start = await balanceOf("alice");
+
+    const single1 = await placeBetForUser(db, "alice", { stake: 100, legs: [leg(e1, "home")] }, NOW);
+    const single2 = await placeBetForUser(db, "alice", { stake: 120, legs: [leg(e2, "away")] }, NOW);
+    const parlay = await placeBetForUser(db, "alice", { stake: 50, legs: [leg(e1, "away"), leg(e2, "home")] }, NOW);
+    const market = (await listFuturesMarkets(db, { statuses: ["open"] })).find((m) => m.league === "NBA" && m.periodKey === "2026-12")!;
+    const pick = market.selections[0]!;
+    const future = await placeFutureForUser(db, "alice", { selectionId: pick.id, americanOdds: pick.americanOdds, stake: 80 }, NOW);
+    for (const r of [single1, single2, parlay, future]) if (!r.ok) throw new Error(r.message);
+    expect(await balanceOf("alice")).toBe(start - 350);
+
+    // e1 finishes under the old seed; the parlay stays open on e2 with e1 stored as final.
+    const t1 = new Date(e1.startsAt.getTime() + 4 * HOUR);
+    await settleOpenBets(db, provider, t1);
+    const truth = (await finals([e1.id, e2.id])).get(e1.id)!;
+    const stored1 = async () => (await db.select().from(schema.events).where(eq(schema.events.id, e1.id)))[0]!;
+    expect(await stored1()).toMatchObject({ status: "final", homeScore: truth.homeScore, awayScore: truth.awayScore });
+
+    // Rotate the seed. The same day/slot now holds a different matchup under a different id.
+    const rotated = new SimulatedOddsProvider({ seed: "test-rotated" });
+    expect(rotated.fingerprint).not.toBe(provider.fingerprint);
+    const t2 = new Date(t1.getTime() + 60_000);
+    await tick(db, rotated, t2);
+    await tick(db, rotated, new Date(t2.getTime() + 10 * DAY)); // long after e2's old start time: nothing changes
+
+    // e1 keeps its stored result; e2 is cancelled; the new seed's events are synced beside them.
+    expect(await stored1()).toMatchObject({ status: "final", homeScore: truth.homeScore, awayScore: truth.awayScore });
+    const [stored2] = await db.select().from(schema.events).where(eq(schema.events.id, e2.id));
+    expect(stored2).toMatchObject({ status: "cancelled", homeScore: null, awayScore: null });
+    expect((await upcoming(100)).every((e) => e.id.includes(`-${rotated.fingerprint}-`))).toBe(true);
+
+    const bets = new Map((await listBetsForUser(db, "alice", season)).map((b) => [b.id, b]));
+    // No leg is graded against anything but its own (old-seed) game: the stored final, or void.
+    for (const b of bets.values())
+      for (const l of b.legs) {
+        const expected = l.eventId === e1.id ? gradeLeg({ ...l, line: l.line }, truth) : "void";
+        expect(l.result, `${b.id} ${l.eventId}`).toBe(expected);
+      }
+    expect(bets.get(single2.ok ? single2.betId : "")).toMatchObject({ status: "void", payout: 120 });
+    const p = bets.get(parlay.ok ? parlay.betId : "")!;
+    const e1Leg = p.legs.find((l) => l.eventId === e1.id)!;
+    expect(p.status).toBe(e1Leg.result === "lost" ? "lost" : "won"); // e2 leg void: the parlay is just its e1 leg
+    const single1Bet = bets.get(single1.ok ? single1.betId : "")!;
+    expect(single1Bet.status).toBe(gradeLeg({ ...single1Bet.legs[0]!, line: null }, truth));
+
+    // The old month's futures market is voided with a refund; the rotated seed's market takes its place.
+    const [fb] = await db.select().from(schema.bets).where(eq(schema.bets.id, future.ok ? future.betId : ""));
+    expect(fb).toMatchObject({ status: "void", payout: 80 });
+    const allMarkets = await listFuturesMarkets(db);
+    expect(allMarkets.find((m) => m.id === market.id)).toMatchObject({ status: "settled", winnerSelectionId: null });
+    expect(allMarkets.some((m) => m.league === "NBA" && m.periodKey === "2026-12" && m.id.includes(rotated.fingerprint))).toBe(true);
+
+    for (const w of await db.select().from(schema.wallets)) expect(await checkLedgerIntegrity(db, w.id)).toBe(true);
   });
 });

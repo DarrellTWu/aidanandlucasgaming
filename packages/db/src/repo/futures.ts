@@ -18,8 +18,8 @@ export async function upsertFuturesMarkets(db: Db, snaps: FuturesMarketSnapshot[
     for (const m of snaps) {
       const [existing] = await tx.select().from(futuresMarkets).where(eq(futuresMarkets.id, m.id));
       if (existing && existing.status === "settled") continue;
-      if (!existing)
-        await tx.insert(futuresMarkets).values({
+      if (!existing) {
+        const inserted = await tx.insert(futuresMarkets).values({
           id: m.id,
           league: m.league,
           periodKey: m.periodKey,
@@ -27,7 +27,15 @@ export async function upsertFuturesMarkets(db: Db, snaps: FuturesMarketSnapshot[
           closesAt: futuresClosesAt(m.periodKey),
           endsAt: futuresEndsAt(m.periodKey),
         })
-          .onConflictDoNothing(); // another instance's first sync may insert it concurrently
+          .onConflictDoNothing() // another instance's first sync may insert it concurrently
+          .returning({ id: futuresMarkets.id });
+        // Nothing inserted and nothing stored under this id: another market holds this league and month (one not yet
+        // settled or voided, e.g. from a retired odds seed). Skip it until that one is voided.
+        if (inserted.length === 0) {
+          const [mine] = await tx.select({ id: futuresMarkets.id }).from(futuresMarkets).where(eq(futuresMarkets.id, m.id));
+          if (!mine) continue;
+        }
+      }
       // Betting closes at closesAt; the stored prices stop moving then so no bet can use a later price.
       const frozen = now.getTime() >= futuresClosesAt(m.periodKey).getTime();
       if (frozen && existing && existing.status === "open") await tx.update(futuresMarkets).set({ status: "closed" }).where(eq(futuresMarkets.id, m.id));
@@ -145,6 +153,41 @@ export async function settleFuturesMarket(db: Db, marketId: string, winnerTeam: 
         await tx.update(wallets).set({ balance: sql`${wallets.balance} + ${payout}` }).where(eq(wallets.id, bet.walletId));
       }
       out.push({ betId: bet.id, userId: bet.userId, won, payout });
+    }
+    return out;
+  });
+}
+
+/**
+ * Void a futures market that can no longer be settled (issued under a retired odds seed): the market is closed out
+ * as settled with no winner and every open bet on it is voided with its stake refunded through the ledger.
+ * Idempotent (a settled market does nothing). Returns the bets voided.
+ */
+export async function voidFuturesMarket(db: Db, marketId: string, now: Date): Promise<{ betId: string; userId: string; refund: number }[]> {
+  return db.transaction(async (tx) => {
+    const [market] = await tx
+      .update(futuresMarkets)
+      .set({ status: "settled", settledAt: now, winnerSelectionId: null })
+      .where(sql`${futuresMarkets.id} = ${marketId} and ${futuresMarkets.status} <> 'settled'`)
+      .returning();
+    if (!market) return [];
+    const open = await tx
+      .select({ bet: bets })
+      .from(betFutures)
+      .innerJoin(bets, eq(betFutures.betId, bets.id))
+      .where(and(eq(betFutures.marketId, marketId), eq(bets.status, "open")));
+    const out: { betId: string; userId: string; refund: number }[] = [];
+    for (const { bet } of open) {
+      const [updated] = await tx
+        .update(bets)
+        .set({ status: "void", payout: bet.stake, settledAt: now })
+        .where(and(eq(bets.id, bet.id), eq(bets.status, "open")))
+        .returning({ id: bets.id });
+      if (!updated) continue;
+      await tx.update(betFutures).set({ result: "void" }).where(eq(betFutures.betId, bet.id));
+      await tx.insert(ledgerEntries).values({ walletId: bet.walletId, kind: "bet_refund", amount: bet.stake, betId: bet.id });
+      await tx.update(wallets).set({ balance: sql`${wallets.balance} + ${bet.stake}` }).where(eq(wallets.id, bet.walletId));
+      out.push({ betId: bet.id, userId: bet.userId, refund: bet.stake });
     }
     return out;
   });

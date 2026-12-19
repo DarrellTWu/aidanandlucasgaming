@@ -20,7 +20,7 @@ _Last updated: 2026-12-18 (evening) by the project-lead agent. For how to contin
 |---|---|---|
 | Accounts | Email + password (Better Auth), 18+ attestation, display names | ADR 0001 |
 | Economy | Monthly seasons, 10,000 start, fixed +1,000/day (backfilled), no stake/payout caps | ADR 0002, `game-design/economy.md` |
-| Odds | Deterministic **simulated** NBA/NFL league with fictional teams/players; live in-play state; monthly futures | ADR 0003, 0008 |
+| Odds | Deterministic **simulated** NBA/NFL league with fictional teams/players; games generated forward, live prices from the same process (calibration test in CI); monthly futures. `ODDS_SEED` is a production secret (server refuses a missing/public/short seed; **staging's `alpha` must be replaced before the next deploy**); ids carry a seed fingerprint and a rotation voids open exposure on unplayed games (2026-12-19, audit D-01/D-02/L-01/P-01/S-01/O-09) | ADR 0003, 0008 |
 | Bet types | Moneyline, spread, total, player props, parlays, same-game parlays, teasers, round robins, futures, live (singles), Close bet | ADR 0004, 0008 |
 | Leaderboards | One hub: Profit / Skill ("Sharpness") × Week / Month / Year × All / NBA / NFL / Following / Group | ADR 0007 |
 | Competitions | Duels (Elo, tiers, open challenges), tournaments (system + group), knockout brackets, group leagues, pools (survivor, pick'em, prop pick'em) | ADR 0005, 0006, 0009 |

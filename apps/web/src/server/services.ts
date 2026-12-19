@@ -21,6 +21,7 @@ import {
 } from "@alg/core";
 import {
   InsufficientBalanceError,
+  cancelUnresolvableEvents,
   createContest,
   createPool,
   getContest,
@@ -43,6 +44,8 @@ import {
   tickPoolsDetailed,
   tryAcquireJobLease,
   upsertEventsWithMarkets,
+  listFuturesMarkets,
+  voidFuturesMarket,
   type Db,
   type EventRow,
 } from "@alg/db";
@@ -94,6 +97,34 @@ export async function syncOdds(db: Db, provider: OddsProvider, now: Date): Promi
   });
   await upsertEventsWithMarkets(db, snapshots);
   return snapshots.length;
+}
+
+// ---------------------------------------------------------------------------
+// Retired ids (odds-seed rotation)
+// ---------------------------------------------------------------------------
+
+/**
+ * Closes out what the provider can no longer resolve: events and futures markets whose ids were issued under
+ * another feed epoch (for the simulated feed, another ODDS_SEED or the legacy id format). An event already stored
+ * as final keeps its stored result and settles from it; a scheduled or live one is cancelled, so its bet legs and
+ * pool picks are voided and stakes refunded by the normal settlement path. Open futures markets are voided with
+ * refunds. Without this, a rotated seed would grade an old id against a different matchup (audit O-09).
+ * Runs before futures sync so a voided month frees its slot for the new market. Returns what changed.
+ */
+export async function retireUnresolvable(db: Db, provider: OddsProvider, now: Date): Promise<{ events: number; futuresBets: number }> {
+  const pending = await db
+    .select({ id: schema.events.id })
+    .from(schema.events)
+    .where(inArray(schema.events.status, ["scheduled", "live"]));
+  const retired = pending.map((r) => r.id).filter((id) => provider.isRetiredEventId(id));
+  const cancelled = await cancelUnresolvableEvents(db, retired);
+  let futuresBets = 0;
+  for (const m of await listFuturesMarkets(db, { statuses: ["open", "closed"] })) {
+    if (provider.isRetiredFuturesMarketId(m.id)) futuresBets += (await voidFuturesMarket(db, m.id, now)).length;
+  }
+  if (cancelled.length > 0 || futuresBets > 0)
+    console.warn(`[tick] retired ${cancelled.length} unresolvable events and voided ${futuresBets} futures bets (odds seed changed?)`);
+  return { events: cancelled.length, futuresBets };
 }
 
 // ---------------------------------------------------------------------------
@@ -544,6 +575,7 @@ export function tick(db: Db, provider: OddsProvider, now: Date): Promise<TickRes
 }
 
 async function tickSteps(db: Db, provider: OddsProvider, now: Date): Promise<void> {
+  await retireUnresolvable(db, provider, now);
   const last = await getJobLastSync(db, TICK_JOB);
   if (last === null || Math.abs(now.getTime() - last.getTime()) >= SYNC_STALE_MS) {
     await syncOdds(db, provider, now);

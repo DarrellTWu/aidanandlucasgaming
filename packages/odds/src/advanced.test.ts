@@ -148,7 +148,7 @@ describe("futures", () => {
   it("lists current and next month markets for both leagues with every team priced, with vig", async () => {
     const f = await provider.listFutures(NOW);
     expect(f.map((m) => m.id).sort()).toEqual(
-      ["2026-12", "2027-01"].flatMap((p) => (["NBA", "NFL"] as const).map((l) => futuresMarketId(l, p))).sort(),
+      ["2026-12", "2027-01"].flatMap((p) => (["NBA", "NFL"] as const).map((l) => futuresMarketId(l, p, provider.fingerprint))).sort(),
     );
     for (const m of f) {
       expect(m.selections).toHaveLength(16);
@@ -160,15 +160,15 @@ describe("futures", () => {
 
   it("is deterministic and responds to results (a team that already won more is shorter)", async () => {
     expect(JSON.stringify(await provider.listFutures(NOW))).toBe(JSON.stringify(await provider.listFutures(NOW)));
-    const early = (await provider.listFutures(new Date("2026-12-01T12:00:00Z"))).find((m) => m.id === futuresMarketId("NBA", "2026-12"))!;
-    const late = (await provider.listFutures(new Date("2026-12-27T12:00:00Z"))).find((m) => m.id === futuresMarketId("NBA", "2026-12"))!;
+    const early = (await provider.listFutures(new Date("2026-12-01T12:00:00Z"))).find((m) => m.id === futuresMarketId("NBA", "2026-12", provider.fingerprint))!;
+    const late = (await provider.listFutures(new Date("2026-12-27T12:00:00Z"))).find((m) => m.id === futuresMarketId("NBA", "2026-12", provider.fingerprint))!;
     const best = (m: typeof early) => Math.min(...m.selections.map((s) => (s.americanOdds < 0 ? -1e6 - -s.americanOdds : s.americanOdds)));
     // late in the month the favourite is much shorter than at the start (win totals are mostly decided)
     expect(best(late)).toBeLessThan(best(early));
   });
 
   it("settles only once the month is over and fully played; winner is a team in the market", async () => {
-    const id = futuresMarketId("NBA", "2026-12");
+    const id = futuresMarketId("NBA", "2026-12", provider.fingerprint);
     const { end } = seasonBounds("2026-12");
     const [mid] = await provider.getFuturesResults([id], new Date("2026-12-20T00:00:00Z"));
     expect(mid).toMatchObject({ complete: false, winnerTeam: null });

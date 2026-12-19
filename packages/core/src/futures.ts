@@ -30,7 +30,12 @@ export interface FuturesResult {
   winnerTeam: string | null;
 }
 
-export const futuresMarketId = (league: League, periodKey: string): string => `fut-${league.toLowerCase()}-wins-${periodKey}`;
+/**
+ * `fut-<league>-wins-<feed fingerprint>-<YYYY-MM>`. The fingerprint identifies the provider's seed so a market from
+ * before a seed rotation is never settled against the new seed's games; omitted, it gives the legacy form.
+ */
+export const futuresMarketId = (league: League, periodKey: string, fingerprint?: string): string =>
+  `fut-${league.toLowerCase()}-wins-${fingerprint ? `${fingerprint}-` : ""}${periodKey}`;
 export const futuresSelectionId = (marketId: string, team: string): string =>
   `${marketId}-${team.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 export const futuresTitle = (league: League): string => `${league} most wins this month`;

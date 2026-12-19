@@ -302,7 +302,7 @@ describe("round robins", () => {
 
 // ---------------------------------------------------------------------------
 describe("futures", () => {
-  const marketId = futuresMarketId("NBA", "2026-12");
+  const marketId = futuresMarketId("NBA", "2026-12", provider.fingerprint);
 
   it("lists the current and next month; bets debit and lock the price; cannot be put in a parlay", async () => {
     const markets = await listFuturesMarkets(db);

@@ -1,0 +1,2 @@
+DROP INDEX "futures_markets_league_period_uq";--> statement-breakpoint
+CREATE UNIQUE INDEX "futures_markets_league_period_uq" ON "futures_markets" USING btree ("league","period_key") WHERE "futures_markets"."status" <> 'settled';
