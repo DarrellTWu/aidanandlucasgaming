@@ -123,9 +123,10 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
   let joinedGroupId: string | null = null;
   let accountCreated = false;
   try {
-    const res = await getAuth().api.signUpEmail({
-      body: { email, password, name: displayName, displayName, ageAttestedAt: new Date() },
-    });
+    // `ageAttested` (the 18+ box, checked above by signUpSchema) makes the auth create hook stamp ageAttestedAt
+    // server-side. Better Auth's sign-up body accepts extra keys at runtime but its type does not list them.
+    const body = { email, password, name: displayName, displayName, ageAttested: true };
+    const res = await getAuth().api.signUpEmail({ body });
     accountCreated = true;
     try {
       await finishBetaAccess(db, access, res.user.id);

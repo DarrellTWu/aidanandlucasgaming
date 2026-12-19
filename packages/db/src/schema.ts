@@ -1089,7 +1089,7 @@ export const betaCodes = pgTable("beta_codes", {
   uses: integer("uses").notNull().default(0),
   expiresAt: ts("expires_at"),
   revokedAt: ts("revoked_at"),
-  /** Admin's email (not a FK: admins are named by ADMIN_EMAILS). */
+  /** Admin's email at the time (not a FK; admins are named by ADMIN_USER_IDS). */
   createdBy: text("created_by"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });

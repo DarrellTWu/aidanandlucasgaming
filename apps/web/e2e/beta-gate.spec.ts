@@ -1,5 +1,5 @@
 // Runs only with E2E_BETA_GATE=1 (`pnpm --filter web e2e:beta`): the server is started with BETA_GATE=on and
-// ADMIN_EMAILS=sharpshooter22@seed.test, and the seed adds the dev code BETA-DEV1 (unlimited).
+// ADMIN_USER_IDS=demo_sharpshooter22 (the seeded SharpShooter22), and the seed adds the dev code BETA-DEV1 (unlimited).
 import type { Browser, Page } from "@playwright/test";
 import { PASSWORD, expect, test } from "./helpers";
 

@@ -5,7 +5,7 @@ import { issueWaitlistCodeAction, revokeBetaCodeAction } from "@/app/beta-action
 import { CreateBetaCodeForm } from "@/components/beta-forms";
 import { InviteLink } from "@/components/invite-link";
 import { Card, Chip } from "@/components/ui";
-import { getBetaAdminEmail, getBetaConfig } from "@/server/beta";
+import { getBetaAdmin, getBetaConfig } from "@/server/beta";
 import { getReadyDb } from "@/server/db";
 
 export const metadata = { title: "Beta invites", robots: { index: false } };
@@ -16,7 +16,7 @@ const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "n
 const STATUS_TONE = { active: "teal", revoked: "pink", expired: "yellow", exhausted: "outline" } as const;
 
 export default async function AdminBetaPage() {
-  if (!(await getBetaAdminEmail())) notFound();
+  if (!(await getBetaAdmin())) notFound();
   const db = await getReadyDb();
   const [codes, waitlist] = await Promise.all([listBetaCodes(db, new Date()), listWaitlist(db)]);
   const gate = getBetaConfig();

@@ -119,7 +119,7 @@ All of these are literals or fields of `LEAGUE_CONFIG` in one file; there is no 
 | Referral XP | 100 XP to the referrer once, when the referred player completes the Rookie quests | `XP_REFERRAL` in `tuning.ts`; `awardReferrerXp` in `progression-services.ts` | Referrer XP | ADR 0011 allows referral XP, never coins | Referral farming | Low |
 | Share-ref cookie | `alg_ref`, 30 days, first valid ref wins | `REF_COOKIE`, `REF_COOKIE_MAX_AGE_S` in `apps/web/src/lib/share-cards.ts` | Attribution window | | Attribution too short or long | Low |
 | Share-card caching | Settled / public cards: public, 5 min (+10 min stale); open or owner-only: private, no-store | `renderCard` in `apps/web/src/server/og/kit.tsx` | Staleness of previews | | Cards look stale | Low |
-| Display name | `^[A-Za-z0-9_]{3,20}$` | `DISPLAY_NAME_RE` in `apps/web/src/lib/validation.ts` | Identity | | | Medium (existing names) |
+| Display name | `^[A-Za-z0-9_]{3,20}$`, unique case-insensitively | `DISPLAY_NAME_RE` in `apps/web/src/lib/validation.ts`; enforced on create and update by the user hooks in `apps/web/src/server/auth-config.ts` | Identity | | | Medium (existing names) |
 | Password length | 8-128 | `signUpSchema` in `schemas.ts`; `minPasswordLength: 8` in `apps/web/src/server/auth.ts` — **NOT CENTRALIZED** | | | | Low |
 | Profile recent bets | 20 | `getProfile` in `data.ts` — **NOT CENTRALIZED** | | | | Low |
 | Age gate | 18+ attestation | `signUpSchema.age` | Eligibility | Legal review pending | | Low |
@@ -349,7 +349,8 @@ Code vs ADR/docs. The code is documented as truth in this folder. Resolved items
 |---|---|---|---|
 | Gate switch | `BETA_GATE` env, default off | `betaGateConfig` in `packages/core/src/beta.ts` | Off = sign-up unchanged |
 | Group invites grant access | `BETA_ALLOW_GROUP_INVITES` env, default on | same | |
-| Admins | `ADMIN_EMAILS` env (comma-separated) | same; `getBetaAdminEmail` in `apps/web/src/server/beta.ts` | Others get a 404 on `/admin/beta` |
+| Admins | `ADMIN_USER_IDS` env (comma-separated user IDs) | same (`isAdminUser`); `getBetaAdmin` in `apps/web/src/server/beta.ts` | Others get a 404 on `/admin/beta`. Never by email (unverified; audit S-02) |
+| Owner bootstrap | `ADMIN_EMAILS` env + secret `BETA_BOOTSTRAP_CODE` | `isBootstrapSignup` in `packages/core/src/beta.ts` | Lets those emails sign up while the gate is on; grants no admin rights |
 | Beta code length / alphabet | 8 characters from the lookalike-free invite alphabet (uppercase) | `BETA_CODE_LENGTH`, `BETA_CODE_ALPHABET` in `beta.ts` | ~31^8 combinations; guessing is also rate limited |
 | Code attempt rate limit | 8 burst, 8 per 10 min, per IP | `BETA_CODE_ATTEMPT_BURST`, `BETA_CODE_ATTEMPT_WINDOW_S`; `POLICIES.betaCode` | |
 | Waitlist rate limit | 5 burst, 5 per hour, per IP | `BETA_WAITLIST_BURST`, `BETA_WAITLIST_WINDOW_S`; `POLICIES.betaWaitlist` | |

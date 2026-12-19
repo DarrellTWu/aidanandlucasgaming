@@ -1,10 +1,12 @@
-_Latest work: `claude/awesome-heisenberg-x3ikxd` (audit branch `claude/modest-franklin-7uukdj` plus the PG-01 beta-code fix) @ 2026-12-18._
+_Latest work: `claude/eloquent-brown-q4y0qo` (merges `claude/awesome-heisenberg-x3ikxd` and `claude/modest-franklin-7uukdj`, plus audit fixes S-02 and S-03) @ 2026-12-19._
 
 # Status
 
 _Last updated: 2026-12-18 (evening) by the project-lead agent. For how to continue the work, read [HANDOFF.md](HANDOFF.md)._
 
 ## Where we are
+**Auth fixes (2026-12-19):** audit S-03 and S-02 are fixed. Better Auth's HTTP route now serves only session, sign-in and sign-out (so `update-user` and raw sign-up are closed), a user update hook applies the sign-up display-name rules, and the 18+ attestation is server-stamped and cannot be cleared. `/admin/beta` is now granted by user ID (`ADMIN_USER_IDS`), not by email: **owner action:** add your Account ID from `/me` to `ADMIN_USER_IDS` (see "Owner steps" below), or the admin page will 404 for you. Seeded demo players now have IDs `demo_<lowercase name>`.
+
 **Beta gate fix (2026-12-18):** audit finding PG-01 is fixed. Beta-code sign-up used to throw on real Postgres (postgres-js) because of a `Date` in a raw `sql` template; it now uses typed operators and was verified on Postgres 16. CI now also runs the db and web suites on real Postgres 16 (job `postgres`, audit PG-03 fixed); tests get databases via `createTestDb()` from `@alg/db/testing`.
 
 **Staging is live on Vercel preview deploys; production is not launched** (owner's decision on 2026-12-18: stay on preview for now). About 630 unit and PGlite integration tests plus the Playwright e2e suite (full seeded suite and a staging-safe smoke suite, see HANDOFF.md section 5) run in GitHub Actions CI on every push. The progression, notification, push and share-card work (kind-curie-upyntl) was merged with the deploy work (jolly-hopper-5i8m5k) on 2026-12-18; previews of that merged branch are the first staging builds with it.
@@ -36,12 +38,13 @@ _Last updated: 2026-12-18 (evening) by the project-lead agent. For how to contin
 | Design | **Arcade League** look, 5-destination nav (Board, Play, Leaderboards, Social, Me) | `design/DECISIONS.md` |
 
 ## Private beta readiness
-**Built (2026-12-18, migration `0012_beta_gate`):** an invite-only sign-up gate, off by default. With `BETA_GATE=on`, sign-up needs a beta code (admin-created, optional max uses/expiry, revocable, redeemed atomically and rate-limited per IP) or a valid group invite from an existing member (`BETA_ALLOW_GROUP_INVITES`, default on); `?ref=` share links alone do not grant access; existing accounts and sign-in are never gated; the raw auth sign-up endpoint is closed while the gate is on. Gated `/sign-up` explains the private beta, prefills the code from `/sign-up?beta=CODE` and has a waitlist form (email + optional note, deduped, nothing emailed). `/admin/beta` (only `ADMIN_EMAILS`, 404 for everyone else) creates/revokes codes, copies invite links and lists the waitlist with a "create a 1-use code" shortcut. Tests: core + PGlite unit/integration, and `pnpm --filter web e2e:beta`. Design: ARCHITECTURE "Private beta gate", tuning.md section 16.
+**Built (2026-12-18, migration `0012_beta_gate`):** an invite-only sign-up gate, off by default. With `BETA_GATE=on`, sign-up needs a beta code (admin-created, optional max uses/expiry, revocable, redeemed atomically and rate-limited per IP) or a valid group invite from an existing member (`BETA_ALLOW_GROUP_INVITES`, default on); `?ref=` share links alone do not grant access; existing accounts and sign-in are never gated; the raw auth sign-up endpoint is closed while the gate is on. Gated `/sign-up` explains the private beta, prefills the code from `/sign-up?beta=CODE` and has a waitlist form (email + optional note, deduped, nothing emailed). `/admin/beta` (only user IDs in `ADMIN_USER_IDS`, 404 for everyone else) creates/revokes codes, copies invite links and lists the waitlist with a "create a 1-use code" shortcut. Tests: core + PGlite unit/integration, and `pnpm --filter web e2e:beta`. Design: ARCHITECTURE "Private beta gate", tuning.md section 16.
 
 **Owner steps to open the beta:**
 1. In Vercel, **Production** env vars: `BETA_GATE=on`, `ADMIN_EMAILS=<your sign-in email(s)>` and `BETA_BOOTSTRAP_CODE=<a long random secret>` (e.g. `openssl rand -hex 12`; keep it in your password manager). Optional: `BETA_ALLOW_GROUP_INVITES=off`.
 2. Merge to `main`, then sign up with your `ADMIN_EMAILS` address and enter the `BETA_BOOTSTRAP_CODE` as the invite code. Both are required: an admin email alone does not pass the gate, because there is no email verification yet. You can remove `BETA_BOOTSTRAP_CODE` once your account exists.
-3. Open `/admin/beta`, create codes and send the links (`/sign-up?beta=CODE`); check the waitlist from time to time.
+3. Open `/me` and copy your **Account ID** (near the bottom, under Settings). In Vercel set `ADMIN_USER_IDS=<that ID>` (comma-separate several) for Production and redeploy. Admin rights come only from `ADMIN_USER_IDS`; `ADMIN_EMAILS` no longer opens `/admin/beta` (audit S-02). Each preview database has its own accounts and IDs, so set Preview's `ADMIN_USER_IDS` separately if you need the admin page there.
+4. Open `/admin/beta`, create codes and send the links (`/sign-up?beta=CODE`); check the waitlist from time to time.
 Still true for launch: no email verification and no cron pinger yet (see below).
 
 ## Known gaps (in rough priority)

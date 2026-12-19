@@ -5,6 +5,7 @@ import {
   betaGateConfig,
   formatBetaCode,
   isAdminEmail,
+  isAdminUser,
   normalizeBetaCode,
   parseEmailList,
 } from "./beta";
@@ -45,7 +46,7 @@ describe("codes", () => {
 describe("config", () => {
   it("defaults: gate off, group invites on", () => {
     const c = betaGateConfig({});
-    expect(c).toEqual({ enabled: false, allowGroupInvites: true, adminEmails: [], bootstrapCode: null });
+    expect(c).toEqual({ enabled: false, allowGroupInvites: true, adminUserIds: [], adminEmails: [], bootstrapCode: null });
   });
   it("reads env", () => {
     const c = betaGateConfig({ BETA_GATE: "ON", BETA_ALLOW_GROUP_INVITES: "off", ADMIN_EMAILS: "A@x.com, b@y.com" });
@@ -54,6 +55,15 @@ describe("config", () => {
     expect(isAdminEmail(c, "a@X.com")).toBe(true);
     expect(isAdminEmail(c, "z@x.com")).toBe(false);
     expect(isAdminEmail(c, null)).toBe(false);
+  });
+  it("admins are user IDs, not emails (audit S-02)", () => {
+    const c = betaGateConfig({ ADMIN_USER_IDS: " usr_Abc123, demo_x;y ", ADMIN_EMAILS: "owner@x.com" });
+    expect(c.adminUserIds).toEqual(["usr_Abc123", "demo_x", "y"]);
+    expect(isAdminUser(c, "usr_Abc123")).toBe(true);
+    expect(isAdminUser(c, "usr_abc123")).toBe(false);
+    expect(isAdminUser(c, "owner@x.com")).toBe(false);
+    expect(isAdminUser(c, null)).toBe(false);
+    expect(isAdminUser(betaGateConfig({ ADMIN_EMAILS: "owner@x.com" }), "owner@x.com")).toBe(false);
   });
   it("parses lists", () => expect(parseEmailList("a@x.com;b@x.com  c@x.com,")).toEqual(["a@x.com", "b@x.com", "c@x.com"]));
 });

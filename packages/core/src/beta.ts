@@ -59,9 +59,20 @@ export function parseEmailList(raw: string | undefined | null): string[] {
     .filter(Boolean);
 }
 
+/** Parses an ADMIN_USER_IDS-style comma/semicolon/space separated list of user IDs (case-sensitive). */
+export function parseIdList(raw: string | undefined | null): string[] {
+  return (raw ?? "")
+    .split(/[,;\s]+/)
+    .map((e) => e.trim())
+    .filter(Boolean);
+}
+
 export interface BetaGateConfig {
   enabled: boolean;
   allowGroupInvites: boolean;
+  /** ADMIN_USER_IDS: the only accounts that may open /admin/beta (audit S-02: emails are unverified, so never by email). */
+  adminUserIds: string[];
+  /** ADMIN_EMAILS: addresses that may use BETA_BOOTSTRAP_CODE to create an account while the gate is on. Grants no admin rights. */
   adminEmails: string[];
   /** BETA_BOOTSTRAP_CODE: a secret code that lets an ADMIN_EMAILS address create its account while the gate is on. */
   bootstrapCode: string | null;
@@ -74,6 +85,7 @@ export function betaGateConfig(env: Record<string, string | undefined>): BetaGat
   return {
     enabled: on(env.BETA_GATE),
     allowGroupInvites: !off(env.BETA_ALLOW_GROUP_INVITES),
+    adminUserIds: parseIdList(env.ADMIN_USER_IDS),
     adminEmails: parseEmailList(env.ADMIN_EMAILS),
     bootstrapCode: env.BETA_BOOTSTRAP_CODE?.trim() || null,
   };
@@ -93,6 +105,12 @@ export function isBootstrapSignup(cfg: BetaGateConfig, email: string | null | un
   return diff === 0 && isAdminEmail(cfg, email);
 }
 
+/** Beta admin check: the signed-in user's ID must be in ADMIN_USER_IDS. */
+export function isAdminUser(cfg: BetaGateConfig, userId: string | null | undefined): boolean {
+  return !!userId && cfg.adminUserIds.includes(userId);
+}
+
+/** ADMIN_EMAILS membership. Only for the owner-bootstrap sign-up; never an authorization check. */
 export function isAdminEmail(cfg: BetaGateConfig, email: string | null | undefined): boolean {
   return !!email && cfg.adminEmails.includes(email.trim().toLowerCase());
 }

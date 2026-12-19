@@ -123,7 +123,8 @@ async function createDemoUsers(db: Db, now: Date): Promise<{ created: string[]; 
   const toCreate = DEMO_NAMES.filter((n) => !taken.has(n));
 
   for (const name of toCreate) {
-    const userId = randomUUID();
+    // Deterministic IDs (e.g. demo_sharpshooter22) so local dev and e2e can name a demo admin in ADMIN_USER_IDS.
+    const userId = `demo_${name.toLowerCase()}`;
     const hash = await hashPassword(PASSWORD);
     await db.transaction(async (tx) => {
       await tx.insert(schema.user).values({

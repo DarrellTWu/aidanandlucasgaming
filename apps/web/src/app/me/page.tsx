@@ -134,6 +134,9 @@ export default async function MePage() {
         {p.shareOpenPicks !== null && <SharePicksToggle initial={p.shareOpenPicks} />}
         <NotificationPrefsForm initial={notificationPrefs} />
         <PushOptIn {...pushProps} variant="settings" />
+        <p className="text-xs font-bold text-muted">
+          Account ID: <code className="select-all break-all">{viewer.id}</code>
+        </p>
         <form action={signOutAction}>
           <button type="submit" className="btn btn-secondary btn-sm">Sign out</button>
         </form>
