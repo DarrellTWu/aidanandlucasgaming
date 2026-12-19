@@ -5,6 +5,8 @@ _Latest work: `claude/modest-franklin-7uukdj` (merges the four 2026-12-19 fix br
 _Last updated: 2026-12-19 by the coordinating agent (audit session). For how to continue the work, read [HANDOFF.md](HANDOFF.md)._
 
 ## Where we are
+**Production deployed (2026-12-19, owner request):** `main` was fast-forwarded to `b03ad6d` (this branch's merge commit) and Vercel built it (deployment completed 06:49 UTC). `https://aidanandlucasgaming-web.vercel.app` is now public: Deployment Protection covers previews only. Not yet verified from the running site: pages load with the new Production `ODDS_SEED`, the beta gate is on, and the owner can bootstrap their account and set `ADMIN_USER_IDS`. Still open from the audit before inviting players: Close bet pricing, duel forfeits feeding rating, the daily-limit race, prize rules and privacy pages (`docs/audit/FIX-PLAN.md`).
+
 **Coordinated merge (2026-12-19):** the audit (`docs/audit/`, start at `00-summary.md`, fix order in `FIX-PLAN.md`) and five audit fixes are merged on `claude/modest-franklin-7uukdj`: PG-01 + Postgres CI (PG-03), migration ordering and rollback rules (O-01/O-02), auth (S-02/S-03), and the odds-leak fix (D-01/D-02/L-01/P-01/S-01/O-09). Verified on the merged tree: typecheck, lint, 714 unit/integration tests on PGlite, the db (149) and web (214) suites on real Postgres 16, a production build, the full e2e suite (34 passed) and the beta-gate e2e suite (3 passed). The e2e server now runs on a clock fixed at noon New York time (`apps/web/e2e/fixed-clock.cjs`): 7 specs used to fail whenever CI ran during evening NBA games (live games are listed first, tonight's pools lock), which is what failed CI on three of the four fix branches.
 
 **Owner actions before the preview works again (in order):**
@@ -23,7 +25,7 @@ _Last updated: 2026-12-19 by the coordinating agent (audit session). For how to 
 | | Where | State |
 |---|---|---|
 | **Staging** | Vercel **Preview** deploys of any non-`main` branch (project `aidanandlucasgaming-web`, team `dtjwnbas-projects`) | Working. The owner verified sign-up and bet placement on 2026-12-18. Behind Vercel Deployment Protection (Vercel login required). Each preview gets its own Neon database branch. Preview branches created for kind-curie-upyntl's earlier pushes may hold its old, since-replaced migrations 0009-0015 and must be deleted/reset (HANDOFF §4). |
-| **Production** | Vercel Production = branch **`main`** → `https://aidanandlucasgaming-web.vercel.app` | **Not launched.** `main` is still at `7dd349d` (before the deploy fixes), so that URL currently shows a server error (`Can't find meta/_journal.json`). Merging the work branch into `main` fixes it and makes the site **public** (protection covers previews only). |
+| **Production** | Vercel Production = branch **`main`** → `https://aidanandlucasgaming-web.vercel.app` | **Deployed 2026-12-19** at `b03ad6d` (public). Runtime not yet verified; see "Where we are". |
 | Database | Neon (via Vercel's Neon integration), us-east-1, preview branching on | Migrated by the build step. |
 | Rate limits | Upstash Redis (regional, us-east-1), REST vars in Vercel for Production + Preview | Wired; not yet load-tested on staging. |
 | Cron | none yet | Pages tick lazily. Set up a pinger when production launches (HANDOFF §3). |
