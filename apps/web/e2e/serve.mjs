@@ -29,6 +29,14 @@ if (process.env.E2E_BETA_GATE === "1") {
   env.ADMIN_USER_IDS = "demo_sharpshooter22";
 }
 delete env.NODE_ENV;
+// Run the seed and the server on a clock shifted to noon New York time (see fixed-clock.cjs). The shift is
+// computed once here so both processes agree. E2E_REAL_CLOCK=1 opts out.
+if (process.env.E2E_REAL_CLOCK !== "1") {
+  const preload = path.join(webDir, "e2e", "fixed-clock.cjs");
+  env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ""} --require ${JSON.stringify(preload)}`.trim();
+  const shiftProbe = spawnSync(process.execPath, ["--require", preload, "-e", "process.stdout.write(process.env.E2E_CLOCK_SHIFT_MS)"], { env: { ...process.env, E2E_CLOCK_SHIFT_MS: "" } });
+  env.E2E_CLOCK_SHIFT_MS = shiftProbe.stdout.toString() || "0";
+}
 
 function run(cmd, args) {
   const r = spawnSync(cmd, args, { cwd: webDir, env, stdio: "inherit" });

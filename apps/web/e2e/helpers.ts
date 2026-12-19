@@ -69,7 +69,13 @@ export async function balance(page: Page): Promise<number> {
 }
 
 /** The nth game card on the board (0-based). */
-export const game = (page: Page, n: number) => page.getByRole("article").nth(n);
+/**
+ * Upcoming game card n on the Board. Live games also render as articles (labelled "Live: …") above the
+ * upcoming list from about 7 PM New York time, and their odds buttons place live bets rather than filling the
+ * slip, so they are skipped: otherwise these specs fail only in the evening (audit W-18).
+ */
+export const game = (page: Page, n: number) =>
+  page.getByRole("article").and(page.locator(':not([aria-label^="Live:"])')).nth(n);
 
 /** Tap a market's first button in game n. `market` is the accessible-name fragment, e.g. "Moneyline". */
 export async function pick(page: Page, n: number, market: string, side = 0): Promise<void> {

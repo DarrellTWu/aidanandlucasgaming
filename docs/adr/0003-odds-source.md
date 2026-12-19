@@ -24,3 +24,5 @@
 | C. HMAC(server secret, event id) for outcomes only, seed only for public schedule/lines | Same as A for insiders; candidate seeds can no longer be tested against the public board offline (audit D-02's brute-force note) | Small | Two secrets to manage |
 
 We accept A because this is play money with a placeholder prize, the operator is the only insider, and the leak paths are closed. **Revisit and move to B before any prize with real value is paid out** (`SEASON_PRIZE`), or if more people gain production env access. B is not implemented here: it needs the owner's go-ahead.
+
+**Owner decision (2026-12-19):** keep the secret seed (A) for now. Moving outcomes off the seed (B: drawn at kickoff and stored) is a **launch requirement** for competitive integrity: it must be done before production launch, not only before a prize is paid. Tracked in `docs/STATUS.md` (Known gaps) and `docs/audit/FIX-PLAN.md`.

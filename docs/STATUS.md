@@ -1,10 +1,18 @@
-_Latest work: `claude/eloquent-brown-q4y0qo` (merges `claude/awesome-heisenberg-x3ikxd` and `claude/modest-franklin-7uukdj`, plus audit fixes S-02 and S-03) @ 2026-12-19._
+_Latest work: `claude/modest-franklin-7uukdj` (merges the four 2026-12-19 fix branches: `awesome-heisenberg-x3ikxd`, `optimistic-lamport-2jg808`, `eloquent-brown-q4y0qo`, `pensive-ramanujan-dxocan`, plus the audit in `docs/audit/`) @ 2026-12-19._
 
 # Status
 
-_Last updated: 2026-12-18 (evening) by the project-lead agent. For how to continue the work, read [HANDOFF.md](HANDOFF.md)._
+_Last updated: 2026-12-19 by the coordinating agent (audit session). For how to continue the work, read [HANDOFF.md](HANDOFF.md)._
 
 ## Where we are
+**Coordinated merge (2026-12-19):** the audit (`docs/audit/`, start at `00-summary.md`, fix order in `FIX-PLAN.md`) and five audit fixes are merged on `claude/modest-franklin-7uukdj`: PG-01 + Postgres CI (PG-03), migration ordering and rollback rules (O-01/O-02), auth (S-02/S-03), and the odds-leak fix (D-01/D-02/L-01/P-01/S-01/O-09). Verified on the merged tree: typecheck, lint, 714 unit/integration tests on PGlite, the db (149) and web (214) suites on real Postgres 16, a production build, the full e2e suite (34 passed) and the beta-gate e2e suite (3 passed). The e2e server now runs on a clock fixed at noon New York time (`apps/web/e2e/fixed-clock.cjs`): 7 specs used to fail whenever CI ran during evening NBA games (live games are listed first, tonight's pools lock), which is what failed CI on three of the four fix branches.
+
+**Owner actions before the preview works again (in order):**
+1. **Replace `ODDS_SEED` on Vercel, Preview and Production**, with a different secret per environment (`openssl rand -hex 32`, mark it Sensitive). Since the odds fix, the app refuses to serve any page on Vercel (previews run with `NODE_ENV=production`) while the seed is missing, public (`alpha`) or short. The build still succeeds, so Vercel shows the deploy as Ready, but every page errors until the seed is set. Then redeploy the preview.
+2. Expect a one-time reset of open exposure on that preview: deploying the new id format counts as a seed rotation, so open bets on unplayed games and open futures are voided and refunded through the ledger; games already final still settle (HANDOFF "Odds seed").
+3. After you sign up on a preview or production, set `ADMIN_USER_IDS` to your Account ID from `/me` (the beta admin page no longer uses `ADMIN_EMAILS`).
+4. **Before production launch (owner decision 2026-12-19):** move results off the seed (drawn at kickoff and stored; ADR 0003 addendum, option B). The secret seed is the interim model.
+
 **Auth fixes (2026-12-19):** audit S-03 and S-02 are fixed. Better Auth's HTTP route now serves only session, sign-in and sign-out (so `update-user` and raw sign-up are closed), a user update hook applies the sign-up display-name rules, and the 18+ attestation is server-stamped and cannot be cleared. `/admin/beta` is now granted by user ID (`ADMIN_USER_IDS`), not by email: **owner action:** add your Account ID from `/me` to `ADMIN_USER_IDS` (see "Owner steps" below), or the admin page will 404 for you. Seeded demo players now have IDs `demo_<lowercase name>`.
 
 **Beta gate fix (2026-12-18):** audit finding PG-01 is fixed. Beta-code sign-up used to throw on real Postgres (postgres-js) because of a `Date` in a raw `sql` template; it now uses typed operators and was verified on Postgres 16. CI now also runs the db and web suites on real Postgres 16 (job `postgres`, audit PG-03 fixed); tests get databases via `createTestDb()` from `@alg/db/testing`.

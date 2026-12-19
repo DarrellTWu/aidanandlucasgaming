@@ -19,7 +19,7 @@ Cloud sessions each get their own `claude/*` branch, and parallel sessions start
 - `pnpm --filter web build` — production build
 - `pnpm --filter web seed` — dev seed (`apps/web/scripts/seed.ts`): 25 demo players (`password123`), ~10 days of backdated bets, then settles. Stop `pnpm dev` first (PGlite is single-process). Skips demo players that already exist; odds sync and settlement still run.
 - `pnpm db:migrate` — apply migrations to `DATABASE_URL_UNPOOLED`/`DATABASE_URL` (Vercel build runs it; see HANDOFF §3)
-- `pnpm --filter web e2e` — Playwright: full suite against a seeded temp PGlite + production build (`e2e/serve.mjs`, port `E2E_PORT`, default 3100), plus the unique smoke specs. Uses `/opt/pw-browsers/chromium` when present (never `playwright install` here); CI runs it too. `E2E_BASE_URL=<url>` runs only the staging-safe `e2e/smoke.spec.ts` against a deployed site
+- `pnpm --filter web e2e` — Playwright: full suite against a seeded temp PGlite + production build (`e2e/serve.mjs`, port `E2E_PORT`, default 3100), plus the unique smoke specs. Uses `/opt/pw-browsers/chromium` when present (never `playwright install` here); CI runs it too. `E2E_BASE_URL=<url>` runs only the staging-safe `e2e/smoke.spec.ts` against a deployed site. The local e2e server runs on a clock fixed at noon New York time (`e2e/fixed-clock.cjs`; `E2E_REAL_CLOCK=1` opts out)
 - Cron: `GET /api/cron/tick` (Bearer `CRON_SECRET`) syncs odds and settles bets; pages also tick lazily.
 
 ## Conventions
