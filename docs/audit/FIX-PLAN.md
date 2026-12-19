@@ -30,6 +30,8 @@ Each item was queued as a standalone task with its own prompt, which names the f
 ## Merge and verification log
 - **2026-12-19:** tasks 1, 2, 2b, 4 and the Postgres part of 7 merged on `claude/modest-franklin-7uukdj` by the coordinating session. Verified on the merged tree: typecheck, lint, 714 tests on PGlite, the db and web suites on Postgres 16, a production build, e2e (34 passed) and e2e:beta (3 passed). Found and fixed during the merge: e2e specs failed whenever CI ran during evening NBA games (live cards are listed first; tonight's pools and tournament lock). Fixed with a test-only clock (`apps/web/e2e/fixed-clock.cjs`) and a `game()` helper that skips live cards (audit W-18).
 
+- **2026-12-19 (later):** `main` fast-forwarded to `b03ad6d` at the owner's request; production live after the owner set Production `ODDS_SEED`. Beta gate still off at the last check (owner action, STATUS.md).
+
 ## Not yet queued (schedule later)
 - **Results drawn at kickoff (ADR 0003 option B):** a launch requirement per the owner (2026-12-19).
 - Prize-board design (F-01/F-06): cap how much one bet can count toward the board, a consistency-weighted ranking, and one prize-eligible account per person. Product decision for the owner.

@@ -1,6 +1,6 @@
 # Architecture
 
-Status: Phase 1 (MVP) and Phase 2b (contests, pools, social loops) working locally; not deployed. Decisions are recorded in [`docs/adr/`](adr/). Game rules, economy, scoring and the tuning knob registry are documented in [`docs/game-design/`](game-design/README.md).
+Status: Phase 1 (MVP) and Phase 2b (contests, pools, social loops) deployed: production on Vercel + Neon since 2026-12-19 (see `docs/STATUS.md`). Decisions are recorded in [`docs/adr/`](adr/). Game rules, economy, scoring and the tuning knob registry are documented in [`docs/game-design/`](game-design/README.md).
 
 ## Stack
 
